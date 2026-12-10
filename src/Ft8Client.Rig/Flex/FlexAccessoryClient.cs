@@ -34,6 +34,8 @@ public sealed class FlexAccessoryClient : IAsyncDisposable
     private readonly Backoff _backoff;
     private readonly TimeSpan _pingEvery;
     private readonly TimeSpan _replyTimeout;
+    private readonly TimeSpan? _recheckFirst;
+    private readonly TimeSpan? _recheckLongest;
     private readonly CancellationTokenSource _cts = new();
     private readonly SemaphoreSlim _write = new(1, 1);
     private readonly ConcurrentDictionary<int, TaskCompletionSource<FlexReply>> _pending = new();
@@ -46,12 +48,15 @@ public sealed class FlexAccessoryClient : IAsyncDisposable
     private int _subscription = -1;
 
     /// <summary>
-    /// Creates a client for the radio at <paramref name="host"/>. <paramref name="pingEvery"/> and
-    /// <paramref name="replyTimeout"/> are shortened in tests.
+    /// Creates a client for the radio at <paramref name="host"/>. <paramref name="pingEvery"/>,
+    /// <paramref name="replyTimeout"/> and the <see cref="FlexRecheck"/> waits are shortened in tests.
     /// </summary>
     public FlexAccessoryClient(string host, int port = DefaultPort, Func<DateTime>? now = null, Backoff? backoff = null,
-                               TimeSpan? pingEvery = null, TimeSpan? replyTimeout = null)
+                               TimeSpan? pingEvery = null, TimeSpan? replyTimeout = null,
+                               TimeSpan? recheckFirst = null, TimeSpan? recheckLongest = null)
     {
+        _recheckFirst = recheckFirst;
+        _recheckLongest = recheckLongest;
         _host = host;
         _port = port;
         _now = now ?? (() => DateTime.UtcNow);
@@ -68,6 +73,12 @@ public sealed class FlexAccessoryClient : IAsyncDisposable
     /// so the log shows exactly what a real radio sends (docs/08-open-questions.md V-FLX2).
     /// </summary>
     public event Action<string>? Heard;
+
+    /// <summary>
+    /// Raised, on the pinging thread, just before the radio is asked again for its amplifiers' status because one
+    /// reports a state that may be stale (<see cref="FlexRecheck"/>), with what is known and the ask's number (1 up).
+    /// </summary>
+    public event Action<FlexAccessories, int>? Rechecking;
 
     /// <summary>Raised when the connection comes up, drops or fails.</summary>
     public event Action<ServiceStatus>? StatusChanged;
@@ -215,13 +226,20 @@ public sealed class FlexAccessoryClient : IAsyncDisposable
         }
     }
 
-    // A ping that is not answered in time ends the session, so a radio switched off is noticed within seconds.
+    // A ping that is not answered in time ends the session, so a radio switched off is noticed within seconds. After
+    // each ping, an amplifier whose state may be stale (FAULT or starting at start-up) has the radio asked again for
+    // its status; a refusal is ignored (the state shown stays as it was) and the next ask comes later.
     private async Task PingAsync(CancellationToken ct)
     {
+        var recheck = new FlexRecheck(_recheckFirst, _recheckLongest);
         while (!ct.IsCancellationRequested)
         {
             await Task.Delay(_pingEvery, ct).ConfigureAwait(false);
             await RequestAsync(FlexCommands.Ping, ct).ConfigureAwait(false);
+            var known = Current;
+            if (!recheck.Due(known, _now())) continue;
+            Rechecking?.Invoke(known, recheck.Asked);
+            await RequestAsync(FlexCommands.SubscribeAmplifiers, ct).ConfigureAwait(false);
         }
     }
 

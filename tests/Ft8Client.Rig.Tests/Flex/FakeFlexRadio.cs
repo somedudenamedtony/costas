@@ -44,6 +44,12 @@ internal sealed class FakeFlexRadio : IAsyncDisposable
     /// <summary>Status lines sent as soon as the subscription arrives.</summary>
     public List<string> OnSubscribe { get; } = [];
 
+    /// <summary>
+    /// Status lines sent when the subscription is asked for again on the same connection; when empty,
+    /// <see cref="OnSubscribe"/> is sent again. Stands in for a radio whose first report was stale.
+    /// </summary>
+    public List<string> OnResubscribe { get; } = [];
+
     /// <summary>Reply codes for commands starting with a given text; others get 0.</summary>
     public ConcurrentDictionary<string, string> Codes { get; } = new();
 
@@ -102,6 +108,7 @@ internal sealed class FakeFlexRadio : IAsyncDisposable
         {
             await stream.WriteAsync(Encoding.ASCII.GetBytes("V1.4.0.0\nH2A7B9C01\n"), _cts.Token);
             using var reader = new StreamReader(stream, Encoding.ASCII);
+            var subscribed = false;
             while (await reader.ReadLineAsync(_cts.Token) is { } line)
             {
                 var bar = line.IndexOf('|');
@@ -114,7 +121,11 @@ internal sealed class FakeFlexRadio : IAsyncDisposable
                 var code = Codes.FirstOrDefault(k => cmd.StartsWith(k.Key, StringComparison.Ordinal)).Value ?? "0";
                 await stream.WriteAsync(Encoding.ASCII.GetBytes($"R{seq}|{code}|\n"), _cts.Token);
                 if (cmd == "sub amplifier all")
-                    foreach (var s in OnSubscribe) await stream.WriteAsync(Encoding.ASCII.GetBytes(s + "\n"), _cts.Token);
+                {
+                    var lines = subscribed && OnResubscribe.Count > 0 ? OnResubscribe : OnSubscribe;
+                    subscribed = true;
+                    foreach (var s in lines.ToList()) await stream.WriteAsync(Encoding.ASCII.GetBytes(s + "\n"), _cts.Token);
+                }
                 else if (Acts && code == "0" && Effect(cmd) is { } status)
                     await stream.WriteAsync(Encoding.ASCII.GetBytes(status + "\n"), _cts.Token);
             }
