@@ -12,16 +12,36 @@ namespace Ft8Client.Rig.Flex;
 /// <param name="Handle">The radio's handle for it, <c>0x18E5F0AA</c>; commands name it.</param>
 /// <param name="Model">The model it registered with, <c>PowerGeniusXL</c>.</param>
 /// <param name="State">Its state.</param>
-public sealed record FlexAmplifier(string Handle, string Model, FlexAmpState State)
+/// <param name="BeforeFault">
+/// While <paramref name="State"/> is <see cref="FlexAmpState.Fault"/>, the last state reported before the fault
+/// (standby, idle or transmitting); <see cref="FlexAmpState.Unknown"/> when there was none, or when not in fault.
+/// </param>
+public sealed record FlexAmplifier(string Handle, string Model, FlexAmpState State, FlexAmpState BeforeFault = FlexAmpState.Unknown)
 {
     /// <summary>
-    /// True when the amplifier is in operate (amplifying when the radio transmits): any known state but standby, as
-    /// FlexLib reads it. False while starting or unknown.
+    /// Whether the amplifier is in operate (amplifying when the radio transmits) or standby: true for idle and
+    /// transmitting, false for standby, null while starting or unknown. FAULT says nothing about the switch: a
+    /// PowerGenius XL reports STANDBY and then FAULT the moment it comes online while it stays in standby (FLEX-8600,
+    /// Costas 0.1.1020), so in fault this is the state before the fault, and null when there was none.
     /// </summary>
-    public bool Operate => State is FlexAmpState.Idle or FlexAmpState.TransmitA or FlexAmpState.TransmitB or FlexAmpState.Fault;
+    public bool? InOperate => (State == FlexAmpState.Fault ? BeforeFault : State) switch
+    {
+        FlexAmpState.Standby => false,
+        FlexAmpState.Idle or FlexAmpState.TransmitA or FlexAmpState.TransmitB => true,
+        _ => null,
+    };
+
+    /// <summary>True when <see cref="InOperate"/> is known to be true.</summary>
+    public bool Operate => InOperate == true;
+
+    /// <summary>True while the amplifier reports a fault.</summary>
+    public bool Fault => State == FlexAmpState.Fault;
 
     /// <summary>True while the amplifier says it is transmitting.</summary>
     public bool Transmitting => State is FlexAmpState.TransmitA or FlexAmpState.TransmitB;
+
+    /// <summary>True while it is powering up, checking itself, or has reported no state Costas knows.</summary>
+    public bool Starting => State is FlexAmpState.Unknown or FlexAmpState.PowerUp or FlexAmpState.SelfCheck;
 
     /// <summary>The model for display, <c>PowerGenius XL</c>.</summary>
     public string Name => FlexModelNames.Display(Model, "Amplifier");

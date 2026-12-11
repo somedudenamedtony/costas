@@ -15,19 +15,28 @@ using Ft8Client.Rig.Tests.Flex;
 //
 //   dotnet run --project tools/Ft8Client.FakeFlex                 listens on 127.0.0.1:4992
 //   dotnet run --project tools/Ft8Client.FakeFlex -- --port 5000  another port (type 127.0.0.1:5000 in Costas)
+//   dotnet run --project tools/Ft8Client.FakeFlex -- --fault-at-start
+//       the amp reports STANDBY and then FAULT as it comes online while staying in standby, as a FLEX-8600 with a
+//       PowerGenius XL did (diagnostics bundle, Costas 0.1.1020)
 
 var port = 4992;
+var faultAtStart = false;
 for (var i = 0; i < args.Length; i++)
+{
     if (args[i] == "--port" && i + 1 < args.Length && int.TryParse(args[++i], out var p)) port = p;
+    else if (args[i] == "--fault-at-start") faultAtStart = true;
+}
 
 const string Amp = "0x18E5F0AA";
 const string Tuner = "0x2C01D3B4";
 await using var radio = new FakeFlexRadio(new IPEndPoint(IPAddress.Loopback, port));
 radio.OnSubscribe.Add($"S0|amplifier {Amp} ip=127.0.0.1 model=PowerGeniusXL serial_num=FAKE ant=ANT1:PORTA,ANT2:NONE state=STANDBY");
+if (faultAtStart) radio.OnSubscribe.Add($"S0|amplifier {Amp} state=FAULT");
 radio.OnSubscribe.Add($"S0|amplifier {Tuner} ip=127.0.0.1 model=TunerGeniusXL serial_num=FAKE operate=1 bypass=0 tuning=0");
 radio.Received += c => Console.WriteLine($"{DateTime.Now:HH:mm:ss}  <- {c}");
 
 Console.WriteLine($"Pretend FlexRadio on 127.0.0.1:{port}: PowerGenius XL in standby, TunerGenius XL in operate.");
+if (faultAtStart) Console.WriteLine("The amp reports STANDBY and then FAULT as it comes online; Costas should read Standby (fault).");
 Console.WriteLine("Keys: t = amp transmits for 5 s, f = amp fault, i = amp back to operate (idle), u = tuner tunes for 3 s,");
 Console.WriteLine("      r = amp removed, a = amp back, x = drop the connection, q = quit.");
 

@@ -13,15 +13,20 @@ namespace Ft8Client.Rig.Flex;
 /// <summary>
 /// The amplifiers and tuners paired with a FlexRadio, built up from its <c>amplifier</c> status lines. Each line adds
 /// to what is known about its device (a line often carries only what changed); a device is kept apart as a tuner when
-/// its model is <see cref="FlexModelNames.TunerGeniusXl"/>, and is only shown once its model is known.
+/// its model is <see cref="FlexModelNames.TunerGeniusXl"/>, and is only shown once its model is known. When an
+/// amplifier goes to FAULT, the state it reported just before is kept (<see cref="FlexAmplifier.BeforeFault"/>) until
+/// it reports a state other than FAULT.
 /// </summary>
 public sealed class FlexAccessories
 {
     private readonly ImmutableDictionary<string, ImmutableDictionary<string, string>> _devices;
+    private readonly ImmutableDictionary<string, FlexAmpState> _beforeFault;
 
-    private FlexAccessories(ImmutableDictionary<string, ImmutableDictionary<string, string>> devices)
+    private FlexAccessories(ImmutableDictionary<string, ImmutableDictionary<string, string>> devices,
+                            ImmutableDictionary<string, FlexAmpState> beforeFault)
     {
         _devices = devices;
+        _beforeFault = beforeFault;
         var amps = new List<FlexAmplifier>();
         var tuners = new List<FlexTuner>();
         foreach (var (handle, v) in devices.OrderBy(d => d.Key, StringComparer.Ordinal))
@@ -30,14 +35,15 @@ public sealed class FlexAccessories
             if (model == FlexModelNames.TunerGeniusXl)
                 tuners.Add(new FlexTuner(handle, model, Flag(v, "operate"), Flag(v, "bypass"), Flag(v, "tuning")));
             else
-                amps.Add(new FlexAmplifier(handle, model, StateOf(v.GetValueOrDefault("state"))));
+                amps.Add(new FlexAmplifier(handle, model, StateOf(v.GetValueOrDefault("state")), beforeFault.GetValueOrDefault(handle, FlexAmpState.Unknown)));
         }
         Amplifiers = amps;
         Tuners = tuners;
     }
 
     /// <summary>Nothing known: not connected, or nothing paired.</summary>
-    public static FlexAccessories Empty { get; } = new(ImmutableDictionary<string, ImmutableDictionary<string, string>>.Empty);
+    public static FlexAccessories Empty { get; } =
+        new(ImmutableDictionary<string, ImmutableDictionary<string, string>>.Empty, ImmutableDictionary<string, FlexAmpState>.Empty);
 
     /// <summary>The amplifiers, by handle.</summary>
     public IReadOnlyList<FlexAmplifier> Amplifiers { get; }
@@ -54,10 +60,28 @@ public sealed class FlexAccessories
     /// <summary>What is known after <paramref name="line"/>.</summary>
     public FlexAccessories With(FlexStatusLine line)
     {
-        if (line.Removed) return _devices.ContainsKey(line.Handle) ? new FlexAccessories(_devices.Remove(line.Handle)) : this;
+        if (line.Removed)
+            return _devices.ContainsKey(line.Handle) ? new FlexAccessories(_devices.Remove(line.Handle), _beforeFault.Remove(line.Handle)) : this;
         var now = _devices.GetValueOrDefault(line.Handle) ?? ImmutableDictionary<string, string>.Empty;
         var next = now.SetItems(line.Values);
-        return next == now && _devices.ContainsKey(line.Handle) ? this : new FlexAccessories(_devices.SetItem(line.Handle, next));
+        var before = BeforeFaultAfter(_beforeFault, line.Handle, StateOf(now.GetValueOrDefault("state")), now.ContainsKey("state"),
+            line.Values.TryGetValue("state", out var said) ? StateOf(said) : null);
+        return next == now && before == _beforeFault && _devices.ContainsKey(line.Handle)
+            ? this
+            : new FlexAccessories(_devices.SetItem(line.Handle, next), before);
+    }
+
+    // Going into FAULT from standby, idle or transmitting remembers that state; staying in FAULT keeps it; any other
+    // state forgets it. A line without a state changes nothing.
+    private static ImmutableDictionary<string, FlexAmpState> BeforeFaultAfter(ImmutableDictionary<string, FlexAmpState> before,
+        string handle, FlexAmpState was, bool hadState, FlexAmpState? said)
+    {
+        if (said is not { } s) return before;
+        if (s != FlexAmpState.Fault) return before.Remove(handle);
+        if (!hadState || was == FlexAmpState.Fault) return before;
+        return was is FlexAmpState.Standby or FlexAmpState.Idle or FlexAmpState.TransmitA or FlexAmpState.TransmitB
+            ? before.SetItem(handle, was)
+            : before.Remove(handle);
     }
 
     /// <summary>Same devices in the same states.</summary>

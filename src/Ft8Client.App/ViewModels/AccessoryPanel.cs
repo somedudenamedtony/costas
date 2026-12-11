@@ -44,7 +44,7 @@ public sealed record AccessoryPanel(
     {
         var amp = a.Amplifier;
         var tuner = a.Tuner;
-        var ampState = amp is null ? string.Empty : AmpText(amp.State);
+        var ampState = amp is null ? string.Empty : AmpText(amp);
         var ampKind = amp?.State switch
         {
             FlexAmpState.Fault => TextKind.Critical,
@@ -52,7 +52,7 @@ public sealed record AccessoryPanel(
             FlexAmpState.Idle => TextKind.Caution,
             _ => TextKind.Secondary,
         };
-        var starting = amp?.State is FlexAmpState.Unknown or FlexAmpState.PowerUp or FlexAmpState.SelfCheck;
+        var starting = amp?.Starting == true;
         var tunerState = tuner is null ? string.Empty
             : tuner.Tuning ? Loc.T("Tuning")
             : !tuner.Operate ? Loc.T("Standby")
@@ -63,8 +63,9 @@ public sealed record AccessoryPanel(
         if (tuner is not null) parts.Add(Loc.F("Tuner: {0}", tunerState));
         return new AccessoryPanel(
             amp is not null, amp?.Name ?? string.Empty, ampState, ampKind,
-            canChange && amp is { Operate: false } && !starting,
-            canChange && amp is { Operate: true, Transmitting: false },
+            // In fault with nothing known before it, either switch may be the one that helps, so both are offered.
+            canChange && amp is not null && amp.InOperate != true && !starting,
+            canChange && amp is { Transmitting: false } && amp.InOperate != false && !starting,
             tuner is not null, tuner?.Name ?? string.Empty, tunerState,
             tunerFree && !tuner!.Operate,
             tunerFree && tuner!.Operate,
@@ -74,6 +75,15 @@ public sealed record AccessoryPanel(
             // The bar text sits on a button: grey there would read as a disabled button, so quiet states use normal text.
             ampKind == TextKind.Secondary || amp is null ? TextKind.Normal : ampKind);
     }
+
+    private static string AmpText(FlexAmplifier a) => a.State == FlexAmpState.Fault
+        ? a.InOperate switch
+        {
+            false => Loc.T("Standby (fault)"),
+            true => Loc.T("Operate (fault)"),
+            null => Loc.T("Fault"),
+        }
+        : AmpText(a.State);
 
     private static string AmpText(FlexAmpState s) => s switch
     {

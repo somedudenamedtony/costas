@@ -203,9 +203,9 @@ public sealed class FlexAccessoryService : IAsyncDisposable
     {
         if (c.Amplifier is not { } amp) return (null, Loc.T("No amplifier is paired with the radio."));
         if (amp.Transmitting) return (null, OnAir);
-        if (operate && amp.State is FlexAmpState.Unknown or FlexAmpState.PowerUp or FlexAmpState.SelfCheck)
-            return (null, Loc.T("The amplifier is still starting up."));
-        if (amp.Operate == operate) return (null, null);
+        if (operate && amp.Starting) return (null, Loc.T("The amplifier is still starting up."));
+        // In fault with nothing known before it, the switch could be either way, so the command is sent.
+        if (amp.InOperate == operate) return (null, null);
         return (FlexCommands.AmpOperate(amp.Handle, operate), null);
     }, operate ? Loc.T("Amplifier to operate") : Loc.T("Amplifier to standby"));
 
