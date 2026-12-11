@@ -156,11 +156,6 @@ Open **Settings › Station** and read the line under **FlexRadio amp and tuner*
   Costas sees what SmartSDR sees.
 - **Not while replaying recordings:** Costas was started with `--simulate`, which never connects.
 
-If the amplifier reads **Fault** just after you start Costas or switch the amp on, while the amp itself says standby,
-give it a few seconds: when the radio reports a fault or a starting amp, Costas asks the radio again for the amp's
-status (after 5 seconds, then less and less often for about three minutes). If it still reads **Fault**, the radio is
-still reporting a fault; check the amp, and send a diagnostics bundle as below.
-
 If the button is there but a click does nothing, look under the buttons for the reason, then save a diagnostics bundle
 (**☰ › Diagnostics**) and send it with a problem report. The log in it has what the radio said.
 

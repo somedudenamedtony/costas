@@ -167,14 +167,6 @@ public sealed class FlexAccessoryService : IAsyncDisposable
                 if (ReferenceEquals(client, _client) && Interlocked.Increment(ref heard) <= LinesLogged)
                     Log.Information("FlexRadio said: {Line}", line);
             };
-            client.Rechecking += (known, asked) =>
-            {
-                if (!ReferenceEquals(client, _client)) return;
-                // The lines the radio sends again are logged too, so a diagnostics bundle shows whether the state changed.
-                Interlocked.Exchange(ref heard, 0);
-                Log.Information("FlexRadio amplifier reports {Amp}; asking the radio for its status again ({Asked} of {Limit})",
-                    known.Amplifier, asked, FlexRecheck.Limit);
-            };
             client.Changed += now =>
             {
                 if (!ReferenceEquals(client, _client)) return;
