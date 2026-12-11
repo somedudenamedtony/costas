@@ -101,12 +101,154 @@ public class FlexAccessoryTests
     [InlineData("IDLE", FlexAmpState.Idle, true)]
     [InlineData("TRANSMIT_A", FlexAmpState.TransmitA, true)]
     [InlineData("TRANSMIT_B", FlexAmpState.TransmitB, true)]
-    [InlineData("FAULT", FlexAmpState.Fault, true)]
+    [InlineData("FAULT", FlexAmpState.Fault, false)]
     [InlineData("WARMING", FlexAmpState.Unknown, false)]
     public void StateOf_EachValue_ReadsStateAndOperate(string value, FlexAmpState state, bool operate)
     {
         FlexAccessories.StateOf(value).Should().Be(state);
         new FlexAmplifier("0x1", "PowerGeniusXL", state).Operate.Should().Be(operate);
+    }
+
+    // A FLEX-8600 with its PowerGenius XL coming online in standby (diagnostics bundle, Costas 0.1.1020, serial made up):
+    // the full line with STANDBY, then FAULT 10 to 20 ms later, while the amp itself stayed in standby.
+    private const string PgxlOnline = "S49D38C8|amplifier 0x049D38C8 ip=192.168.88.33 model=PowerGeniusXL serial_num=0-000/00-0000 ant=ANT1:PORTA,ANT2:NONE state=STANDBY";
+    private const string PgxlFaultAfter = "S0|amplifier 0x049D38C8 state=FAULT";
+
+    private static FlexAccessories From(params string[] lines) =>
+        lines.Aggregate(FlexAccessories.Empty, (a, l) => a.With(FlexStatusLine.Parse(l)!));
+
+    [Fact]
+    public void With_StandbyThenFault_RemembersStandby()
+    {
+        var amp = From(PgxlOnline, PgxlFaultAfter).Amplifier!;
+
+        amp.State.Should().Be(FlexAmpState.Fault);
+        amp.BeforeFault.Should().Be(FlexAmpState.Standby);
+        amp.InOperate.Should().BeFalse();
+        amp.Operate.Should().BeFalse();
+        amp.Fault.Should().BeTrue();
+        amp.Starting.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("IDLE", FlexAmpState.Idle)]
+    [InlineData("TRANSMIT_A", FlexAmpState.TransmitA)]
+    [InlineData("TRANSMIT_B", FlexAmpState.TransmitB)]
+    public void With_OperateThenFault_RemembersOperate(string before, FlexAmpState state)
+    {
+        var amp = From(PgxlOnline, $"S0|amplifier 0x049D38C8 state={before}", PgxlFaultAfter).Amplifier!;
+
+        amp.BeforeFault.Should().Be(state);
+        amp.InOperate.Should().BeTrue();
+        amp.Transmitting.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("POWERUP")]
+    [InlineData("SELFCHECK")]
+    [InlineData("WARMING")]
+    public void With_StartingThenFault_NothingRemembered(string before)
+    {
+        var amp = From(PgxlOnline.Replace("STANDBY", before, StringComparison.Ordinal), PgxlFaultAfter).Amplifier!;
+
+        amp.BeforeFault.Should().Be(FlexAmpState.Unknown);
+        amp.InOperate.Should().BeNull();
+    }
+
+    [Fact]
+    public void With_FaultInFirstLine_NothingRemembered()
+    {
+        var amp = From(PgxlOnline.Replace("STANDBY", "FAULT", StringComparison.Ordinal)).Amplifier!;
+
+        amp.BeforeFault.Should().Be(FlexAmpState.Unknown);
+        amp.InOperate.Should().BeNull();
+        amp.Operate.Should().BeFalse();
+    }
+
+    [Fact]
+    public void With_FaultBeforeModelKnown_RemembersOnceShown()
+    {
+        var amp = From("S0|amplifier 0x049D38C8 state=STANDBY", PgxlFaultAfter, "S0|amplifier 0x049D38C8 model=PowerGeniusXL").Amplifier!;
+
+        amp.BeforeFault.Should().Be(FlexAmpState.Standby);
+    }
+
+    [Fact]
+    public void With_FaultRepeatedOrOtherKeys_KeepsWhatCameBefore()
+    {
+        var a = From(PgxlOnline, PgxlFaultAfter);
+
+        a.With(FlexStatusLine.Parse(PgxlFaultAfter)!).Should().BeSameAs(a, "nothing changed");
+        var b = a.With(FlexStatusLine.Parse("S0|amplifier 0x049D38C8 ant=ANT1:PORTB,ANT2:NONE")!);
+        b.Amplifier!.BeforeFault.Should().Be(FlexAmpState.Standby);
+        b.Amplifier.State.Should().Be(FlexAmpState.Fault);
+    }
+
+    [Theory]
+    [InlineData("IDLE", FlexAmpState.Idle, true)]
+    [InlineData("STANDBY", FlexAmpState.Standby, false)]
+    [InlineData("SELFCHECK", FlexAmpState.SelfCheck, null)]
+    public void With_FaultCleared_ForgetsWhatCameBefore(string next, FlexAmpState state, bool? operate)
+    {
+        var amp = From(PgxlOnline, PgxlFaultAfter, $"S0|amplifier 0x049D38C8 state={next}").Amplifier!;
+
+        amp.State.Should().Be(state);
+        amp.BeforeFault.Should().Be(FlexAmpState.Unknown);
+        amp.InOperate.Should().Be(operate);
+    }
+
+    [Fact]
+    public void With_FaultClearedThenFaultAgain_RemembersTheNewState()
+    {
+        var amp = From(PgxlOnline, PgxlFaultAfter, "S0|amplifier 0x049D38C8 state=IDLE", PgxlFaultAfter).Amplifier!;
+
+        amp.BeforeFault.Should().Be(FlexAmpState.Idle);
+        amp.InOperate.Should().BeTrue();
+    }
+
+    [Fact]
+    public void With_RemovedInFaultAndBack_ForgetsWhatCameBefore()
+    {
+        var amp = From(PgxlOnline, PgxlFaultAfter, "S0|amplifier 0x049D38C8 removed",
+            PgxlOnline.Replace("STANDBY", "FAULT", StringComparison.Ordinal)).Amplifier!;
+
+        amp.BeforeFault.Should().Be(FlexAmpState.Unknown);
+        amp.InOperate.Should().BeNull();
+    }
+
+    [Fact]
+    public void With_TwoAmps_EachRemembersItsOwn()
+    {
+        var a = From(PgxlOnline, "S0|amplifier 0x7F model=PowerGeniusXL state=IDLE", PgxlFaultAfter, "S0|amplifier 0x7F state=FAULT");
+
+        a.Amplifiers.Single(x => x.Handle == "0x049D38C8").InOperate.Should().BeFalse();
+        a.Amplifiers.Single(x => x.Handle == "0x7F").InOperate.Should().BeTrue();
+    }
+
+    [Fact]
+    public void SameAs_DifferentStateBeforeFault_NotSame()
+    {
+        var fromStandby = From(PgxlOnline, PgxlFaultAfter);
+        var fromIdle = From(PgxlOnline, "S0|amplifier 0x049D38C8 state=IDLE", PgxlFaultAfter);
+
+        fromStandby.SameAs(fromIdle).Should().BeFalse();
+        fromStandby.SameAs(From(PgxlOnline, PgxlFaultAfter)).Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(FlexAmpState.Standby, FlexAmpState.Unknown, false)]
+    [InlineData(FlexAmpState.Idle, FlexAmpState.Unknown, true)]
+    [InlineData(FlexAmpState.TransmitA, FlexAmpState.Unknown, true)]
+    [InlineData(FlexAmpState.PowerUp, FlexAmpState.Unknown, null)]
+    [InlineData(FlexAmpState.Unknown, FlexAmpState.Unknown, null)]
+    [InlineData(FlexAmpState.Fault, FlexAmpState.Unknown, null)]
+    [InlineData(FlexAmpState.Fault, FlexAmpState.Standby, false)]
+    [InlineData(FlexAmpState.Fault, FlexAmpState.TransmitB, true)]
+    [InlineData(FlexAmpState.Fault, FlexAmpState.SelfCheck, null)]
+    [InlineData(FlexAmpState.Idle, FlexAmpState.Standby, true)]
+    public void InOperate_StateAndBeforeFault_ReadsTheSwitch(FlexAmpState state, FlexAmpState before, bool? operate)
+    {
+        new FlexAmplifier("0x1", "PowerGeniusXL", state, before).InOperate.Should().Be(operate);
     }
 
     [Fact]

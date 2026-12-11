@@ -156,6 +156,10 @@ Open **Settings › Station** and read the line under **FlexRadio amp and tuner*
   Costas sees what SmartSDR sees.
 - **Not while replaying recordings:** Costas was started with `--simulate`, which never connects.
 
+If the amplifier reads **Standby (fault)** or **Fault** while the amp itself shows standby: the radio is passing on a
+fault the PowerGenius XL reports, which some amps do as they come online. Click **Operate** when you want the amp; the
+fault clears once the amp switches. If the amp's own panel shows a fault, check the amp first.
+
 If the button is there but a click does nothing, look under the buttons for the reason, then save a diagnostics bundle
 (**☰ › Diagnostics**) and send it with a problem report. The log in it has what the radio said.
 
