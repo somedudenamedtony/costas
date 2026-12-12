@@ -603,24 +603,52 @@ public sealed class Transmitter
         lock (_gate)
         {
             var current = haltEpoch == _haltEpoch;
-            _haltEpoch++;
+            (cut, streamCut) = DropEverything();
             if (keepEpoch && current) haltEpoch = _haltEpoch;
-            streamCut = _stream is not null;
-            _stream = null;
-            _streamAudioDueUtc = null;
-            _streamPlaying = false;
-            cut = _current;
-            _current = null;
-            _next = null;
-            _hold = null;
-            _pttOffDueUtc = null;
-            _lateAudioDueUtc = null;
-            _lateAlignUtc = null;
-            _answerWaitMarkUtc = null;
-            _ptt = false;
-            _pttOn = null;
         }
         return FinishHaltAsync(cut, streamCut);
+    }
+
+    /// <summary>
+    /// Releases PTT because Costas is about to end on an error nothing caught. Like <see cref="HaltAsync()"/> it refuses
+    /// keying planned before it, but it goes straight to the radio's quick release
+    /// (<see cref="IRig.ReleasePttForExitAsync"/>, which sends nothing when the radio was never keyed) and raises no
+    /// events: nothing that listens to them will run again. The audio output is stopped after the release has started.
+    /// </summary>
+    public async Task ReleaseForExitAsync(CancellationToken ct)
+    {
+        lock (_gate) DropEverything();
+        var release = _rig.ReleasePttForExitAsync(ct);
+        try
+        {
+            _output?.Stop();
+        }
+        catch (Exception)
+        {
+            // The release matters, the audio does not: the process ends anyway.
+        }
+        await release.ConfigureAwait(false);
+    }
+
+    // Under _gate: a Halt. Everything planned, playing or held is dropped and keying planned before is refused.
+    private (PreparedTx? Cut, bool StreamCut) DropEverything()
+    {
+        _haltEpoch++;
+        var streamCut = _stream is not null;
+        _stream = null;
+        _streamAudioDueUtc = null;
+        _streamPlaying = false;
+        var cut = _current;
+        _current = null;
+        _next = null;
+        _hold = null;
+        _pttOffDueUtc = null;
+        _lateAudioDueUtc = null;
+        _lateAlignUtc = null;
+        _answerWaitMarkUtc = null;
+        _ptt = false;
+        _pttOn = null;
+        return (cut, streamCut);
     }
 
     private async Task FinishHaltAsync(PreparedTx? cut, bool streamCut)

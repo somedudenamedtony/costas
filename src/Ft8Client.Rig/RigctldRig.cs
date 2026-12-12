@@ -287,6 +287,24 @@ public sealed class RigctldRig : IRig
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Nothing is sent when Costas never keyed the radio (or has released it since), so a crash while receiving does not
+    /// wait on a radio or a rigctld that may be what is stuck. Otherwise "T 0" goes over a connection of its own: the
+    /// control connection may be waiting on a slow command and holding its lock. No restart: the process is ending.
+    /// </remarks>
+    public async Task ReleasePttForExitAsync(CancellationToken ct)
+    {
+        if (!_pttMayBeOn) return;
+        if (_disposed || !ProcessRunning) throw new RigException("rigctld is not running, so PTT could not be released.");
+        await using var exit = new RigctldClient("127.0.0.1", _port, ExitReleaseTimeout, Trace, "exit");
+        await exit.SetAsync("T 0", ct).ConfigureAwait(false);
+        _pttMayBeOn = false;
+    }
+
+    // The caller's deadline normally ends an exit release first; this only bounds it when the caller gives none.
+    private static readonly TimeSpan ExitReleaseTimeout = TimeSpan.FromSeconds(3);
+
+    /// <inheritdoc />
     public async Task<TxMeterReading> ReadTxMetersAsync(CancellationToken ct)
     {
         // Its own connection, so a slow meter reply never holds up a PTT command waiting on the main client's lock.

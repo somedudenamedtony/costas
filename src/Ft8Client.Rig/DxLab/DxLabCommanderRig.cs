@@ -162,6 +162,11 @@ public sealed class DxLabCommanderRig : IRig
         }
     }
 
+    /// <inheritdoc />
+    /// <remarks>Nothing is sent when keying is VOX or Costas never keyed the radio through Commander.</remarks>
+    public Task ReleasePttForExitAsync(CancellationToken ct) =>
+        _pttViaCat && _ptt ? SetPttAsync(false, ct) : Task.CompletedTask;
+
     // Polls CmdSendTx until Commander reports the wanted state, for up to PttConfirmTimeout (as WSJT-X does).
     private async Task<bool> ConfirmPttAsync(bool on, CancellationToken ct)
     {
