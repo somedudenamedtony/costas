@@ -411,7 +411,7 @@ public sealed class FlexAccessoryServiceTests : IAsyncDisposable
     [Theory]
     [InlineData("IDLE", "Amp: Operate", TextKind.Caution)]
     [InlineData("TRANSMIT_A", "Amp: Transmitting", TextKind.Critical)]
-    [InlineData("FAULT", "Amp: Fault", TextKind.Critical)]
+    [InlineData("FAULT", "Amp: Standby", TextKind.Normal)]
     [InlineData("POWERUP", "Amp: Starting", TextKind.Normal)]
     [InlineData("STANDBY", "Amp: Standby", TextKind.Normal)]
     public void Panel_AmpStates_ReadAsText(string state, string text, TextKind kind)
@@ -420,6 +420,8 @@ public sealed class FlexAccessoryServiceTests : IAsyncDisposable
 
         p.BarText.Should().Be(text);
         p.BarKind.Should().Be(kind);
+        if (state == "FAULT") p.AmpNote.Should().NotBeEmpty();
+        else p.AmpNote.Should().BeEmpty();
     }
 
     // What a FLEX-8600 sent when its PowerGenius XL came online in standby (diagnostics bundle, Costas 0.1.1020): the
@@ -431,9 +433,10 @@ public sealed class FlexAccessoryServiceTests : IAsyncDisposable
     {
         var p = AccessoryPanel.From(Accessories(PgxlStandby, PgxlFault, Tgxl), canChange: true);
 
-        p.BarText.Should().Be("Amp: Standby (fault)  Tuner: Operate");
-        p.AmpState.Should().Be("Standby (fault)");
-        p.BarKind.Should().Be(TextKind.Critical);
+        p.BarText.Should().Be("Amp: Standby  Tuner: Operate");
+        p.AmpState.Should().Be("Standby");
+        (p.AmpKind, p.BarKind).Should().Be((TextKind.Secondary, TextKind.Normal), "a fault in standby is not an alarm");
+        p.AmpNote.Should().StartWith("The amplifier reports a fault. A PowerGenius XL often does");
         (p.CanAmpOperate, p.CanAmpStandby).Should().Be((true, false));
     }
 
@@ -446,26 +449,31 @@ public sealed class FlexAccessoryServiceTests : IAsyncDisposable
         var p = AccessoryPanel.From(Accessories(PgxlStandby, $"S0|amplifier 0x18E5F0AA state={before}", PgxlFault), canChange: true);
 
         p.BarText.Should().Be("Amp: Operate (fault)");
-        p.BarKind.Should().Be(TextKind.Critical);
+        (p.AmpKind, p.BarKind).Should().Be((TextKind.Critical, TextKind.Critical));
+        p.AmpNote.Should().BeEmpty("a fault in operate speaks for itself");
         (p.CanAmpOperate, p.CanAmpStandby).Should().Be((false, true));
     }
 
     [Fact]
-    public void Panel_FaultWithNothingBefore_ReadsFaultAndOffersBoth()
+    public void Panel_FaultWithNothingBefore_ReadsStandbyWithNoteAndOffersBoth()
     {
-        // A connection made after the fault: the radio's first line for the amp already says FAULT.
+        // A connection made after the fault: the radio's first line for the amp already says FAULT (5 of the reporter's
+        // starts in a day).
         var p = AccessoryPanel.From(Accessories(PgxlStandby.Replace("STANDBY", "FAULT", StringComparison.Ordinal)), canChange: true);
 
-        p.BarText.Should().Be("Amp: Fault");
+        p.BarText.Should().Be("Amp: Standby");
+        p.BarKind.Should().Be(TextKind.Normal);
+        p.AmpNote.Should().StartWith("The amplifier reports a fault, so the radio does not say whether it is in operate or standby.");
         (p.CanAmpOperate, p.CanAmpStandby).Should().Be((true, true));
     }
 
     [Fact]
-    public void Panel_FaultAfterStarting_ReadsFaultAndOffersBoth()
+    public void Panel_FaultAfterStarting_ReadsStandbyWithNoteAndOffersBoth()
     {
         var p = AccessoryPanel.From(Accessories(PgxlStandby.Replace("STANDBY", "SELFCHECK", StringComparison.Ordinal), PgxlFault), canChange: true);
 
-        p.BarText.Should().Be("Amp: Fault");
+        p.BarText.Should().Be("Amp: Standby");
+        p.AmpNote.Should().StartWith("The amplifier reports a fault, so");
         (p.CanAmpOperate, p.CanAmpStandby).Should().Be((true, true));
     }
 
@@ -489,6 +497,7 @@ public sealed class FlexAccessoryServiceTests : IAsyncDisposable
         var p = AccessoryPanel.From(Accessories(PgxlStandby, PgxlFault, "S0|amplifier 0x18E5F0AA state=IDLE"), canChange: true);
 
         p.BarText.Should().Be("Amp: Operate");
+        p.AmpNote.Should().BeEmpty();
         (p.CanAmpOperate, p.CanAmpStandby).Should().Be((false, true));
     }
 
@@ -500,13 +509,13 @@ public sealed class FlexAccessoryServiceTests : IAsyncDisposable
         await using var _ = service;
         await WaitUntil(() => service.Current.Amplifier?.State == FlexAmpState.Fault && service.Current.Tuner is not null);
         AccessoryPanel.From(service.Current, service.CanChange).Should().Match<AccessoryPanel>(p =>
-            p.BarText == "Amp: Standby (fault)  Tuner: Operate" && p.CanAmpOperate && !p.CanAmpStandby);
+            p.BarText == "Amp: Standby  Tuner: Operate" && p.AmpNote.Length > 0 && p.CanAmpOperate && !p.CanAmpStandby);
 
         (await service.SetAmpOperateAsync(true)).Should().BeNull();
         await WaitUntil(() => service.Current.Amplifier!.State == FlexAmpState.Idle);
 
         AccessoryPanel.From(service.Current, service.CanChange).Should().Match<AccessoryPanel>(p =>
-            p.BarText == "Amp: Operate  Tuner: Operate" && !p.CanAmpOperate && p.CanAmpStandby);
+            p.BarText == "Amp: Operate  Tuner: Operate" && p.AmpNote.Length == 0 && !p.CanAmpOperate && p.CanAmpStandby);
         _radio.Commands.Should().Equal("sub amplifier all", "amplifier set 0x18E5F0AA operate=1");
     }
 

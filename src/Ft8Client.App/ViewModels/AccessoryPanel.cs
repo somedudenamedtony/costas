@@ -23,6 +23,7 @@ public sealed record AccessoryPanel(
     TextKind AmpKind,
     bool CanAmpOperate,
     bool CanAmpStandby,
+    string AmpNote,
     bool HasTuner,
     string TunerName,
     string TunerState,
@@ -45,13 +46,21 @@ public sealed record AccessoryPanel(
         var amp = a.Amplifier;
         var tuner = a.Tuner;
         var ampState = amp is null ? string.Empty : AmpText(amp);
+        // A fault while the amp is not known to be in operate reads as standby, quietly, with a note in the panel: a
+        // PowerGenius XL reports FAULT as it comes online and the radio keeps it, while the amp stays in standby
+        // (owner, 2026-12-13). A fault in operate stays red.
         var ampKind = amp?.State switch
         {
-            FlexAmpState.Fault => TextKind.Critical,
+            FlexAmpState.Fault when amp.InOperate == true => TextKind.Critical,
+            FlexAmpState.Fault => TextKind.Secondary,
             FlexAmpState.TransmitA or FlexAmpState.TransmitB => TextKind.Critical,
             FlexAmpState.Idle => TextKind.Caution,
             _ => TextKind.Secondary,
         };
+        var ampNote = amp is not { Fault: true } || amp.InOperate == true ? string.Empty
+            : amp.InOperate == false
+                ? Loc.T("The amplifier reports a fault. A PowerGenius XL often does as it comes online while it stays in standby; it clears once the amp is switched.")
+                : Loc.T("The amplifier reports a fault, so the radio does not say whether it is in operate or standby. A PowerGenius XL often does this as it comes online while it stays in standby.");
         var starting = amp?.Starting == true;
         var tunerState = tuner is null ? string.Empty
             : tuner.Tuning ? Loc.T("Tuning")
@@ -66,6 +75,7 @@ public sealed record AccessoryPanel(
             // In fault with nothing known before it, either switch may be the one that helps, so both are offered.
             canChange && amp is not null && amp.InOperate != true && !starting,
             canChange && amp is { Transmitting: false } && amp.InOperate != false && !starting,
+            ampNote,
             tuner is not null, tuner?.Name ?? string.Empty, tunerState,
             tunerFree && !tuner!.Operate,
             tunerFree && tuner!.Operate,
@@ -77,12 +87,7 @@ public sealed record AccessoryPanel(
     }
 
     private static string AmpText(FlexAmplifier a) => a.State == FlexAmpState.Fault
-        ? a.InOperate switch
-        {
-            false => Loc.T("Standby (fault)"),
-            true => Loc.T("Operate (fault)"),
-            null => Loc.T("Fault"),
-        }
+        ? a.InOperate == true ? Loc.T("Operate (fault)") : Loc.T("Standby")
         : AmpText(a.State);
 
     private static string AmpText(FlexAmpState s) => s switch
@@ -90,7 +95,6 @@ public sealed record AccessoryPanel(
         FlexAmpState.Standby => Loc.T("Standby"),
         FlexAmpState.Idle => Loc.T("Operate"),
         FlexAmpState.TransmitA or FlexAmpState.TransmitB => Loc.T("Transmitting"),
-        FlexAmpState.Fault => Loc.T("Fault"),
         FlexAmpState.PowerUp => Loc.T("Starting"),
         FlexAmpState.SelfCheck => Loc.T("Self-check"),
         _ => Loc.T("Unknown"),

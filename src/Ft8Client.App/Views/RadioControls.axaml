@@ -75,6 +75,8 @@
                 <Button Content="{l:Tr 'Standby'}" Command="{Binding AmpStandbyCommand}" IsEnabled="{Binding Accessory.CanAmpStandby}" MinWidth="90"
                         AutomationProperties.Name="{l:Tr 'Amplifier to standby'}" />
               </StackPanel>
+              <TextBlock Text="{Binding Accessory.AmpNote}" Classes="secondary" TextWrapping="Wrap"
+                         IsVisible="{Binding Accessory.AmpNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
             </StackPanel>
             <StackPanel Spacing="6" IsVisible="{Binding Accessory.HasTuner}">
               <DockPanel>

@@ -36,7 +36,7 @@ radio.OnSubscribe.Add($"S0|amplifier {Tuner} ip=127.0.0.1 model=TunerGeniusXL se
 radio.Received += c => Console.WriteLine($"{DateTime.Now:HH:mm:ss}  <- {c}");
 
 Console.WriteLine($"Pretend FlexRadio on 127.0.0.1:{port}: PowerGenius XL in standby, TunerGenius XL in operate.");
-if (faultAtStart) Console.WriteLine("The amp reports STANDBY and then FAULT as it comes online; Costas should read Standby (fault).");
+if (faultAtStart) Console.WriteLine("The amp reports STANDBY and then FAULT as it comes online; Costas should read Standby, with a fault note in the panel.");
 Console.WriteLine("Keys: t = amp transmits for 5 s, f = amp fault, i = amp back to operate (idle), u = tuner tunes for 3 s,");
 Console.WriteLine("      r = amp removed, a = amp back, x = drop the connection, q = quit.");
 
