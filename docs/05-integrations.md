@@ -468,6 +468,9 @@ it on the free plan); same rules as the usage statistics.
   Linux (the Linux build deletes loose PDBs) without uploading symbols.
 - Logs: `SentryLogSink` (Serilog, Warning and up) hands the rendered line plus exception type and message to
   `CrashReporter.Log`, which scrubs it and sends it as the parameter of a `{0}` template (no Serilog properties).
+  The same scrubbed line (and level) goes out at most once per `LogRepeatWindow` (10 min) in a run, remembering up to
+  500 lines (2026-12-16: one install's dead rigctld had sent 342,000 identical "rigctld is not running" lines in 30
+  days). The local log keeps every line.
 - Metrics: `UsageReporter` passes every allowed event to `CrashReporter.Count` (`mirror`), a Sentry counter with the
   same props, string values scrubbed. Sent even when the build has no Aptabase key.
 - Sentry fills logs' `user.id` with its installation id, which is the same across runs; Costas sets a random scope

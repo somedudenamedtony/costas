@@ -636,6 +636,7 @@ sends a crash report to Sentry. A report holds:
 
 Costas also sends Sentry the **warnings and errors** it writes to its own log (for example "the radio did not
 answer" or "QRZ could not be reached"), scrubbed the same way, and the **same usage counts** that go to Aptabase.
+A line that keeps repeating is sent at most once every 10 minutes; your own log file still has every one.
 Information lines from the log, such as decodes and logged contacts, are never sent. An error in the log, or a
 warning caused by an error inside Costas, also goes in as a crash report (at most once per kind of error each time
 Costas runs, and at most 25 in a run), so problems Costas recovers from still get seen and fixed.
