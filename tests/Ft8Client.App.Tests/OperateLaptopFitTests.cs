@@ -32,8 +32,8 @@ public class OperateLaptopFitTests
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) => null;
     }
 
-    private static RankedStation Cq(string call) =>
-        new(new Station { Call = call, LastHeardUtc = Slot.AddSeconds(-3), State = StationState.CallingCq, LastSnr = -10 },
+    private static RankedStation Cq(string call, StationState state = StationState.CallingCq) =>
+        new(new Station { Call = call, LastHeardUtc = Slot.AddSeconds(-3), State = state, LastSnr = -10 },
             new NeedResult(NeedTag.NewCall, 4), new HearsYou(HearsYouKind.None), Chance.Good, true, null);
 
     [Fact]
@@ -98,7 +98,8 @@ public class OperateLaptopFitTests
             {
                 Mode = Mode.Ft8,
                 LastDecodedSlot = Slot,
-                Rank = new RankResult([Cq("VK3XYZ"), Cq("JA1ABC")], [], [Cq("W1AW")], []),
+                // A station calling me has the wider Answer button, with the pin beside it.
+                Rank = new RankResult([Cq("VK3XYZ"), Cq("JA1ABC", StationState.CallingMe)], [], [Cq("W1AW")], []),
             }, [], 0);
             var window = new Window { Width = width, Height = 720, Content = new OperateView { DataContext = vm } };
             window.Show();
@@ -117,6 +118,24 @@ public class OperateLaptopFitTests
                 {
                     var right = b.TranslatePoint(new Point(b.Bounds.Width, 0), list)!.Value.X;
                     right.Should().BeLessThanOrEqualTo(list.Viewport.Width + 0.5, $"the {AutomationProperties.GetName(b)} button is not cut off at {width} px");
+                }
+
+                // The pin beside each Call button (issue #259) is on screen too, and clear of the button.
+                var pins = list.GetVisualDescendants().OfType<Button>()
+                    .Where(b => AutomationProperties.GetName(b) is { } n && n.StartsWith("Pin ", StringComparison.Ordinal)).ToList();
+                pins.Should().HaveCount(3, "one beside each Call button");
+                for (var i = 0; i < pins.Count; i++)
+                {
+                    var pinLeft = pins[i].TranslatePoint(new Point(0, 0), list)!.Value.X;
+                    var pinRight = pins[i].TranslatePoint(new Point(pins[i].Bounds.Width, 0), list)!.Value.X;
+                    var callLeft = buttons[i].TranslatePoint(new Point(0, 0), list)!.Value.X;
+                    pins[i].IsEffectivelyVisible.Should().BeTrue();
+                    pinLeft.Should().BeGreaterThan(0);
+                    pinRight.Should().BeLessThanOrEqualTo(callLeft, $"{AutomationProperties.GetName(pins[i])} sits left of its Call button at {width} px");
+                    var cell = pins[i].FindAncestorOfType<StackPanel>()!;
+                    var cellLeft = cell.TranslatePoint(new Point(0, 0), list)!.Value.X;
+                    var columnLeft = ((Grid)cell.Parent!).TranslatePoint(new Point(((Grid)cell.Parent!).ColumnDefinitions.Take(11).Sum(c => c.ActualWidth), 0), list)!.Value.X;
+                    cellLeft.Should().BeGreaterThanOrEqualTo(columnLeft - 0.5, $"pin and {buttons[i].Content} stay inside the Call column at {width} px");
                 }
 
                 // Last heard is the last column to go (owner decision): it is still shown at every supported width.

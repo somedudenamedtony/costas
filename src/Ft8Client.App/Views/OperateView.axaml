@@ -628,12 +628,7 @@
                       <Border Width="3" HorizontalAlignment="Left" Background="{Binding IsInContact, Converter={x:Static v:Converters.SelectedBar}}" />
                       <Grid ColumnDefinitions="100,150,76,160,64,46,*,Auto" MinHeight="40" Margin="14,0">
                         <StackPanel VerticalAlignment="Center" Spacing="2">
-                          <!-- The filled pin unpins it. -->
-                          <StackPanel Orientation="Horizontal" Spacing="2" Margin="-5,0,0,0">
-                            <Button Classes="pin pinned" Command="{Binding $parent[UserControl].((vm:OperateViewModel)DataContext).UnpinCommand}" CommandParameter="{Binding Call}"
-                                    ToolTip.Tip="{Binding UnfollowTip}" AutomationProperties.Name="{Binding UnfollowTip}"><Path /></Button>
-                            <TextBlock Text="{Binding Call}" FontWeight="SemiBold" VerticalAlignment="Center" />
-                          </StackPanel>
+                          <TextBlock Text="{Binding Call}" FontWeight="SemiBold" />
                           <Border Classes="callers" IsVisible="{Binding HasCallers}" ToolTip.Tip="{Binding CallersTip}" AutomationProperties.Name="{Binding CallersTip}">
                             <TextBlock Text="{Binding Callers}" />
                           </Border>
@@ -646,11 +641,14 @@
                         <TextBlock Grid.Column="5" Text="{Binding Db}" Classes="num" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,8,0" />
                         <TextBlock Grid.Column="6" Text="{Binding Status}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Status}"
                                    Classes.secondary="{Binding !Callable}" />
-                        <StackPanel Grid.Column="7" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                          <Button Content="{Binding CallText}" IsVisible="{Binding ShowCall}" VerticalAlignment="Center" Margin="8,3,0,3"
+                        <StackPanel Grid.Column="7" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" Margin="8,3,0,3">
+                          <!-- The filled pin, beside the buttons as on the other lists, unpins it. -->
+                          <Button Classes="pin pinned" Command="{Binding $parent[UserControl].((vm:OperateViewModel)DataContext).UnpinCommand}" CommandParameter="{Binding Call}"
+                                  ToolTip.Tip="{Binding UnfollowTip}" AutomationProperties.Name="{Binding UnfollowTip}"><Path /></Button>
+                          <Button Content="{Binding CallText}" IsVisible="{Binding ShowCall}" VerticalAlignment="Center"
                                   Command="{Binding $parent[UserControl].((vm:OperateViewModel)DataContext).CallFollowedCommand}" CommandParameter="{Binding}"
                                   AutomationProperties.Name="{Binding Call, StringFormat={l:Tr 'Call or answer {0}'}}" />
-                          <Button Content="{Binding CallWhenFreeText}" IsVisible="{Binding CanMarkFree}" VerticalAlignment="Center" Margin="8,3,0,3" MinWidth="112"
+                          <Button Content="{Binding CallWhenFreeText}" IsVisible="{Binding CanMarkFree}" VerticalAlignment="Center" MinWidth="112"
                                   HorizontalContentAlignment="Center"
                                   Command="{Binding $parent[UserControl].((vm:OperateViewModel)DataContext).ToggleFollowedCallWhenFreeCommand}" CommandParameter="{Binding}"
                                   ToolTip.Tip="{Binding CallWhenFreeTip}" AutomationProperties.Name="{Binding CallWhenFreeTip}" />
@@ -689,7 +687,7 @@
               </DockPanel>
               <!-- Next in line and Repeats share these columns so the two tables line up. Dragging an edge between two
                    headers resizes both tables; the widths are remembered (Settings.Window.ColumnWidths). -->
-              <Grid ColumnDefinitions="36,100,160,76,160,*,100,46,64,230,120,74" v:ResizableColumns.Layout="Calls" v:ResizableColumns.IsHeader="True" Margin="14,0,14,4">
+              <Grid ColumnDefinitions="36,100,160,76,160,*,100,46,64,230,120,96" v:ResizableColumns.Layout="Calls" v:ResizableColumns.IsHeader="True" Margin="14,0,14,4">
                 <TextBlock Grid.Column="0" Text="#" Classes="secondary" />
                 <TextBlock Grid.Column="1" Text="{l:Tr 'Call'}" Classes="secondary" />
                 <TextBlock Grid.Column="2" Text="{l:Tr 'Where'}" Classes="secondary" />
@@ -723,16 +721,12 @@
                         <Border BorderThickness="1" CornerRadius="3" Margin="1" IsHitTestVisible="False"
                                 BorderBrush="{Binding IsSelected, Converter={x:Static v:Converters.CursorOutline}}" />
                         <StackPanel>
-                        <Grid ColumnDefinitions="36,100,160,76,160,*,100,46,64,230,120,74" v:ResizableColumns.Layout="Calls" MinHeight="40" Margin="14,0">
+                        <Grid ColumnDefinitions="36,100,160,76,160,*,100,46,64,230,120,96" v:ResizableColumns.Layout="Calls" MinHeight="40" Margin="14,0">
                           <TextBlock Grid.Column="0" Text="{Binding Rank}" Classes="num secondary" VerticalAlignment="Center" />
                           <!-- The call, with a purple Fox tag for a DXpedition Fox and an amber "3 calling" tag while others are calling this station. -->
                           <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                            <!-- The pin keeps the station at the top of the list (Pinned); clicking the call opens the details card;
-                                 the rest of the row only picks it. -->
-                            <StackPanel Orientation="Horizontal" Spacing="2" Margin="-5,0,0,0">
-                              <Button Classes="pin" Command="{Binding $parent[UserControl].((vm:OperateViewModel)DataContext).PinCommand}" CommandParameter="{Binding Call}"
-                                    ToolTip.Tip="{Binding Call, StringFormat={l:Tr 'Pin {0} at the top of the list, so it stays in one place while it is busy or quiet. Pinning never transmits.'}}"
-                                    AutomationProperties.Name="{Binding Call, StringFormat={l:Tr 'Pin {0}'}}"><Path /></Button>
+                            <!-- Clicking the call opens the details card; the rest of the row only picks it. -->
+                            <StackPanel Orientation="Horizontal" Spacing="2">
                               <TextBlock x:Name="RowCall" Text="{Binding Call}" FontWeight="SemiBold" Cursor="Hand" VerticalAlignment="Center"
                                          ToolTip.Tip="{l:Tr 'Click for station details (or press I)'}" />
                             </StackPanel>
@@ -776,9 +770,15 @@
                           </Grid>
                           <TextBlock Grid.Column="10" Text="{Binding LastWorked}" Classes="secondary" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                      ToolTip.Tip="{Binding LastWorkedTip}" />
-                          <Button Grid.Column="11" Content="{Binding CallText}" VerticalAlignment="Center" HorizontalAlignment="Right"
-                                  Command="{Binding $parent[UserControl].((vm:OperateViewModel)DataContext).CallRowCommand}" CommandParameter="{Binding}"
-                                  AutomationProperties.Name="{Binding Call, StringFormat={l:Tr 'Call or answer {0}'}}" />
+                          <!-- The pin (issue #259) beside Call keeps the station at the top of the list, in Pinned. -->
+                          <StackPanel Grid.Column="11" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
+                            <Button Classes="pin" Command="{Binding $parent[UserControl].((vm:OperateViewModel)DataContext).PinCommand}" CommandParameter="{Binding Call}"
+                                    ToolTip.Tip="{Binding Call, StringFormat={l:Tr 'Pin {0} at the top of the list, so it stays in one place while it is busy or quiet. Pinning never transmits.'}}"
+                                    AutomationProperties.Name="{Binding Call, StringFormat={l:Tr 'Pin {0}'}}"><Path /></Button>
+                            <Button Content="{Binding CallText}" VerticalAlignment="Center"
+                                    Command="{Binding $parent[UserControl].((vm:OperateViewModel)DataContext).CallRowCommand}" CommandParameter="{Binding}"
+                                    AutomationProperties.Name="{Binding Call, StringFormat={l:Tr 'Call or answer {0}'}}" />
+                          </StackPanel>
                         </Grid>
                         <!-- The selected station's details, across the row under it. Clicking the row again or Esc closes them. -->
                         <Border IsVisible="{Binding DetailsOpen}" Margin="14,2,14,12"
@@ -805,7 +805,7 @@
             <TextBlock Text="{l:Tr 'Repeats'}" Classes="title" Margin="14,0" />
             <TextBlock Text="{Binding RepeatsSubtitle}" Classes="secondary" Margin="14,2,14,6" />
             <!-- The same columns as Next in line. -->
-            <Grid ColumnDefinitions="36,100,160,76,160,*,100,46,64,230,120,74" v:ResizableColumns.Layout="Calls" v:ResizableColumns.IsHeader="True" Margin="14,0,14,4" IsVisible="{Binding !!Repeats.Count}">
+            <Grid ColumnDefinitions="36,100,160,76,160,*,100,46,64,230,120,96" v:ResizableColumns.Layout="Calls" v:ResizableColumns.IsHeader="True" Margin="14,0,14,4" IsVisible="{Binding !!Repeats.Count}">
               <TextBlock Grid.Column="0" Text="#" Classes="secondary" />
               <TextBlock Grid.Column="1" Text="{l:Tr 'Call'}" Classes="secondary" />
               <TextBlock Grid.Column="2" Text="{l:Tr 'Where'}" Classes="secondary" />
@@ -829,14 +829,11 @@
                       <Border BorderThickness="1" CornerRadius="3" Margin="1" IsHitTestVisible="False"
                               BorderBrush="{Binding DetailsOpen, Converter={x:Static v:Converters.CursorOutline}}" />
                       <StackPanel>
-                      <Grid ColumnDefinitions="36,100,160,76,160,*,100,46,64,230,120,74" v:ResizableColumns.Layout="Calls" MinHeight="36" Margin="14,0">
+                      <Grid ColumnDefinitions="36,100,160,76,160,*,100,46,64,230,120,96" v:ResizableColumns.Layout="Calls" MinHeight="36" Margin="14,0">
                         <TextBlock Grid.Column="0" Text="{Binding Rank}" Classes="num secondary" VerticalAlignment="Center" />
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                          <!-- The pin as in Next in line; clicking the call opens the details strip; the rest of the row only picks it. -->
-                          <StackPanel Orientation="Horizontal" Spacing="2" Margin="-5,0,0,0">
-                            <Button Classes="pin" Command="{Binding $parent[UserControl].((vm:OperateViewModel)DataContext).PinCommand}" CommandParameter="{Binding Call}"
-                                    ToolTip.Tip="{Binding Call, StringFormat={l:Tr 'Pin {0} at the top of the list, so it stays in one place while it is busy or quiet. Pinning never transmits.'}}"
-                                    AutomationProperties.Name="{Binding Call, StringFormat={l:Tr 'Pin {0}'}}"><Path /></Button>
+                          <!-- Clicking the call opens the details strip; the rest of the row only picks it. -->
+                          <StackPanel Orientation="Horizontal" Spacing="2">
                             <TextBlock x:Name="RowCall" Text="{Binding Call}" FontWeight="SemiBold" Cursor="Hand" VerticalAlignment="Center"
                                        ToolTip.Tip="{l:Tr 'Click for station details'}" />
                           </StackPanel>
@@ -864,9 +861,14 @@
                         </Grid>
                         <TextBlock Grid.Column="10" Text="{Binding LastWorked}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                    ToolTip.Tip="{Binding LastWorkedTip}" />
-                        <Button Grid.Column="11" Content="{Binding CallText}" VerticalAlignment="Center" HorizontalAlignment="Right"
-                                Command="{Binding $parent[UserControl].((vm:OperateViewModel)DataContext).CallRepeatCommand}" CommandParameter="{Binding}"
-                                AutomationProperties.Name="{Binding Call, StringFormat={l:Tr 'Call or answer {0} again'}}" />
+                        <StackPanel Grid.Column="11" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
+                          <Button Classes="pin" Command="{Binding $parent[UserControl].((vm:OperateViewModel)DataContext).PinCommand}" CommandParameter="{Binding Call}"
+                                    ToolTip.Tip="{Binding Call, StringFormat={l:Tr 'Pin {0} at the top of the list, so it stays in one place while it is busy or quiet. Pinning never transmits.'}}"
+                                    AutomationProperties.Name="{Binding Call, StringFormat={l:Tr 'Pin {0}'}}"><Path /></Button>
+                          <Button Content="{Binding CallText}" VerticalAlignment="Center"
+                                  Command="{Binding $parent[UserControl].((vm:OperateViewModel)DataContext).CallRepeatCommand}" CommandParameter="{Binding}"
+                                  AutomationProperties.Name="{Binding Call, StringFormat={l:Tr 'Call or answer {0} again'}}" />
+                        </StackPanel>
                       </Grid>
                       <!-- The clicked station's details, as in Next in line. Clicking the row again or Esc closes them. -->
                       <Border IsVisible="{Binding DetailsOpen}" Margin="14,2,14,12" AutomationProperties.Name="{l:Tr 'Station details'}">
@@ -910,11 +912,7 @@
                 <DataTemplate x:DataType="vm:WatchRowViewModel">
                   <Border BorderBrush="{DynamicResource RowDividerBrush}" BorderThickness="0,1,0,0">
                     <Grid ColumnDefinitions="100,150,76,160,64,*,Auto" v:ResizableColumns.Layout="Watching" MinHeight="34" Margin="14,0">
-                      <!-- The pin as in Next in line (issue #259). -->
-                      <StackPanel Orientation="Horizontal" Spacing="2" Margin="-5,0,0,0">
-                        <Button Classes="pin" Command="{Binding $parent[UserControl].((vm:OperateViewModel)DataContext).PinCommand}" CommandParameter="{Binding Call}"
-                                    ToolTip.Tip="{Binding Call, StringFormat={l:Tr 'Pin {0} at the top of the list, so it stays in one place while it is busy or quiet. Pinning never transmits.'}}"
-                                    AutomationProperties.Name="{Binding Call, StringFormat={l:Tr 'Pin {0}'}}"><Path /></Button>
+                      <StackPanel Orientation="Horizontal" Spacing="2">
                         <TextBlock Text="{Binding Call}" Classes="secondary" FontWeight="SemiBold" VerticalAlignment="Center" />
                       </StackPanel>
                       <TextBlock Grid.Column="1" Text="{Binding Place}" Classes="secondary" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" ToolTip.Tip="{Binding Where}" />
@@ -925,9 +923,15 @@
                       <TextBlock Grid.Column="5" Text="{Binding Reason}" Classes="secondary" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                       <!-- Call when free: the station is called in my next slot once its current contact is over. A button like
                            the Call buttons in Next in line (owner request 2026-10-27), not a link. -->
-                      <Button Grid.Column="6" Content="{Binding CallWhenFreeText}" VerticalAlignment="Center" Margin="8,3,0,3" MinWidth="112" HorizontalContentAlignment="Center"
-                              Command="{Binding $parent[UserControl].((vm:OperateViewModel)DataContext).ToggleCallWhenFreeCommand}" CommandParameter="{Binding}"
-                              ToolTip.Tip="{Binding CallWhenFreeTip}" AutomationProperties.Name="{Binding CallWhenFreeTip}" />
+                      <!-- The pin (issue #259) beside the button, as beside Call in Next in line. -->
+                      <StackPanel Grid.Column="6" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" Margin="8,3,0,3">
+                        <Button Classes="pin" Command="{Binding $parent[UserControl].((vm:OperateViewModel)DataContext).PinCommand}" CommandParameter="{Binding Call}"
+                                    ToolTip.Tip="{Binding Call, StringFormat={l:Tr 'Pin {0} at the top of the list, so it stays in one place while it is busy or quiet. Pinning never transmits.'}}"
+                                    AutomationProperties.Name="{Binding Call, StringFormat={l:Tr 'Pin {0}'}}"><Path /></Button>
+                        <Button Content="{Binding CallWhenFreeText}" VerticalAlignment="Center" MinWidth="112" HorizontalContentAlignment="Center"
+                                Command="{Binding $parent[UserControl].((vm:OperateViewModel)DataContext).ToggleCallWhenFreeCommand}" CommandParameter="{Binding}"
+                                ToolTip.Tip="{Binding CallWhenFreeTip}" AutomationProperties.Name="{Binding CallWhenFreeTip}" />
+                      </StackPanel>
                     </Grid>
                   </Border>
                 </DataTemplate>

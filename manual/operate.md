@@ -138,7 +138,7 @@ countdown, Call CQ and the contact's progress are always in view.
 ## Pinned
 
 When you want to keep an eye on one station for a while, pin it. Every row in Next in line, Repeats and Watching has
-a small pin icon to the left of the call; click it. The station moves into a **Pinned** card above Next in line and
+a small pin icon just left of its **Call** button (in Watching, left of **Call when free**); click it. The station moves into a **Pinned** card above Next in line and
 stays there, in the order you pinned them, whatever it does next: calling CQ, working someone else, or gone quiet. It
 no longer jumps between Next in line and Watching, and it is not dropped after 5 minutes of silence, so you never have
 to find it again.
@@ -151,7 +151,7 @@ it is, why you need it, a sparkline of its signal, its latest dB, and what it is
   minutes, so you can try a call anyway.
 - **Call when free** while it is busy or only briefly quiet, the same as on a Watching row (see
   [Call when free](#call-when-free)). Click it again each time you want another try: nothing is called again on its own.
-- The filled pin left of the call unpins it, and it goes back to the list it belongs in.
+- The filled pin beside those buttons unpins it, and it goes back to the list it belongs in.
 
 Once a contact with a pinned station is logged, it is unpinned on its own: you have worked it. A contact that ends
 without being logged (it picked someone else, or you abandoned it) leaves the pin in place.

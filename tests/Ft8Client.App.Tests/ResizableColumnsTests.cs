@@ -137,6 +137,17 @@ public class ResizableColumnsTests
     }
 
     [Fact]
+    public void Load_SavedLastColumnWidth_KeepsTheViewsDefault()
+    {
+        // The Call column is not resizable; 74 was its default before the pin went beside Call.
+        var layout = new ColumnLayout([100, double.NaN, 120, 100]);
+        layout.Load([140, 130, 74]);
+
+        layout.Widths.Should().Equal(140, double.NaN, 130, 100);
+        layout.ToSaved().Should().Equal(140, 130, 100);
+    }
+
+    [Fact]
     public void Load_WrongColumnCount_KeepsDefaults()
     {
         var layout = new ColumnLayout([100, double.NaN, 50]);
