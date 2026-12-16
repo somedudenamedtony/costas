@@ -24,6 +24,7 @@ internal static class Program
         // After an update: the splash that covered it says Costas is opening (it closes when the window is up).
         UpdateSplashLauncher.SignalStarted();
         var cmd = CommandLine.Parse(args);
+        s_mainThread = Environment.CurrentManagedThreadId;
         // An exception on any other thread (capture, decoding, a timer) ends the process without passing the catch
         // below, and a radio keyed over CAT would stay keyed with nobody left to unkey it.
         AppDomain.CurrentDomain.UnhandledException += (_, e) => LastChance(e.ExceptionObject as Exception);
@@ -44,14 +45,7 @@ internal static class Program
         {
             Log.Fatal(ex, "Unhandled exception");
             Ft8Client.Integrations.Crash.CrashReporter.Capture(ex);
-            try
-            {
-                App.Host?.Transmitter?.HaltAsync().GetAwaiter().GetResult();
-            }
-            catch (Exception haltEx)
-            {
-                Log.Error(haltEx, "PTT release after crash failed");
-            }
+            ReleasePtt();
             Console.Error.WriteLine(ex);
             return 1;
         }
@@ -65,26 +59,47 @@ internal static class Program
 
     private static int s_lastChance;
 
-    // The process is about to end: release PTT while rigctld is still there to do it, and get the error into the log.
+    // Main's thread, which Avalonia's dispatcher runs on.
+    private static int s_mainThread;
+
+    // The process is about to end: get the error reported, release PTT while rigctld is still there to do it (it ends
+    // with Costas), and send the report. Often called on the UI thread, from inside a window message.
     private static void LastChance(Exception? ex)
     {
         if (Interlocked.Exchange(ref s_lastChance, 1) != 0) return;
         try
         {
-            Log.Fatal(ex, "Unhandled exception on a background thread");
-            if (App.Host?.Transmitter is { } tx && !tx.HaltAsync().Wait(TimeSpan.FromSeconds(3)))
-                Log.Error("PTT release after crash did not finish in 3 s");
+            Log.Fatal(ex, "Unhandled exception on {Thread}",
+                Environment.CurrentManagedThreadId == s_mainThread ? "the UI thread" : "a background thread");
+            // Queued at once, so a release that runs out of time cannot cost the report.
             if (ex is not null) Ft8Client.Integrations.Crash.CrashReporter.Capture(ex);
+            ReleasePtt();
             // The process ends right after this handler: send the report now (only when online; the cache keeps it otherwise).
             Ft8Client.Integrations.Crash.CrashReporter.Flush(TimeSpan.FromSeconds(3));
         }
-        catch (Exception haltEx)
+        catch (Exception lastEx)
         {
-            Log.Error(haltEx, "PTT release after crash failed");
+            Log.Error(lastEx, "Handling the unhandled exception failed");
         }
         finally
         {
             Log.CloseAndFlush();
+        }
+    }
+
+    // Releases PTT on the way out of a crash, within ExitPttRelease.Deadline, and logs what happened.
+    private static void ReleasePtt()
+    {
+        var tx = App.Host?.Transmitter;
+        var result = ExitPttRelease.Run(tx is null ? null : tx.ReleaseForExitAsync, ExitPttRelease.Deadline);
+        switch (result.Outcome)
+        {
+            case ExitPttReleaseOutcome.TimedOut:
+                Log.Error("PTT release on exit did not finish in {Seconds} s; the radio may still be keyed", ExitPttRelease.Deadline.TotalSeconds);
+                break;
+            case ExitPttReleaseOutcome.Failed:
+                Log.Error(result.Error, "PTT release on exit failed; the radio may still be keyed");
+                break;
         }
     }
 

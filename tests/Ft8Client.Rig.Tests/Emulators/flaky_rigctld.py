@@ -11,7 +11,9 @@
 # RPRT -5 (Hamlib's timeout, as when a garbled CI-V reply outlasts its retries), then reads work again. "l ALC" can be
 # made to answer late, and so can the N frequency reads after the start-up read (as Hamlib retrying a garbled reply).
 # Settings come in -C as comma-separated key=value: log=<file> (each run appends "start" and every command),
-# badreads=<N>, slowreads=<N>, slowalc=1, refusepower=1 (set_powerstat answers RPRT -11, as a driver without it).
+# badreads=<N>, slowreads=<N>, slowalc=1, refusepower=1 (set_powerstat answers RPRT -11, as a driver without it),
+# holdfreq=1 (set_freq never answers, as a radio that has stopped replying mid-command), connlog=1 (each logged command
+# ends " @<n>", n counting connections from 1).
 # Hamlib's own auto_power_on=<n> is logged after "start" as "auto_power_on=<n>".
 import socket, sys, threading, time
 
@@ -23,6 +25,8 @@ bad = int(conf.get("badreads", "0"))
 slow = int(conf.get("slowreads", "0"))
 slow_alc = conf.get("slowalc") == "1"
 refuse_power = conf.get("refusepower") == "1"
+hold_freq = conf.get("holdfreq") == "1"
+conn_log = conf.get("connlog") == "1"
 lock = threading.Lock()
 reads = [0]
 
@@ -36,14 +40,14 @@ srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
 srv.bind(("127.0.0.1", port))
 srv.listen(4)
 
-def serve(conn):
+def serve(conn, n_conn):
     buf = conn.makefile("rw", newline="\n")
     try:
         for line in buf:
             cmd = line.strip().lstrip("+")
             with lock:
                 with open(log, "a") as f:
-                    f.write(cmd + "\n")
+                    f.write(cmd + (" @%d" % n_conn if conn_log else "") + "\n")
                 if cmd == "f":
                     reads[0] += 1
                     n = reads[0]
@@ -54,6 +58,9 @@ def serve(conn):
                     if 1 < n <= 1 + slow:
                         time.sleep(3)
                     buf.write("get_freq:\nFrequency: 14074000\nRPRT 0\n")
+            elif cmd.startswith("F ") and hold_freq:
+                time.sleep(120)
+                continue
             elif cmd.startswith("l "):
                 if cmd == "l ALC" and slow_alc:
                     time.sleep(3)
@@ -66,6 +73,8 @@ def serve(conn):
     except (OSError, ValueError):
         pass
 
+conns = 0
 while True:
     c, _ = srv.accept()
-    threading.Thread(target=serve, args=(c,), daemon=True).start()
+    conns += 1
+    threading.Thread(target=serve, args=(c, conns), daemon=True).start()

@@ -64,6 +64,9 @@ public sealed class App : Application
                     if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
                     window.Activate();
                 });
+            // First, before the Exit handler below: a shutdown request that arrives while it closes everything is
+            // turned away instead of crashing Costas half way through (Sentry COSTAS-7).
+            new ShutdownReentryGuard().Attach(desktop);
             // Exit, not ShutdownRequested: a shutdown for an update is forced and never raises ShutdownRequested, which
             // skipped the final saves (neighbour history, logs) and the services' clean stop.
             desktop.Exit += (_, _) => host.DisposeAsync().AsTask().GetAwaiter().GetResult();

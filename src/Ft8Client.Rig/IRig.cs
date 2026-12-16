@@ -41,6 +41,13 @@ public interface IRig : IAsyncDisposable
     Task SetPttAsync(bool on, CancellationToken ct);
 
     /// <summary>
+    /// Releases PTT because Costas is about to end on an error nothing caught: quickly, without restarting anything,
+    /// and only when the radio may have been keyed through this rig. The caller gives up when <paramref name="ct"/> is
+    /// cancelled, so this need not retry. By default the same as <c>SetPttAsync(false)</c>.
+    /// </summary>
+    Task ReleasePttForExitAsync(CancellationToken ct) => SetPttAsync(false, ct);
+
+    /// <summary>
     /// Reads the ALC, SWR and power output meters, for use while transmitting. A meter the radio does not report reads as null. Never
     /// raises <see cref="Faulted"/> and never throws <see cref="RigException"/>: a meter that cannot be read is not a
     /// reason to stop a transmission.
