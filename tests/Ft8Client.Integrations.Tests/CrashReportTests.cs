@@ -8,6 +8,7 @@
 using System.Text;
 using FluentAssertions;
 using Ft8Client.Integrations.Crash;
+using Microsoft.Extensions.Time.Testing;
 using Sentry;
 using Sentry.Extensibility;
 using Sentry.Protocol.Envelopes;
@@ -193,6 +194,106 @@ public class CrashReportTests
             o.CacheDirectoryPath = null;
             o.Transport = transport;
         }, environment);
+
+    // One install's dead rigctld sent "rigctld is not running; restarting it." about once a second for days: 342,000
+    // identical lines in 30 days. The same line now goes out once per window; the local log keeps every one.
+    [Fact]
+    public void Log_SameLineRepeats_SentOncePerWindow()
+    {
+        var transport = new CapturingTransport();
+        var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 16, 12, 0, 0, TimeSpan.Zero));
+        CrashReporter.Time = time;
+        try
+        {
+            using (StartTo(transport, () => true))
+            {
+                CrashReporter.Log(false, "Radio fault: rigctld is not running").Should().BeTrue();
+                Enumerable.Range(0, 100).Count(_ => CrashReporter.Log(false, "Radio fault: rigctld is not running")).Should().Be(0);
+                // The scrubbed text is what counts: the same fault for another call is the same line.
+                CrashReporter.Log(false, "Could not look up W7LIT").Should().BeTrue();
+                CrashReporter.Log(false, "Could not look up DN40").Should().BeFalse();
+                // Other text, or the same text as an error, is its own line.
+                CrashReporter.Log(false, "Audio input stopped").Should().BeTrue();
+                CrashReporter.Log(true, "Radio fault: rigctld is not running").Should().BeTrue();
+
+                time.Advance(CrashReporter.LogRepeatWindow - TimeSpan.FromSeconds(1));
+                CrashReporter.Log(false, "Radio fault: rigctld is not running").Should().BeFalse();
+                time.Advance(TimeSpan.FromSeconds(1));
+                CrashReporter.Log(false, "Radio fault: rigctld is not running").Should().BeTrue("a fault still going on is reported again each window");
+                Sentry.SentrySdk.Flush(TimeSpan.FromSeconds(15));
+            }
+        }
+        finally
+        {
+            CrashReporter.Time = TimeProvider.System;
+        }
+
+        var all = string.Join("\n", transport.Sent);
+        // A log item carries its text more than once (body and attributes): count against a line sent once.
+        int Copies(string text) => System.Text.RegularExpressions.Regex.Matches(all, System.Text.RegularExpressions.Regex.Escape(text)).Count;
+        var perLine = Copies("Audio input stopped");
+        perLine.Should().BePositive();
+        Copies("Radio fault: rigctld is not running").Should().Be(3 * perLine, "once as a warning, once as an error, once more a window later");
+        all.Should().NotContain("W7LIT");
+    }
+
+    [Fact]
+    public void Log_TurnedOffOrNotRunning_SendsNothingAndRemembersNothing()
+    {
+        CrashReporter.Log(false, "before start").Should().BeFalse();
+        var transport = new CapturingTransport();
+        var on = true;
+        using (StartTo(transport, () => on))
+        {
+            on = false;
+            CrashReporter.Log(false, "while off").Should().BeFalse();
+            on = true;
+            // Not sent while off, so not held back once reports are on again.
+            CrashReporter.Log(false, "while off").Should().BeTrue();
+        }
+    }
+
+    [Fact]
+    public void Log_NewRun_SendsTheSameLineAgain()
+    {
+        var transport = new CapturingTransport();
+        using (StartTo(transport, () => true)) CrashReporter.Log(false, "Audio input stopped").Should().BeTrue();
+        using (StartTo(transport, () => true)) CrashReporter.Log(false, "Audio input stopped").Should().BeTrue();
+    }
+
+    [Fact]
+    public void Log_MoreDifferentLinesThanRemembered_ForgetsTheOldest()
+    {
+        var transport = new CapturingTransport();
+        var time = new FakeTimeProvider(new DateTimeOffset(2026, 12, 16, 12, 0, 0, TimeSpan.Zero));
+        CrashReporter.Time = time;
+        try
+        {
+            using (StartTo(transport, () => true))
+            {
+                for (var i = 0; i <= CrashReporter.MaxRememberedLogLines; i++)
+                {
+                    CrashReporter.Log(false, $"Line {Words(i)}").Should().BeTrue();
+                    time.Advance(TimeSpan.FromMilliseconds(10));
+                }
+                // The list is full: the oldest line was forgotten to make room, the newest is still held back.
+                CrashReporter.Log(false, $"Line {Words(CrashReporter.MaxRememberedLogLines)}").Should().BeFalse();
+                CrashReporter.Log(false, $"Line {Words(0)}").Should().BeTrue();
+
+                // Lines a window old are cleared first, all at once, before anything recent is dropped.
+                time.Advance(CrashReporter.LogRepeatWindow);
+                CrashReporter.Log(false, "A new line").Should().BeTrue();
+                CrashReporter.Log(false, $"Line {Words(1)}").Should().BeTrue();
+            }
+        }
+        finally
+        {
+            CrashReporter.Time = TimeProvider.System;
+        }
+    }
+
+    // Numbers are scrubbed out of log text (they can be frequencies), so test lines are told apart by letters.
+    private static string Words(int i) => string.Concat(i.ToString(System.Globalization.CultureInfo.InvariantCulture).Select(c => (char)('a' + (c - '0'))));
 
     [Fact]
     public void CaptureLogged_ErrorWithException_SendsOneScrubbedIssuePerRun()

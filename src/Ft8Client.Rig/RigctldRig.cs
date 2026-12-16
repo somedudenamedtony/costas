@@ -60,6 +60,9 @@ public sealed class RigctldRig : IRig
     private readonly Func<int> _pickPort;
     private int _restarts;
     private int _backoff;
+    // The last fault raised since a command last worked: the same fault again is the same outage, not news (a dead rigctld
+    // used to raise one for every poll, every second, until it came back).
+    private string? _lastFault;
     private bool _modeFallback;
     private volatile bool _disposed;
     private volatile bool _pttMayBeOn;
@@ -697,6 +700,7 @@ public sealed class RigctldRig : IRig
             if (client is null || !ProcessRunning) throw new RigException("rigctld is not running; restarting it.");
             var result = await f(client).ConfigureAwait(false);
             _backoff = 0; // working again: the next fault starts the back-off from the shortest delay
+            Volatile.Write(ref _lastFault, null);
             Volatile.Write(ref _readFailures, 0);
             return result;
         }
@@ -728,6 +732,7 @@ public sealed class RigctldRig : IRig
         {
             var result = await f(c).ConfigureAwait(false);
             _backoff = 0;
+            Volatile.Write(ref _lastFault, null);
             Volatile.Write(ref _readFailures, 0);
             return result;
         }
@@ -768,7 +773,13 @@ public sealed class RigctldRig : IRig
     private static string LostLinkText(RigException ex) =>
         $"rigctld lost its connection to the radio ({ex.Message}); reconnecting. If this happens while transmitting, RF may be getting into the USB cable.";
 
-    private void RaiseFault(string message) => Faulted?.Invoke(this, new RigFault(message, _clock.UtcNow));
+    // Raised once per outage for each different message: until a command works again, the same text again is dropped.
+    // The command that met it still throws, so a transmission still stops and transmit is still refused.
+    private void RaiseFault(string message)
+    {
+        if (string.Equals(Interlocked.Exchange(ref _lastFault, message), message, StringComparison.Ordinal)) return;
+        Faulted?.Invoke(this, new RigFault(message, _clock.UtcNow));
+    }
 
     private async Task RestartAsync(CancellationToken ct)
     {

@@ -84,6 +84,9 @@ public sealed class FlexAccessoryClient : IAsyncDisposable
     /// <summary>Starts connecting; call once.</summary>
     public void Start() => _loop = Task.Run(() => RunAsync(_cts.Token));
 
+    /// <summary>The latest session's read loop, so a test can see that it ended before the session was reported over.</summary>
+    internal Task? SessionReadForTests { get; private set; }
+
     /// <summary>
     /// Sends one command and waits for its reply. Returns null when the radio took it, else one line saying why not.
     /// Never retried: a command that got no answer may still have been carried out.
@@ -159,17 +162,28 @@ public sealed class FlexAccessoryClient : IAsyncDisposable
                 _stream = stream;
                 using var session = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 var reading = ReadAsync(stream, session.Token);
-                var seq = Interlocked.Increment(ref _sequence);
-                Volatile.Write(ref _subscription, seq);
-                var sub = await RequestAsync(seq, FlexCommands.SubscribeAmplifiers, session.Token).ConfigureAwait(false);
-                if (!sub.Ok) throw new IOException($"The radio refused the subscription (code {sub.Code:X8})");
-                wasUp = true;
-                StatusChanged?.Invoke(new ServiceStatus(ServiceHealth.Ok, $"Connected to the radio at {_host}", _now()));
-                var pinging = PingAsync(session.Token);
-                await Task.WhenAny(reading, pinging).ConfigureAwait(false);
-                await session.CancelAsync().ConfigureAwait(false);
-                await Quietly(reading).ConfigureAwait(false);
-                await Quietly(pinging).ConfigureAwait(false);
+                SessionReadForTests = reading;
+                Task? pinging = null;
+                try
+                {
+                    var seq = Interlocked.Increment(ref _sequence);
+                    Volatile.Write(ref _subscription, seq);
+                    var sub = await RequestAsync(seq, FlexCommands.SubscribeAmplifiers, session.Token).ConfigureAwait(false);
+                    if (!sub.Ok) throw new IOException($"The radio refused the subscription (code {sub.Code:X8})");
+                    wasUp = true;
+                    StatusChanged?.Invoke(new ServiceStatus(ServiceHealth.Ok, $"Connected to the radio at {_host}", _now()));
+                    pinging = PingAsync(session.Token);
+                    await Task.WhenAny(reading, pinging).ConfigureAwait(false);
+                }
+                finally
+                {
+                    // Also when the subscription failed or went unanswered: the read still running on the stream about to
+                    // be closed would otherwise fail with nobody waiting for it (an unobserved task exception, Sentry
+                    // COSTAS-M).
+                    await session.CancelAsync().ConfigureAwait(false);
+                    await Quietly(reading).ConfigureAwait(false);
+                    if (pinging is not null) await Quietly(pinging).ConfigureAwait(false);
+                }
                 if (!ct.IsCancellationRequested)
                     StatusChanged?.Invoke(new ServiceStatus(ServiceHealth.Degraded, "Connection to the radio lost; reconnecting", _now()));
             }

@@ -33,8 +33,19 @@ public sealed class CrashReporter : IDisposable
     /// <summary>The environment development builds (CI pushes to main) report under, so they can be filtered out in Sentry.</summary>
     public const string DevelopmentEnvironment = "development";
 
+    /// <summary>
+    /// How often one log line (the same scrubbed text) goes to Sentry Logs at most. A fault that repeats every second for
+    /// days (a radio that never answers, a device that never comes back) once sent hundreds of thousands of identical
+    /// lines; the local log still has every one.
+    /// </summary>
+    public static readonly TimeSpan LogRepeatWindow = TimeSpan.FromMinutes(10);
+
+    /// <summary>How many different log lines one run remembers for <see cref="LogRepeatWindow"/>; past it the oldest are forgotten.</summary>
+    public const int MaxRememberedLogLines = 500;
+
     private static readonly Lock s_loggedLock = new();
     private static readonly HashSet<string> s_logged = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, DateTimeOffset> s_lastLogged = new(StringComparer.Ordinal);
 
     private static Func<bool> s_allowed = () => false;
     private static Func<IEnumerable<string?>> s_privateWords = () => [];
@@ -43,6 +54,9 @@ public sealed class CrashReporter : IDisposable
     private readonly IDisposable _sdk;
 
     private CrashReporter(IDisposable sdk) => _sdk = sdk;
+
+    /// <summary>The clock <see cref="Log"/> reads for <see cref="LogRepeatWindow"/>; tests move a fake one.</summary>
+    internal static TimeProvider Time { get; set; } = TimeProvider.System;
 
     /// <summary>True once a reporter has been started in this process (a build with a DSN, reports allowed).</summary>
     public static bool Running { get; private set; }
@@ -69,7 +83,11 @@ public sealed class CrashReporter : IDisposable
         if (Running) return null;
         s_allowed = allowed;
         s_privateWords = privateWords;
-        lock (s_loggedLock) s_logged.Clear();
+        lock (s_loggedLock)
+        {
+            s_logged.Clear();
+            s_lastLogged.Clear();
+        }
         s_online = online ?? NetworkInterface.GetIsNetworkAvailable;
         var sdk = SentrySdk.Init(o =>
         {
@@ -178,15 +196,38 @@ public sealed class CrashReporter : IDisposable
 
     /// <summary>
     /// Sends one log line (a warning or an error from the app's log) to Sentry Logs, scrubbed like a crash report: the
-    /// rendered text only, none of the log's properties. Does nothing when no reporter is running or reports are off.
+    /// rendered text only, none of the log's properties. The same text goes out at most once per
+    /// <see cref="LogRepeatWindow"/>. Does nothing when no reporter is running or reports are off. Returns true when the
+    /// line was sent.
     /// </summary>
-    public static void Log(bool error, string message)
+    public static bool Log(bool error, string message)
     {
-        if (!Running || !s_allowed()) return;
+        if (!Running || !s_allowed()) return false;
         var text = Scrubber(s_privateWords()).Scrub(message) ?? string.Empty;
+        if (!FirstInWindow((error ? "E " : "W ") + text)) return false;
         // The text goes in as a parameter, so braces in it are never read as a template.
         if (error) SentrySdk.Logger.LogError("{0}", text);
         else SentrySdk.Logger.LogWarning("{0}", text);
+        return true;
+    }
+
+    // True when this line was not sent in the last LogRepeatWindow, and notes it as sent now.
+    private static bool FirstInWindow(string key)
+    {
+        var now = Time.GetUtcNow();
+        lock (s_loggedLock)
+        {
+            if (s_lastLogged.TryGetValue(key, out var last) && now - last < LogRepeatWindow) return false;
+            if (s_lastLogged.Count >= MaxRememberedLogLines && !s_lastLogged.ContainsKey(key))
+            {
+                // Lines last sent a window ago or more would go out again anyway; if every line is recent, the oldest goes.
+                foreach (var stale in s_lastLogged.Where(kv => now - kv.Value >= LogRepeatWindow).Select(kv => kv.Key).ToList())
+                    s_lastLogged.Remove(stale);
+                if (s_lastLogged.Count >= MaxRememberedLogLines) s_lastLogged.Remove(s_lastLogged.MinBy(kv => kv.Value).Key);
+            }
+            s_lastLogged[key] = now;
+            return true;
+        }
     }
 
     /// <summary>The Sentry options Costas uses. Internal for tests.</summary>
