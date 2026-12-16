@@ -49,6 +49,9 @@ public sealed class WatchRowViewModel(RankedStation r, DateTime nowUtc, Distance
     /// <summary>The mark's button: "Call when free", or "Cancel" once marked.</summary>
     public string CallWhenFreeText => CallWhenFree ? Loc.T("Cancel") : Loc.T("Call when free");
 
+    /// <summary>The Follow button's tooltip: following pins the station at the top of the list.</summary>
+    public string FollowTip => Loc.F("Follow {0}: pin it at the top of the list so it stays in one place, busy or quiet. Following never transmits.", Call);
+
     /// <summary>The mark's tooltip.</summary>
     public string CallWhenFreeTip => CallWhenFree
         ? Loc.F("Costas calls {0} in your next slot once it signs off or calls CQ, unless you are in a contact. Click to cancel.", Call)

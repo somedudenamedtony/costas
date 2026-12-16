@@ -143,6 +143,17 @@ public sealed partial class OperateViewModel : ObservableObject
     /// <summary>Line rows.</summary>
     public ObservableCollection<StationRowViewModel> Line { get; } = [];
 
+    /// <summary>Following rows: stations the operator follows, pinned above Next in line in the order followed (issue #259).</summary>
+    public ObservableCollection<FollowRowViewModel> Following { get; } = [];
+
+    /// <summary>True when any station is followed, so the Following card shows.</summary>
+    [ObservableProperty]
+    public partial bool HasFollowing { get; set; }
+
+    /// <summary>The Following card's title, with the count.</summary>
+    [ObservableProperty]
+    public partial string FollowingTitle { get; set; } = string.Empty;
+
     /// <summary>Watching rows.</summary>
     public ObservableCollection<WatchRowViewModel> Watching { get; } = [];
 
@@ -624,8 +635,18 @@ public sealed partial class OperateViewModel : ObservableObject
         }
         MarkCallers();
 
-        Watching.Clear();
         var marked = s.CallWhenFree.ToHashSet(StringComparer.Ordinal);
+        Following.Clear();
+        var keptOnly = s.FollowedQuiet.ToHashSet(StringComparer.Ordinal);
+        foreach (var f in s.Rank.Following)
+        {
+            Following.Add(new FollowRowViewModel(f, now, Units, marked.Contains(f.Station.Call), keptOnly.Contains(f.Station.Call), s.Band,
+                s.Pileups.GetValueOrDefault(Callsign.Normalize(f.Station.Call)), _inContact));
+        }
+        HasFollowing = Following.Count > 0;
+        FollowingTitle = Loc.F("Following · {0}", Following.Count);
+
+        Watching.Clear();
         // A station marked "call when free" stays listed past the row limit, so its mark can always be seen and cancelled.
         foreach (var w in s.Rank.Watching.Where((w, i) => i < MaxWatching || marked.Contains(w.Station.Call)))
             Watching.Add(new WatchRowViewModel(w, now, Units, marked.Contains(w.Station.Call), s.Band));
@@ -990,6 +1011,43 @@ public sealed partial class OperateViewModel : ObservableObject
     /// <summary>Marks a Watching station to be called once its contact is over, or cancels the mark.</summary>
     [RelayCommand]
     private void ToggleCallWhenFree(WatchRowViewModel row) => _commands.CallWhenFree(row.Call, !row.CallWhenFree);
+
+    /// <summary>Follows a station from its details card (Next in line or Repeats): it is pinned at the top of the list.</summary>
+    [RelayCommand]
+    private void FollowDetails(StationDetailsViewModel? d)
+    {
+        if (d is null) return;
+        Details = null;
+        _commands.Follow(d.Call, true);
+    }
+
+    /// <summary>Follows a Watching station: it is pinned at the top of the list.</summary>
+    [RelayCommand]
+    private void FollowWatch(WatchRowViewModel? row)
+    {
+        if (row is not null) _commands.Follow(row.Call, true);
+    }
+
+    /// <summary>Stops following a station: it goes back to the list it belongs in.</summary>
+    [RelayCommand]
+    private void Unfollow(FollowRowViewModel? row)
+    {
+        if (row is not null) _commands.Follow(row.Call, false);
+    }
+
+    /// <summary>Calls (or answers) a followed station.</summary>
+    [RelayCommand]
+    private void CallFollowed(FollowRowViewModel? row)
+    {
+        if (row is not null) _commands.Call(row.Call);
+    }
+
+    /// <summary>Marks a followed station to be called once its contact is over, or cancels the mark.</summary>
+    [RelayCommand]
+    private void ToggleFollowedCallWhenFree(FollowRowViewModel? row)
+    {
+        if (row is not null) _commands.CallWhenFree(row.Call, !row.CallWhenFree);
+    }
 
     /// <summary>Answers a waiting caller.</summary>
     [RelayCommand]

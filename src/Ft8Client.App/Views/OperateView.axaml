@@ -612,6 +612,56 @@
     <ScrollViewer x:Name="LeftScroll" VerticalScrollBarVisibility="Auto">
       <StackPanel x:Name="ListStack" Spacing="12" Margin="0,0,12,0">
 
+        <!-- Following (issue #259): stations the operator follows, pinned in the order followed whatever they are doing, so
+             a station that answers someone else or goes quiet does not have to be found again. Shown only when one is followed. -->
+        <Border Classes="card" Padding="0,10,0,6" IsVisible="{Binding HasFollowing}" AutomationProperties.Name="{l:Tr 'Following'}">
+          <StackPanel>
+            <TextBlock Text="{Binding FollowingTitle}" Classes="title" Margin="14,0" />
+            <TextBlock Text="{l:Tr 'Stations you follow stay here, busy or quiet, until you stop following them or change band. Following never transmits.'}"
+                       Classes="secondary" Margin="14,2,14,6" TextWrapping="Wrap" />
+            <ItemsControl ItemsSource="{Binding Following}" AutomationProperties.Name="{l:Tr 'Following'}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:FollowRowViewModel">
+                  <Border Background="{Binding IsInContact, Converter={x:Static v:Converters.SelectedBackground}}"
+                          BorderBrush="{DynamicResource RowDividerBrush}" BorderThickness="0,1,0,0">
+                    <Panel>
+                      <Border Width="3" HorizontalAlignment="Left" Background="{Binding IsInContact, Converter={x:Static v:Converters.SelectedBar}}" />
+                      <Grid ColumnDefinitions="100,150,76,160,64,46,*,Auto" MinHeight="40" Margin="14,0">
+                        <StackPanel VerticalAlignment="Center" Spacing="2">
+                          <TextBlock Text="{Binding Call}" FontWeight="SemiBold" />
+                          <Border Classes="callers" IsVisible="{Binding HasCallers}" ToolTip.Tip="{Binding CallersTip}" AutomationProperties.Name="{Binding CallersTip}">
+                            <TextBlock Text="{Binding Callers}" />
+                          </Border>
+                        </StackPanel>
+                        <TextBlock Grid.Column="1" Text="{Binding Place}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,8,0" ToolTip.Tip="{Binding Where}" />
+                        <TextBlock Grid.Column="2" Text="{Binding Distance}" Classes="num" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,12,0" />
+                        <TextBlock Grid.Column="3" Text="{Binding Why}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{Binding WhyKind, Converter={x:Static v:Converters.KindBrush}}" />
+                        <v:SignalSparkline Grid.Column="4" Values="{Binding History}" Width="52" Height="24" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                           ToolTip.Tip="{Binding HistoryTip}" AutomationProperties.Name="{Binding HistoryTip}" />
+                        <TextBlock Grid.Column="5" Text="{Binding Db}" Classes="num" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,8,0" />
+                        <TextBlock Grid.Column="6" Text="{Binding Status}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Status}"
+                                   Classes.secondary="{Binding !Callable}" />
+                        <StackPanel Grid.Column="7" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                          <Button Content="{Binding CallText}" IsVisible="{Binding ShowCall}" VerticalAlignment="Center" Margin="8,3,0,3"
+                                  Command="{Binding $parent[UserControl].((vm:OperateViewModel)DataContext).CallFollowedCommand}" CommandParameter="{Binding}"
+                                  AutomationProperties.Name="{Binding Call, StringFormat={l:Tr 'Call or answer {0}'}}" />
+                          <Button Content="{Binding CallWhenFreeText}" IsVisible="{Binding CanMarkFree}" VerticalAlignment="Center" Margin="8,3,0,3" MinWidth="112"
+                                  HorizontalContentAlignment="Center"
+                                  Command="{Binding $parent[UserControl].((vm:OperateViewModel)DataContext).ToggleFollowedCallWhenFreeCommand}" CommandParameter="{Binding}"
+                                  ToolTip.Tip="{Binding CallWhenFreeTip}" AutomationProperties.Name="{Binding CallWhenFreeTip}" />
+                          <Button Classes="link" Content="✕" VerticalAlignment="Center" VerticalContentAlignment="Center" Height="28" Padding="6,0"
+                                  Command="{Binding $parent[UserControl].((vm:OperateViewModel)DataContext).UnfollowCommand}" CommandParameter="{Binding}"
+                                  ToolTip.Tip="{Binding UnfollowTip}" AutomationProperties.Name="{Binding UnfollowTip}" />
+                        </StackPanel>
+                      </Grid>
+                    </Panel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+
         <!-- Next in line -->
         <Border Classes="card">
           <Panel>
@@ -856,9 +906,15 @@
                       <TextBlock Grid.Column="5" Text="{Binding Reason}" Classes="secondary" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                       <!-- Call when free: the station is called in my next slot once its current contact is over. A button like
                            the Call buttons in Next in line (owner request 2026-10-27), not a link. -->
-                      <Button Grid.Column="6" Content="{Binding CallWhenFreeText}" VerticalAlignment="Center" Margin="8,3,0,3" MinWidth="112" HorizontalContentAlignment="Center"
-                              Command="{Binding $parent[UserControl].((vm:OperateViewModel)DataContext).ToggleCallWhenFreeCommand}" CommandParameter="{Binding}"
-                              ToolTip.Tip="{Binding CallWhenFreeTip}" AutomationProperties.Name="{Binding CallWhenFreeTip}" />
+                      <StackPanel Grid.Column="6" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <!-- Follow (issue #259): pins the station at the top of the call list so it does not have to be found again. -->
+                        <Button Classes="link" Content="{l:Tr 'Follow'}" VerticalAlignment="Center" Padding="0"
+                                Command="{Binding $parent[UserControl].((vm:OperateViewModel)DataContext).FollowWatchCommand}" CommandParameter="{Binding}"
+                                ToolTip.Tip="{Binding FollowTip}" AutomationProperties.Name="{Binding FollowTip}" />
+                        <Button Content="{Binding CallWhenFreeText}" VerticalAlignment="Center" Margin="8,3,0,3" MinWidth="112" HorizontalContentAlignment="Center"
+                                Command="{Binding $parent[UserControl].((vm:OperateViewModel)DataContext).ToggleCallWhenFreeCommand}" CommandParameter="{Binding}"
+                                ToolTip.Tip="{Binding CallWhenFreeTip}" AutomationProperties.Name="{Binding CallWhenFreeTip}" />
+                      </StackPanel>
                     </Grid>
                   </Border>
                 </DataTemplate>

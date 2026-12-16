@@ -64,6 +64,8 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
     // Worked tonight shows only that station's, and switching back shows the first one's again.
     private readonly List<(string Station, TonightContact Contact)> _tonight = [];
     private readonly List<string> _callWhenFree = []; // Watching rows marked "call when free", oldest first
+    private readonly FollowList _followed = new(); // stations pinned at the top of the call list (issue #259)
+    private string? _followFault; // the bottom-bar note SetFollowed last gave, so the next follow can clear it
     private const int MaxNeighbourReports = 50000;
     private IReadOnlyDictionary<string, BandOpening> _openings = new Dictionary<string, BandOpening>(StringComparer.Ordinal);
     private DateTime _openingsUtc;
@@ -570,6 +572,8 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
         _tracker.RemoveWhere(Blocked);
         _engine.RemoveWaiting(Blocked);
         _callWhenFree.RemoveAll(Blocked);
+        _followed.RemoveWhere(Blocked);
+        _tracker.SetKept(_followed.Calls);
     }
 
     private DecodeContext FullContext()
@@ -1040,11 +1044,42 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
         AfterCommand();
     }
 
+    /// <summary>
+    /// Follows a station, or stops following it (issue #259): a followed station is pinned at the top of the call list
+    /// in the order followed and stays listed while it is quiet, until unfollowed, blocked, or the band or mode
+    /// changes. Following transmits nothing. False when it cannot be followed: not heard on this band, an unresolved
+    /// call, or <see cref="FollowList.Max"/> stations already followed (the bottom bar says which).
+    /// </summary>
+    public bool SetFollowed(string call, bool on)
+    {
+        ArgumentNullException.ThrowIfNull(call);
+        bool done;
+        lock (_gate)
+        {
+            // The "following too many" note goes once the operator follows or unfollows successfully.
+            if (_fault is not null && _fault == _followFault) _fault = null;
+            _followFault = null;
+            if (!on) done = _followed.Remove(call);
+            else if (_tracker.Find(call) is null) done = false;
+            else if (!_followed.Contains(call) && _followed.IsFull)
+            {
+                _fault = _followFault = Loc.F("You are following {0} stations already. Stop following one to follow {1}.", FollowList.Max,
+                    Callsign.Normalize(call));
+                done = false;
+            }
+            else done = _followed.Add(call);
+            _tracker.SetKept(_followed.Calls);
+        }
+        Publish();
+        return done;
+    }
+
     // Under _gate. Starts a contact with the first marked station whose contact is over, unless I am in one. Marks
     // lapse with the station (no longer heard) and with the Tx watchdog, so nothing starts after the operator left.
+    // A followed station stays listed while quiet, but its mark lapses when it would have gone from the list.
     private void CallWhenFreeNow(DateTime now)
     {
-        _callWhenFree.RemoveAll(c => _tracker.Find(c) is null);
+        _callWhenFree.RemoveAll(c => _tracker.Find(c) is null || _tracker.KeptPastRemoval(c));
         if (_callWhenFree.Count == 0 || _engine.InContact) return;
         if (_engine.WatchdogExpired(now))
         {
@@ -1335,6 +1370,7 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
             _quiet.Reset(_rxMovedUtc);
             _tracker = new StationTracker(_config.MyCall, _config.MyGrid, _countries, mode);
             _callWhenFree.Clear();
+            _followed.Clear(); // followed stations belong to the band they were heard on
             StopAutoCall(null);
             _pileups = new PileupTracker(mode);
             // The slot being recorded, and any decode still running, hold old-band audio: they are not applied
@@ -1771,7 +1807,7 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
             var keyboard = ModeInfo.IsKeyboard(_config.Mode);
             var stations = _tracker.Stations.ToList();
             var contestScore = ScoreNow();
-            var rank = Ranker.Rank(RankInputAt(stations, now, contestScore));
+            var rank = Ranker.Rank(RankInputAt(stations, now, contestScore) with { Followed = _followed.Calls.ToList() });
             var openings = Openings(now);
             var sampledOpenings = SampledOpenings(now);
             var tonight = _tonight.Where(t => string.Equals(t.Station, _config.MyCall, StringComparison.Ordinal)).Select(t => t.Contact).ToList();
@@ -1822,6 +1858,8 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
                 Quiet = WhyQuiet.Explain(QuietFactsNow()),
                 Waiting = _engine.Waiting.ToList(),
                 CallWhenFree = _callWhenFree.ToList(),
+                Followed = _followed.Calls.ToList(),
+                FollowedQuiet = _followed.Calls.Where(_tracker.KeptPastRemoval).ToList(),
                 AutoCall = _autoCall,
                 TxMeters = _txMeters,
                 TxMetersLive = _txMetersLive,

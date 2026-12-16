@@ -960,6 +960,14 @@ public sealed partial class MainViewModel : ObservableObject, IOperateCommands, 
     }
 
     /// <inheritdoc />
+    public void Follow(string call, bool on)
+    {
+        Activity();
+        if (on) _host.Usage.Count("station_followed", Prop("mode", SelectedMode));
+        _host.Session.SetFollowed(call, on);
+    }
+
+    /// <inheritdoc />
     public void SetAutoCall(bool on)
     {
         Activity();

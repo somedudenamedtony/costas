@@ -135,6 +135,28 @@ When you call or answer a station, this card becomes the contact panel. See [Mak
 The card stays put at the top. Only the call list below it (Next in line, Repeats and Watching) scrolls, so the
 countdown, Call CQ and the contact's progress are always in view.
 
+## Following
+
+When you want to keep an eye on one station for a while, follow it. Click **Follow** on its Watching row, or open its
+details (click its call in Next in line or Repeats, or press ++i++) and click **Follow** there. The station moves
+into a **Following** card above Next in line and stays there, in the order you followed them, whatever it does next:
+calling CQ, working someone else, or gone quiet. It no longer jumps between Next in line and Watching, and it is not
+dropped after 5 minutes of silence, so you never have to find it again.
+
+Each row keeps its details up to date: the call (with the amber *3 calling* tag while others are calling it), where
+it is, why you need it, a sparkline of its signal, its latest dB, and what it is doing now: *Calling CQ, 3 slots*,
+*In a contact with EA5HVK*, *Went quiet 7 minutes ago*. The buttons follow what you can do:
+
+- **Call** (or **Answer**) when it can be called now. It also shows on a station that has been quiet longer than 5
+  minutes, so you can try a call anyway.
+- **Call when free** while it is busy or only briefly quiet, the same as on a Watching row (see
+  [Call when free](#call-when-free)). Click it again each time you want another try: nothing is called again on its own.
+- **✕** stops following it, and it goes back to the list it belongs in.
+
+Following never transmits anything by itself, and it does not change who [Auto-call](#auto-call) calls. You can follow
+up to 8 stations at a time; to follow another, stop following one first. Followed stations are for this band and
+mode: changing band or mode (also on the radio) clears them, and putting a call on your block list unfollows it.
+
 ## Next in line
 
 The stations you need that you can call right now, best first. At most 12 rows; the rest are counted underneath.
@@ -221,7 +243,8 @@ only ever marks the station you are working.
 Selecting a row (click, or ++up++ / ++down++) outlines it. To see the station's details, click its **call** in the
 row or press ++i++: a details strip opens under the row (in Repeats too). It shows the station's name (from QRZ lookups),
 location, grid, bearing and your past contacts with that call. While the strip is open it follows the row you select;
-close it by clicking the row again, with **✕**, ++esc++ or ++i++. A double-click calls the station and never opens the strip. For a station at a park it adds the park, such as
+close it by clicking the row again, with **✕**, ++esc++ or ++i++. **Follow** in the strip pins the station in
+[Following](#following). A double-click calls the station and never opens the strip. For a station at a park it adds the park, such as
 *New park US-1234 · Example Lake State Park, US-WI*, and for a station spotted on the DX cluster its newest spot, such
 as *Spotted 2 min ago on 20 m by DL1NCH · FT8 -03dB from JN18 1197Hz*:
 
@@ -294,7 +317,8 @@ Stations you have already worked on this band are not in Watching; they are in [
 
 ### Call when free
 
-Each Watching row has a **Call when free** button. Click it on a station you want, and Costas calls that station
+Each Watching row has a **Call when free** button (and a **Follow** link to pin the station in
+[Following](#following)). Click it on a station you want, and Costas calls that station
 for you as soon as its current contact is over. The row then reads *· calling when free* and the button changes to
 **Cancel**.
 
@@ -305,7 +329,8 @@ Nothing goes out unless you clicked the link, and the usual transmit checks stil
 
 - the call starts (it is used once; the contact then runs as if you had clicked **Call**),
 - you click **Cancel**, press **Halt Tx**, or change band or mode,
-- the station is no longer heard, or
+- the station is no longer heard (for a station you follow: when it has been quiet for 5 minutes, even though it stays
+  in Following), or
 - the Tx watchdog time passes with no click or key from you, so nothing starts after you have walked away.
 
 If you are in a contact of your own when the station comes free, your contact carries on and the station is called

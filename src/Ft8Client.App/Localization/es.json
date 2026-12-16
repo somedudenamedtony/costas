@@ -2445,5 +2445,13 @@
  "✓ The output device opens and plays. The transmit test checks that the audio reaches the radio.": "✓ El dispositivo de salida se abre y reproduce. La prueba de transmisión comprueba que el audio llega a la radio.",
  "✗ The output device could not be opened: {0}": "✗ No se pudo abrir el dispositivo de salida: {0}",
  "✗ The output device opened but did not play. Another program may be using it exclusively.": "✗ El dispositivo de salida se abrió pero no reprodujo. Puede que otro programa lo use en exclusiva.",
- "✗ The output stopped: {0}": "✗ La salida se detuvo: {0}"
+ "✗ The output stopped: {0}": "✗ La salida se detuvo: {0}",
+ "Follow": "Seguir",
+ "Following": "Siguiendo",
+ "Following · {0}": "Siguiendo · {0}",
+ "Stop following {0}": "Dejar de seguir a {0}",
+ "You are following {0} stations already. Stop following one to follow {1}.": "Ya sigue {0} estaciones. Deje de seguir una para seguir a {1}.",
+ "Follow {0}: pin it at the top of the list so it stays in one place, busy or quiet. Following never transmits.": "Seguir a {0}: fijarla arriba en la lista para que se quede en un solo sitio, ocupada o en silencio. Seguir nunca transmite.",
+ "Pin this station at the top of the call list for this session, with its status, signal and callers kept up to date, even while it is busy or quiet. Following never transmits.": "Fijar esta estación arriba en la lista durante esta sesión, con su estado, señal y quién la llama al día, aunque esté ocupada o en silencio. Seguir nunca transmite.",
+ "Stations you follow stay here, busy or quiet, until you stop following them or change band. Following never transmits.": "Las estaciones que sigue se quedan aquí, ocupadas o en silencio, hasta que deje de seguirlas o cambie de banda. Seguir nunca transmite."
 }

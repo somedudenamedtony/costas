@@ -35,6 +35,9 @@ public sealed class StationTracker
     private readonly Dictionary<string, (string? Grid, string? Region, string? City)> _lookups = new(StringComparer.Ordinal);
     private readonly Dictionary<string, DateTime> _lastCqSlot = new(StringComparer.Ordinal);
     private readonly HashSet<string> _overOpen = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _kept = new(StringComparer.Ordinal);
+    private DateTime? _lastSlotUtc;
+    private DateTime? _lastAgedUtc;
     private readonly CountryFile? _countries;
     private readonly Mode _mode;
     private string _myCall;
@@ -72,12 +75,35 @@ public sealed class StationTracker
         foreach (var key in _stations.Keys.Where(match).ToList()) _stations.Remove(key);
     }
 
+    /// <summary>
+    /// Sets the stations kept listed however long they are silent: the ones the operator follows (issue #259). A
+    /// station taken off this list is removed at the next slot if it has been silent past the usual time.
+    /// </summary>
+    /// <param name="calls">The calls to keep.</param>
+    public void SetKept(IEnumerable<string> calls)
+    {
+        ArgumentNullException.ThrowIfNull(calls);
+        _kept.Clear();
+        foreach (var c in calls) _kept.Add(Callsign.Normalize(c));
+    }
+
+    /// <summary>
+    /// True when the station is listed only because it is kept (<see cref="SetKept"/>): without that it would have
+    /// been removed for silence at the latest slot applied. False for a station not listed.
+    /// </summary>
+    /// <param name="call">The station's call.</param>
+    public bool KeptPastRemoval(string call) =>
+        Find(call) is { } s && _kept.Contains(s.Call) && (s.Parity is null
+            ? _lastAgedUtc is { } aged && SilentText(s, aged)
+            : _lastSlotUtc is { } slot && Silent(s, slot));
+
     /// <summary>Forgets every station (band or mode change).</summary>
     public void Clear()
     {
         _stations.Clear();
         _lastCqSlot.Clear();
         _overOpen.Clear();
+        _kept.Clear();
     }
 
     /// <summary>Adds QRZ lookup data. A lookup grid is used only when the station has not sent its own.</summary>
@@ -89,6 +115,13 @@ public sealed class StationTracker
             _stations[c] = Place(s with { Region = _lookups[c].Region ?? s.Region, City = _lookups[c].City ?? s.City }, s.Grid);
     }
 
+    // A keyboard-mode station silent long enough to be removed, unless kept.
+    private bool SilentText(Station s, DateTime nowUtc) => nowUtc - s.LastHeardUtc >= (KeepFor > RemoveAfter ? KeepFor : RemoveAfter);
+
+    // Silent long enough to be removed at this slot, unless kept.
+    private bool Silent(Station s, DateTime slotStartUtc) =>
+        slotStartUtc - s.LastHeardUtc >= (KeepFor > RemoveAfter ? KeepFor + ModeInfo.SlotLength(_mode) : RemoveAfter);
+
     /// <summary>
     /// Applies the decodes of one received slot. Low-confidence decodes and unresolved senders are ignored.
     /// Stations of this slot's parity that were not decoded get a miss.
@@ -97,6 +130,7 @@ public sealed class StationTracker
     {
         var parity = SlotMath.Parity(slotStartUtc, _mode);
         var seen = ApplyHeard(slotStartUtc, heard);
+        if (_lastSlotUtc is null || slotStartUtc > _lastSlotUtc) _lastSlotUtc = slotStartUtc;
 
         foreach (var call in _stations.Keys.ToList())
         {
@@ -116,7 +150,7 @@ public sealed class StationTracker
                 };
                 _stations[call] = s;
             }
-            if (slotStartUtc - s.LastHeardUtc >= (KeepFor > RemoveAfter ? KeepFor + ModeInfo.SlotLength(_mode) : RemoveAfter))
+            if (Silent(s, slotStartUtc) && !_kept.Contains(call))
             {
                 _stations.Remove(call);
                 _lastCqSlot.Remove(call);
@@ -228,11 +262,12 @@ public sealed class StationTracker
     /// </summary>
     public void AgeText(DateTime nowUtc)
     {
+        if (_lastAgedUtc is null || nowUtc > _lastAgedUtc) _lastAgedUtc = nowUtc;
         foreach (var call in _stations.Keys.ToList())
         {
             var s = _stations[call];
             if (s.Parity is not null) continue;
-            if (nowUtc - s.LastHeardUtc >= (KeepFor > RemoveAfter ? KeepFor : RemoveAfter))
+            if (SilentText(s, nowUtc) && !_kept.Contains(call))
             {
                 _stations.Remove(call);
                 _overOpen.Remove(call);

@@ -32,6 +32,11 @@ public interface IOperateCommands
     {
     }
 
+    /// <summary>Follows a station (pinned at the top of the call list), or stops following it. Transmits nothing.</summary>
+    void Follow(string call, bool on)
+    {
+    }
+
     /// <summary>Turns Auto-call (calling down Next in line, one station after another) on or off.</summary>
     void SetAutoCall(bool on)
     {

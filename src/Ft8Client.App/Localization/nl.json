@@ -2445,5 +2445,13 @@
  "✓ The output device opens and plays. The transmit test checks that the audio reaches the radio.": "✓ Het uitvoerapparaat opent en speelt. De zendtest controleert of de audio bij de radio aankomt.",
  "✗ The output device could not be opened: {0}": "✗ Het uitvoerapparaat kon niet worden geopend: {0}",
  "✗ The output device opened but did not play. Another program may be using it exclusively.": "✗ Het uitvoerapparaat ging open maar speelde niet. Misschien gebruikt een ander programma het exclusief.",
- "✗ The output stopped: {0}": "✗ De uitvoer stopte: {0}"
+ "✗ The output stopped: {0}": "✗ De uitvoer stopte: {0}",
+ "Follow": "Volgen",
+ "Following": "Gevolgd",
+ "Following · {0}": "Gevolgd · {0}",
+ "Stop following {0}": "{0} niet meer volgen",
+ "You are following {0} stations already. Stop following one to follow {1}.": "U volgt al {0} stations. Volg er één niet meer om {1} te volgen.",
+ "Follow {0}: pin it at the top of the list so it stays in one place, busy or quiet. Following never transmits.": "{0} volgen: bovenaan de lijst vastzetten zodat het station op één plek blijft, bezig of stil. Volgen zendt nooit.",
+ "Pin this station at the top of the call list for this session, with its status, signal and callers kept up to date, even while it is busy or quiet. Following never transmits.": "Zet dit station voor deze sessie bovenaan de lijst, met status, signaal en wie het roept steeds bijgewerkt, ook als het bezig of stil is. Volgen zendt nooit.",
+ "Stations you follow stay here, busy or quiet, until you stop following them or change band. Following never transmits.": "Stations die u volgt blijven hier staan, bezig of stil, tot u ze niet meer volgt of van band wisselt. Volgen zendt nooit."
 }

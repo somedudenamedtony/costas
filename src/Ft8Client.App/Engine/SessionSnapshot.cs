@@ -176,6 +176,15 @@ public sealed record SessionSnapshot
     /// <summary>Watching stations marked "call when free", oldest first.</summary>
     public IReadOnlyList<string> CallWhenFree { get; init; } = [];
 
+    /// <summary>Stations the operator follows, pinned at the top of the call list, in the order followed (issue #259).</summary>
+    public IReadOnlyList<string> Followed { get; init; } = [];
+
+    /// <summary>
+    /// Followed stations listed only because they are followed: silent past the time a station leaves the list. They
+    /// cannot be marked "call when free" (a mark lapses with the station, as in Watching).
+    /// </summary>
+    public IReadOnlyList<string> FollowedQuiet { get; init; } = [];
+
     /// <summary>True while Auto-call is calling down Next in line.</summary>
     public bool AutoCall { get; init; }
 
