@@ -19,7 +19,7 @@ using Ft8Client.Rig;
 
 namespace Ft8Client.App.Tests;
 
-/// <summary>Following a station (issue #259): pinned at the top of the list, kept while quiet, and never transmits.</summary>
+/// <summary>Pinning a station (issue #259): at the top of the list, kept while quiet, unpinned once worked, and never transmits.</summary>
 public class FollowSessionTests
 {
     // Even slots are the DX stations'; I send in the odd ones.
@@ -160,12 +160,62 @@ public class FollowSessionTests
         r.Session.SetFollowed(calls[^1], true).Should().BeFalse();
 
         r.Session.Snapshot.Followed.Should().Equal(calls.Take(FollowList.Max));
-        r.Session.Snapshot.Fault.Should().Be($"You are following {FollowList.Max} stations already. Stop following one to follow {calls[^1]}.");
+        r.Session.Snapshot.Fault.Should().Be($"You have pinned {FollowList.Max} stations already. Unpin one to pin {calls[^1]}.");
 
         r.Session.SetFollowed(calls[0], false);
         r.Session.Snapshot.Fault.Should().BeNull();
         r.Session.SetFollowed(calls[^1], true).Should().BeTrue();
         r.Session.Snapshot.Followed[^1].Should().Be(calls[^1]);
+    }
+
+    [Fact]
+    public async Task Record_ContactWithPinnedStationLogged_UnpinnedOthersStay()
+    {
+        var r = new Rig();
+        r.Decoder.Script(Slot(0), "CQ VK3XYZ QF22", "CQ JA1XYZ PM95");
+        await r.RunUntilAsync(Slot(0).AddSeconds(14.8));
+        r.Session.SetFollowed("VK3XYZ", true);
+        r.Session.SetFollowed("JA1XYZ", true);
+        r.Session.CallStation("VK3XYZ");
+
+        r.Decoder.Script(Slot(2), "W7LIT VK3XYZ -05", "CQ JA1XYZ PM95");
+        r.Decoder.Script(Slot(4), "W7LIT VK3XYZ RR73", "CQ JA1XYZ PM95");
+        await r.RunUntilAsync(Slot(2).AddSeconds(14.8));
+        r.Session.Snapshot.Followed.Should().Equal(["VK3XYZ", "JA1XYZ"], "it stays pinned while the contact runs");
+
+        await r.RunUntilAsync(Slot(5).AddSeconds(14));
+        r.Sent.Should().Equal("VK3XYZ W7LIT DN40", "VK3XYZ W7LIT R-10", "VK3XYZ W7LIT 73");
+        await WaitForAsync(() => r.Session.Snapshot.LastLogged?.Call == "VK3XYZ");
+        r.Session.Snapshot.Followed.Should().Equal("JA1XYZ");
+        r.Following.Should().Equal("JA1XYZ");
+    }
+
+    [Fact]
+    public async Task ApplyDecodes_PinnedStationContactNotLogged_StaysPinned()
+    {
+        var r = new Rig();
+        r.Decoder.Script(Slot(0), "CQ VK3XYZ QF22");
+        await r.RunUntilAsync(Slot(0).AddSeconds(14.8));
+        r.Session.SetFollowed("VK3XYZ", true);
+        r.Session.CallStation("VK3XYZ");
+
+        // It picks someone else instead: the contact ends unlogged and the pin stays.
+        r.Decoder.Script(Slot(2), "K1ABC VK3XYZ -05");
+        await r.RunUntilAsync(Slot(3).AddSeconds(14));
+
+        r.Session.Snapshot.LastLogged.Should().BeNull();
+        r.Session.Snapshot.Followed.Should().Equal("VK3XYZ");
+    }
+
+    // Waits for a condition the deferred log write sets, with a generous deadline (no fixed sleeps).
+    private static async Task WaitForAsync(Func<bool> condition)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(20);
+        while (!condition())
+        {
+            if (DateTime.UtcNow > deadline) throw new TimeoutException("Condition not met within 20 s");
+            await Task.Delay(10);
+        }
     }
 
     [Fact]

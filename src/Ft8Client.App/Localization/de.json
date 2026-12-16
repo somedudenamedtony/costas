@@ -2446,12 +2446,11 @@
  "✗ The output device could not be opened: {0}": "✗ Das Ausgabegerät konnte nicht geöffnet werden: {0}",
  "✗ The output device opened but did not play. Another program may be using it exclusively.": "✗ Das Ausgabegerät öffnete, spielte aber nicht. Ein anderes Programm nutzt es vielleicht exklusiv.",
  "✗ The output stopped: {0}": "✗ Der Ausgang hat gestoppt: {0}",
- "Follow": "Folgen",
- "Following": "Gefolgt",
- "Following · {0}": "Gefolgt · {0}",
- "Stop following {0}": "{0} nicht mehr folgen",
- "You are following {0} stations already. Stop following one to follow {1}.": "Sie folgen bereits {0} Stationen. Folgen Sie einer nicht mehr, um {1} zu folgen.",
- "Follow {0}: pin it at the top of the list so it stays in one place, busy or quiet. Following never transmits.": "{0} folgen: oben in der Liste anheften, damit die Station an einer Stelle bleibt, ob beschäftigt oder still. Folgen sendet nie.",
- "Pin this station at the top of the call list for this session, with its status, signal and callers kept up to date, even while it is busy or quiet. Following never transmits.": "Diese Station für diese Sitzung oben in der Anrufliste anheften, mit stets aktuellem Status, Signal und Anrufern, auch wenn sie beschäftigt oder still ist. Folgen sendet nie.",
- "Stations you follow stay here, busy or quiet, until you stop following them or change band. Following never transmits.": "Stationen, denen Sie folgen, bleiben hier, ob beschäftigt oder still, bis Sie ihnen nicht mehr folgen oder das Band wechseln. Folgen sendet nie."
+ "Pinned": "Angeheftet",
+ "Pinned · {0}": "Angeheftet · {0}",
+ "Pin {0}": "{0} anheften",
+ "Unpin {0}": "{0} lösen",
+ "Pin {0} at the top of the list, so it stays in one place while it is busy or quiet. Pinning never transmits.": "{0} oben in der Liste anheften, damit die Station an einer Stelle bleibt, auch wenn sie beschäftigt oder still ist. Anheften sendet nie.",
+ "Pinned stations stay here, busy or quiet, until you unpin them, log a contact with them or change band. Pinning never transmits.": "Angeheftete Stationen bleiben hier, ob beschäftigt oder still, bis Sie sie lösen, eine Verbindung mit ihnen loggen oder das Band wechseln. Anheften sendet nie.",
+ "You have pinned {0} stations already. Unpin one to pin {1}.": "Sie haben bereits {0} Stationen angeheftet. Lösen Sie eine, um {1} anzuheften."
 }

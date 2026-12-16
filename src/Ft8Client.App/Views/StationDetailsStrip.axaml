@@ -79,10 +79,6 @@
       </Border>
     </WrapPanel>
     <WrapPanel ItemSpacing="16">
-      <!-- Follow (issue #259): pins the station at the top of the call list, whatever it does next. Transmits nothing. -->
-      <Button Classes="link" Padding="0" Content="{l:Tr 'Follow'}"
-              ToolTip.Tip="{l:Tr 'Pin this station at the top of the call list for this session, with its status, signal and callers kept up to date, even while it is busy or quiet. Following never transmits.'}"
-              Command="{Binding $parent[v:OperateView].((vm:OperateViewModel)DataContext).FollowDetailsCommand}" CommandParameter="{Binding}" />
       <Button Classes="link" Padding="0" Content="{l:Tr 'Open on QRZ.com'}" ToolTip.Tip="{Binding QrzUrl}"
               Command="{Binding $parent[v:OperateView].((vm:OperateViewModel)DataContext).OpenQrzCommand}" CommandParameter="{Binding}" />
       <Button Classes="link" Padding="0" Content="{l:Tr 'Photo'}" IsVisible="{Binding HasPhoto}" ToolTip.Tip="{l:Tr 'Opens the QRZ photo in your browser'}"

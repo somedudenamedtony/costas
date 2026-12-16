@@ -14,8 +14,8 @@ using Ft8Client.Core.Ranking;
 namespace Ft8Client.App.ViewModels;
 
 /// <summary>
-/// One row of Following (issue #259): a station the operator follows, pinned at the top of the call list whatever it is
-/// doing, with Call, Call when free and Stop following on the row.
+/// One row of Pinned (issue #259): a station the operator pinned at the top of the call list whatever it is doing, with
+/// Call, Call when free and the filled pin that unpins it on the row.
 /// </summary>
 public sealed class FollowRowViewModel
 {
@@ -117,6 +117,6 @@ public sealed class FollowRowViewModel
     /// <summary>The callers tag is shown.</summary>
     public bool HasCallers => Callers.Length > 0;
 
-    /// <summary>The Stop following button's tooltip and accessible name.</summary>
-    public string UnfollowTip => Loc.F("Stop following {0}", Call);
+    /// <summary>The filled pin's tooltip and accessible name: clicking it unpins the station.</summary>
+    public string UnfollowTip => Loc.F("Unpin {0}", Call);
 }

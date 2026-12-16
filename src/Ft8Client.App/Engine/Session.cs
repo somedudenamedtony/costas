@@ -912,6 +912,8 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
             _tonight.Add((_config.MyCall, new TonightContact(entry.Call, _config.Band, entry.TimeOffUtc, need.Tag, LogModeKey.Of(_config.Mode))));
             _logIndex.Add(new LogContact(entry.Call, _config.Band, LogModeKey.Of(_config.Mode), entry.Grid, entity?.Entity.Key, lk?.State,
                 false, entry.TimeOnUtc));
+            // A pinned station is unpinned once it is worked: the pin was there to work it (owner decision 2026-12-16).
+            if (_followed.Remove(entry.Call)) _tracker.SetKept(_followed.Calls);
             if (ModeInfo.IsSlotted(_config.Mode)) _finishedShownAt ??= SlotMath.SlotStart(_clock.UtcNow, _config.Mode);
             place = StationText.Place(entity, lk?.State);
         }
@@ -1045,9 +1047,9 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
     }
 
     /// <summary>
-    /// Follows a station, or stops following it (issue #259): a followed station is pinned at the top of the call list
-    /// in the order followed and stays listed while it is quiet, until unfollowed, blocked, or the band or mode
-    /// changes. Following transmits nothing. False when it cannot be followed: not heard on this band, an unresolved
+    /// Pins a station, or unpins it (issue #259): a pinned station stays at the top of the call list in the order
+    /// pinned and stays listed while it is quiet, until unpinned, a contact with it is logged, it is blocked, or the
+    /// band or mode changes. Pinning transmits nothing. False when it cannot be followed: not heard on this band, an unresolved
     /// call, or <see cref="FollowList.Max"/> stations already followed (the bottom bar says which).
     /// </summary>
     public bool SetFollowed(string call, bool on)
@@ -1063,8 +1065,7 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
             else if (_tracker.Find(call) is null) done = false;
             else if (!_followed.Contains(call) && _followed.IsFull)
             {
-                _fault = _followFault = Loc.F("You are following {0} stations already. Stop following one to follow {1}.", FollowList.Max,
-                    Callsign.Normalize(call));
+                _fault = _followFault = Loc.F("You have pinned {0} stations already. Unpin one to pin {1}.", FollowList.Max, Callsign.Normalize(call));
                 done = false;
             }
             else done = _followed.Add(call);

@@ -88,7 +88,7 @@ public class OperateFollowTests
         vm.Apply(Snap([Busy("ZL2RPA", "K1ABC"), Cq("EA8XX")]), [], 0);
 
         vm.HasFollowing.Should().BeTrue();
-        vm.FollowingTitle.Should().Be("Following · 2");
+        vm.FollowingTitle.Should().Be("Pinned · 2");
         vm.Following.Select(r => r.Call).Should().Equal("ZL2RPA", "EA8XX");
     }
 
@@ -172,36 +172,24 @@ public class OperateFollowTests
         var (vm, commands) = Vm();
         vm.Apply(Snap([Busy("ZL2RPA", "K1ABC"), Cq("EA8XX")], marked: ["ZL2RPA"]), [], 0);
 
-        vm.FollowWatchCommand.Execute(vm.Watching.Single());
-        vm.UnfollowCommand.Execute(vm.Following[1]);
+        vm.PinCommand.Execute(vm.Watching.Single().Call);
+        vm.PinCommand.Execute(vm.Line.Single().Call);
+        vm.UnpinCommand.Execute(vm.Following[1].Call);
         vm.CallFollowedCommand.Execute(vm.Following[1]);
         vm.ToggleFollowedCallWhenFreeCommand.Execute(vm.Following[0]);
 
-        commands.Calls.Should().Equal("Follow(K2DEF,True)", "Follow(EA8XX,False)", "Call(EA8XX)", "CallWhenFree(ZL2RPA,False)");
-    }
-
-    [Fact]
-    public void FollowDetails_OpenDetails_FollowsAndClosesThem()
-    {
-        var (vm, commands) = Vm();
-        vm.Apply(Snap([]), [], 0);
-        vm.Details = StationDetailsViewModel.From("JA1XYZ", null, null, null, DistanceUnit.Miles, Slot);
-
-        vm.FollowDetailsCommand.Execute(vm.Details);
-
-        commands.Calls.Should().Equal("Follow(JA1XYZ,True)");
-        vm.Details.Should().BeNull();
+        commands.Calls.Should().Equal("Follow(K2DEF,True)", "Follow(JA1XYZ,True)", "Follow(EA8XX,False)", "Call(EA8XX)", "CallWhenFree(ZL2RPA,False)");
     }
 
     [Fact]
     public void Commands_NullRow_DoNothing()
     {
         var (vm, commands) = Vm();
-        vm.FollowWatchCommand.Execute(null);
-        vm.UnfollowCommand.Execute(null);
+        vm.PinCommand.Execute(null);
+        vm.PinCommand.Execute(" ");
+        vm.UnpinCommand.Execute(null);
         vm.CallFollowedCommand.Execute(null);
         vm.ToggleFollowedCallWhenFreeCommand.Execute(null);
-        vm.FollowDetailsCommand.Execute(null);
 
         commands.Calls.Should().BeEmpty();
     }
@@ -213,14 +201,15 @@ public class OperateFollowTests
         vm.Apply(Snap([Busy("ZL2RPA", "K1ABC"), Cq("EA8XX")]), [], 0);
         return InWindow(vm, w =>
         {
-            var card = w.GetVisualDescendants().OfType<Border>().Single(b => Avalonia.Automation.AutomationProperties.GetName(b) == "Following");
+            var card = w.GetVisualDescendants().OfType<Border>().Single(b => Avalonia.Automation.AutomationProperties.GetName(b) == "Pinned");
             card.IsEffectivelyVisible.Should().BeTrue();
             var stack = (StackPanel)card.GetVisualParent()!;
             stack.Children.IndexOf(card).Should().BeLessThan(stack.Children.Count - 3, "it sits above Next in line, Repeats and Watching");
             var texts = card.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
-            texts.Should().Contain(["Following · 2", "ZL2RPA", "EA8XX", "In a contact with K1ABC", "Calling CQ, 1 slot"]);
-            var buttons = card.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible).Select(b => b.Content as string).ToList();
-            buttons.Should().Equal("Call when free", "✕", "Call", "✕");
+            texts.Should().Contain(["Pinned · 2", "ZL2RPA", "EA8XX", "In a contact with K1ABC", "Calling CQ, 1 slot"]);
+            var buttons = card.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible)
+                .Select(b => b.Content as string ?? Avalonia.Automation.AutomationProperties.GetName(b)).ToList();
+            buttons.Should().Equal("Unpin ZL2RPA", "Call when free", "Unpin EA8XX", "Call");
         });
     }
 
@@ -230,19 +219,37 @@ public class OperateFollowTests
         var (vm, _) = Vm();
         vm.Apply(Snap([]), [], 0);
         return InWindow(vm, w =>
-            w.GetVisualDescendants().OfType<Border>().Single(b => Avalonia.Automation.AutomationProperties.GetName(b) == "Following")
+            w.GetVisualDescendants().OfType<Border>().Single(b => Avalonia.Automation.AutomationProperties.GetName(b) == "Pinned")
                 .IsEffectivelyVisible.Should().BeFalse());
     }
 
     [Fact]
-    public Task OperateView_WatchingRow_HasFollowBesideCallWhenFree()
+    public Task OperateView_EveryCallList_HasAPinOnEachRow()
     {
         var (vm, _) = Vm();
-        vm.Apply(Snap([]), [], 0);
+        var snap = Snap([]);
+        vm.Apply(snap with { Rank = new RankResult([Cq("JA1XYZ")], [Busy("K2DEF", "K1ABC")], [Cq("W1AW")], []) }, [], 0);
         vm.WatchingOpened = true; // a Watching list of new calls only folds to one line
         return InWindow(vm, w =>
-            w.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible).Select(b => b.Content as string)
-                .Should().ContainInConsecutiveOrder("Follow", "Call when free"));
+        {
+            var pins = w.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("pin") && b.IsEffectivelyVisible).ToList();
+            pins.Select(b => Avalonia.Automation.AutomationProperties.GetName(b)).Should().Equal("Pin JA1XYZ", "Pin W1AW", "Pin K2DEF");
+            pins.Select(b => ToolTip.GetTip(b) as string).Should().OnlyContain(tip => tip != null && tip.Contains("Pinning never transmits"));
+            w.GetVisualDescendants().OfType<Button>().Select(b => b.Content as string).Should().NotContain("Follow");
+        });
+    }
+
+    [Fact]
+    public Task OperateView_PinClicked_PinsThatRowsStation()
+    {
+        var (vm, commands) = Vm();
+        vm.Apply(Snap([]), [], 0);
+        return InWindow(vm, w =>
+        {
+            var pin = w.GetVisualDescendants().OfType<Button>().Single(b => Avalonia.Automation.AutomationProperties.GetName(b) == "Pin JA1XYZ");
+            pin.Command!.Execute(pin.CommandParameter);
+            commands.Calls.Should().Equal("Follow(JA1XYZ,True)");
+        });
     }
 
     private static Task InWindow(OperateViewModel vm, Action<Window> check)

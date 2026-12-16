@@ -143,14 +143,14 @@ public sealed partial class OperateViewModel : ObservableObject
     /// <summary>Line rows.</summary>
     public ObservableCollection<StationRowViewModel> Line { get; } = [];
 
-    /// <summary>Following rows: stations the operator follows, pinned above Next in line in the order followed (issue #259).</summary>
+    /// <summary>Pinned rows: stations the operator pinned above Next in line, in the order pinned (issue #259).</summary>
     public ObservableCollection<FollowRowViewModel> Following { get; } = [];
 
-    /// <summary>True when any station is followed, so the Following card shows.</summary>
+    /// <summary>True when any station is pinned, so the Pinned card shows.</summary>
     [ObservableProperty]
     public partial bool HasFollowing { get; set; }
 
-    /// <summary>The Following card's title, with the count.</summary>
+    /// <summary>The Pinned card's title, with the count.</summary>
     [ObservableProperty]
     public partial string FollowingTitle { get; set; } = string.Empty;
 
@@ -644,7 +644,7 @@ public sealed partial class OperateViewModel : ObservableObject
                 s.Pileups.GetValueOrDefault(Callsign.Normalize(f.Station.Call)), _inContact));
         }
         HasFollowing = Following.Count > 0;
-        FollowingTitle = Loc.F("Following · {0}", Following.Count);
+        FollowingTitle = Loc.F("Pinned · {0}", Following.Count);
 
         Watching.Clear();
         // A station marked "call when free" stays listed past the row limit, so its mark can always be seen and cancelled.
@@ -1012,27 +1012,18 @@ public sealed partial class OperateViewModel : ObservableObject
     [RelayCommand]
     private void ToggleCallWhenFree(WatchRowViewModel row) => _commands.CallWhenFree(row.Call, !row.CallWhenFree);
 
-    /// <summary>Follows a station from its details card (Next in line or Repeats): it is pinned at the top of the list.</summary>
+    /// <summary>Pins a station (Next in line, Repeats or Watching) at the top of the list, in Pinned.</summary>
     [RelayCommand]
-    private void FollowDetails(StationDetailsViewModel? d)
+    private void Pin(string? call)
     {
-        if (d is null) return;
-        Details = null;
-        _commands.Follow(d.Call, true);
+        if (!string.IsNullOrWhiteSpace(call)) _commands.Follow(call, true);
     }
 
-    /// <summary>Follows a Watching station: it is pinned at the top of the list.</summary>
+    /// <summary>Unpins a station: it goes back to the list it belongs in.</summary>
     [RelayCommand]
-    private void FollowWatch(WatchRowViewModel? row)
+    private void Unpin(string? call)
     {
-        if (row is not null) _commands.Follow(row.Call, true);
-    }
-
-    /// <summary>Stops following a station: it goes back to the list it belongs in.</summary>
-    [RelayCommand]
-    private void Unfollow(FollowRowViewModel? row)
-    {
-        if (row is not null) _commands.Follow(row.Call, false);
+        if (!string.IsNullOrWhiteSpace(call)) _commands.Follow(call, false);
     }
 
     /// <summary>Calls (or answers) a followed station.</summary>

@@ -32,7 +32,7 @@ public interface IOperateCommands
     {
     }
 
-    /// <summary>Follows a station (pinned at the top of the call list), or stops following it. Transmits nothing.</summary>
+    /// <summary>Pins a station at the top of the call list, or unpins it. Transmits nothing.</summary>
     void Follow(string call, bool on)
     {
     }
