@@ -217,4 +217,82 @@ public sealed class RigReadToleranceTests
         (await rig.PowerOffAsync(ct)).Should().BeFalse();
         fake.Lines().Should().NotContain("\\set_powerstat 0");
     }
+
+    // A rigctld that is down until its restart: every poll in between fails (and must, so transmit stays refused), but
+    // the same fault is raised once per outage, not once per poll. One user's log had 342,000 "rigctld is not running"
+    // lines, one a second for days.
+    [Fact]
+    public async Task Commands_RigctldDownUntilRestart_SameFaultRaisedOncePerOutage()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "The stand-in rigctld is a Python script run directly.");
+        using var fake = new FakeRigctld();
+        var ct = TestContext.Current.CancellationToken;
+        await using var rig = await RigctldRig.StartAsync(fake.Options("badreads=0"), NullProcessGuard.Instance, SystemClock.Instance, ct);
+        var faults = new List<string>();
+        rig.Faulted += (_, f) => { lock (faults) faults.Add(f.Message); };
+        string[] Faults()
+        {
+            lock (faults) return [.. faults];
+        }
+        // Each restart waits for the test, so the outage lasts as long as the test needs.
+        var firstMayGo = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var secondMayGo = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        rig.RestartWaitForTests = (_, token) => firstMayGo.Task.WaitAsync(token);
+
+        async Task KillAndWaitForTheExitFault(int already)
+        {
+            using (var own = System.Diagnostics.Process.GetProcessById(rig.ProcessIdForTests!.Value))
+            {
+                own.Kill();
+                await own.WaitForExitAsync(ct);
+            }
+            var deadline = DateTime.UtcNow.AddSeconds(15);
+            while (Faults().Length == already && DateTime.UtcNow < deadline) await Task.Delay(20, ct);
+            Faults().Should().HaveCount(already + 1).And.EndWith("rigctld stopped unexpectedly; restarting it.");
+        }
+
+        try
+        {
+            await KillAndWaitForTheExitFault(0);
+            // Polls while the restart waits: each one fails, but only the first says so.
+            for (var i = 0; i < 5; i++)
+                await rig.Invoking(r => r.GetFrequencyAsync(ct)).Should().ThrowAsync<RigException>().WithMessage("rigctld is not running*");
+            await rig.Invoking(r => r.SetPttAsync(true, ct)).Should().ThrowAsync<RigException>("transmit must still be refused");
+            Faults().Should().Equal("rigctld stopped unexpectedly; restarting it.", "rigctld is not running; restarting it.");
+
+            // Back up: a command that works ends the outage, so the next one is reported again from the start.
+            firstMayGo.SetResult();
+            var upBy = DateTime.UtcNow.AddSeconds(15);
+            long? hz = null;
+            while (hz is null && DateTime.UtcNow < upBy)
+            {
+                try
+                {
+                    hz = await rig.GetFrequencyAsync(ct);
+                }
+                catch (RigException)
+                {
+                    await Task.Delay(50, ct);
+                }
+            }
+            hz.Should().Be(14_074_000);
+            rig.RestartWaitForTests = (_, token) => secondMayGo.Task.WaitAsync(token);
+            // The restart may still be checking the new rigctld (it watches for an exit only once it has answered), so
+            // the kill may or may not be reported by itself; the next command's fault is reported either way.
+            using (var own = System.Diagnostics.Process.GetProcessById(rig.ProcessIdForTests!.Value))
+            {
+                own.Kill();
+                await own.WaitForExitAsync(ct);
+            }
+            for (var i = 0; i < 3; i++)
+                await rig.Invoking(r => r.GetFrequencyAsync(ct)).Should().ThrowAsync<RigException>();
+            Faults().Skip(2).Count(f => f == "rigctld is not running; restarting it.").Should().Be(1);
+        }
+        finally
+        {
+            // The rig's dispose waits for a restart in progress.
+            firstMayGo.TrySetResult();
+            secondMayGo.TrySetResult();
+        }
+    }
 }
