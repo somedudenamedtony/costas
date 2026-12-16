@@ -2445,5 +2445,12 @@
  "✓ The output device opens and plays. The transmit test checks that the audio reaches the radio.": "✓ Das Ausgabegerät öffnet und spielt. Der Sendetest prüft, ob das Audio das Funkgerät erreicht.",
  "✗ The output device could not be opened: {0}": "✗ Das Ausgabegerät konnte nicht geöffnet werden: {0}",
  "✗ The output device opened but did not play. Another program may be using it exclusively.": "✗ Das Ausgabegerät öffnete, spielte aber nicht. Ein anderes Programm nutzt es vielleicht exklusiv.",
- "✗ The output stopped: {0}": "✗ Der Ausgang hat gestoppt: {0}"
+ "✗ The output stopped: {0}": "✗ Der Ausgang hat gestoppt: {0}",
+ "Pinned": "Angeheftet",
+ "Pinned · {0}": "Angeheftet · {0}",
+ "Pin {0}": "{0} anheften",
+ "Unpin {0}": "{0} lösen",
+ "Pin {0} at the top of the list, so it stays in one place while it is busy or quiet. Pinning never transmits.": "{0} oben in der Liste anheften, damit die Station an einer Stelle bleibt, auch wenn sie beschäftigt oder still ist. Anheften sendet nie.",
+ "Pinned stations stay here, busy or quiet, until you unpin them, log a contact with them or change band. Pinning never transmits.": "Angeheftete Stationen bleiben hier, ob beschäftigt oder still, bis Sie sie lösen, eine Verbindung mit ihnen loggen oder das Band wechseln. Anheften sendet nie.",
+ "You have pinned {0} stations already. Unpin one to pin {1}.": "Sie haben bereits {0} Stationen angeheftet. Lösen Sie eine, um {1} anzuheften."
 }

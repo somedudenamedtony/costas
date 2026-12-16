@@ -19,6 +19,12 @@ public sealed record RankResult(IReadOnlyList<RankedStation> Line, IReadOnlyList
     /// <summary>An empty result.</summary>
     public static RankResult Empty { get; } = new([], [], [], []);
 
+    /// <summary>
+    /// Stations the operator follows, in the order followed, whatever their tier or state; they are left out of
+    /// <see cref="Line"/>, <see cref="Watching"/> and <see cref="Worked"/> so no station is listed twice.
+    /// </summary>
+    public IReadOnlyList<RankedStation> Following { get; init; } = [];
+
     /// <summary>Number of tier 5 stations.</summary>
     public int WorkedCount => Worked.Count;
 }

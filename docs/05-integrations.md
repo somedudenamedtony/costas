@@ -391,7 +391,7 @@ Privacy. Owner decision 2026-10-15.
   one goes out once as its own event with its props plus a numeric `count`. In Aptabase the event count is how many
   runs used it and the sum of `count` is the total uses. At most 100 distinct kinds between sends (more are counted as
   `usage_overflow`). Counted: `band_changed`, `view_opened`, `window_opened`, `cq_started`, `station_called`,
-  `caller_answered`, `caller_dismissed`, `call_when_free`, `auto_call_started`, `tune`, `hunt_go`, `cluster_go`,
+  `caller_answered`, `caller_dismissed`, `call_when_free`, `station_pinned`, `auto_call_started`, `tune`, `hunt_go`, `cluster_go`,
   `hunt_added`, `call_blocked`, `macro_sent`, `contact_logged`, `tx_refused`, `tx_stopped`, `remote_action`, and the
   repeats `radio_connect_repeat`, `service_status_repeat`, `remote_reconnected`. The Sentry mirror and
   `feature_first_use` still see every occurrence.

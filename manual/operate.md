@@ -135,6 +135,31 @@ When you call or answer a station, this card becomes the contact panel. See [Mak
 The card stays put at the top. Only the call list below it (Next in line, Repeats and Watching) scrolls, so the
 countdown, Call CQ and the contact's progress are always in view.
 
+## Pinned
+
+When you want to keep an eye on one station for a while, pin it. Every row in Next in line, Repeats and Watching has
+a small pin icon just left of its **Call** button (in Watching, left of **Call when free**); click it. The station moves into a **Pinned** card above Next in line and
+stays there, in the order you pinned them, whatever it does next: calling CQ, working someone else, or gone quiet. It
+no longer jumps between Next in line and Watching, and it is not dropped after 5 minutes of silence, so you never have
+to find it again.
+
+Each row keeps its details up to date: the call (with the amber *3 calling* tag while others are calling it), where
+it is, why you need it, a sparkline of its signal, its latest dB, and what it is doing now: *Calling CQ, 3 slots*,
+*In a contact with EA5HVK*, *Went quiet 7 minutes ago*. The buttons follow what you can do:
+
+- **Call** (or **Answer**) when it can be called now. It also shows on a station that has been quiet longer than 5
+  minutes, so you can try a call anyway.
+- **Call when free** while it is busy or only briefly quiet, the same as on a Watching row (see
+  [Call when free](#call-when-free)). Click it again each time you want another try: nothing is called again on its own.
+- The filled pin beside those buttons unpins it, and it goes back to the list it belongs in.
+
+Once a contact with a pinned station is logged, it is unpinned on its own: you have worked it. A contact that ends
+without being logged (it picked someone else, or you abandoned it) leaves the pin in place.
+
+Pinning never transmits anything by itself, and it does not change who [Auto-call](#auto-call) calls. You can pin
+up to 8 stations at a time; to pin another, unpin one first. Pins are for this band and mode: changing band or mode
+(also on the radio) clears them, and putting a call on your block list unpins it.
+
 ## Next in line
 
 The stations you need that you can call right now, best first. At most 12 rows; the rest are counted underneath.
@@ -305,7 +330,8 @@ Nothing goes out unless you clicked the link, and the usual transmit checks stil
 
 - the call starts (it is used once; the contact then runs as if you had clicked **Call**),
 - you click **Cancel**, press **Halt Tx**, or change band or mode,
-- the station is no longer heard, or
+- the station is no longer heard (for a pinned station: when it has been quiet for 5 minutes, even though it stays
+  in Pinned), or
 - the Tx watchdog time passes with no click or key from you, so nothing starts after you have walked away.
 
 If you are in a contact of your own when the station comes free, your contact carries on and the station is called

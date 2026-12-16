@@ -13,7 +13,8 @@ using Ft8Client.Core.Stations;
 namespace Ft8Client.Core.Ranking;
 
 /// <summary>
-/// Orders stations into "Next in line", "Watching" and "Already worked". A pure function of its input.
+/// Orders stations into "Next in line", "Watching" and "Already worked", with followed stations apart in "Following".
+/// A pure function of its input.
 /// See docs/04-domain-logic.md, section 6.
 /// </summary>
 public static class Ranker
@@ -25,7 +26,9 @@ public static class Ranker
         var watching = new List<RankedStation>();
         var worked = new List<RankedStation>();
         var callingMe = new List<RankedStation>();
+        var following = new List<(int Order, RankedStation Station)>();
         var settings = input.Settings;
+        var followed = FollowOrder(input.Followed);
 
         foreach (var s in input.Stations)
         {
@@ -45,6 +48,13 @@ public static class Ranker
             };
 
             if (s.State == StationState.CallingMe && s.HeardInLastOwnSlot) callingMe.Add(ranked);
+
+            // A followed station keeps its place at the top whatever it is doing (issue #259), and is in no other list.
+            if (followed.TryGetValue(s.Call, out var order))
+            {
+                following.Add((order, ranked));
+                continue;
+            }
 
             // In a contest only a dupe is already worked: a station worked before the contest counts again.
             if (input.Contest is not null ? dupe : need.Tag == NeedTag.Worked && !ranked.NewPark)
@@ -75,7 +85,18 @@ public static class Ranker
             return c != 0 ? c : string.CompareOrdinal(a.Station.Call, b.Station.Call);
         });
         callingMe.Sort((a, b) => a.Station.LastHeardUtc.CompareTo(b.Station.LastHeardUtc) is var c && c != 0 ? c : string.CompareOrdinal(a.Station.Call, b.Station.Call));
-        return new RankResult(line, watching, worked, callingMe);
+        return new RankResult(line, watching, worked, callingMe)
+        {
+            Following = following.OrderBy(f => f.Order).Select(f => f.Station).ToList(),
+        };
+    }
+
+    private static Dictionary<string, int> FollowOrder(IReadOnlyList<string>? calls)
+    {
+        var order = new Dictionary<string, int>(StringComparer.Ordinal);
+        if (calls is null) return order;
+        for (var i = 0; i < calls.Count; i++) order.TryAdd(Messages.Callsign.Normalize(calls[i]), i);
+        return order;
     }
 
     /// <summary>Null when the station is callable now; otherwise why not.</summary>

@@ -2445,5 +2445,12 @@
  "✓ The output device opens and plays. The transmit test checks that the audio reaches the radio.": "✓ El dispositivo de salida se abre y reproduce. La prueba de transmisión comprueba que el audio llega a la radio.",
  "✗ The output device could not be opened: {0}": "✗ No se pudo abrir el dispositivo de salida: {0}",
  "✗ The output device opened but did not play. Another program may be using it exclusively.": "✗ El dispositivo de salida se abrió pero no reprodujo. Puede que otro programa lo use en exclusiva.",
- "✗ The output stopped: {0}": "✗ La salida se detuvo: {0}"
+ "✗ The output stopped: {0}": "✗ La salida se detuvo: {0}",
+ "Pinned": "Fijadas",
+ "Pinned · {0}": "Fijadas · {0}",
+ "Pin {0}": "Fijar {0}",
+ "Unpin {0}": "Soltar {0}",
+ "Pin {0} at the top of the list, so it stays in one place while it is busy or quiet. Pinning never transmits.": "Fijar {0} arriba en la lista, para que se quede en un solo sitio aunque esté ocupada o en silencio. Fijar nunca transmite.",
+ "Pinned stations stay here, busy or quiet, until you unpin them, log a contact with them or change band. Pinning never transmits.": "Las estaciones fijadas se quedan aquí, ocupadas o en silencio, hasta que las suelte, registre un contacto con ellas o cambie de banda. Fijar nunca transmite.",
+ "You have pinned {0} stations already. Unpin one to pin {1}.": "Ya tiene {0} estaciones fijadas. Suelte una para fijar {1}."
 }

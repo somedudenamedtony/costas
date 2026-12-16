@@ -268,7 +268,9 @@ public sealed class ColumnLayout
 
     /// <summary>
     /// Applies widths saved by <see cref="ToSaved"/>. A list that does not match this table's columns (the view
-    /// changed since it was saved) is ignored, so the defaults stay.
+    /// changed since it was saved) is ignored, so the defaults stay. The last column (the Call buttons) cannot be
+    /// resized, so its saved width is only the default of the version that saved it: it keeps the view's default, so a
+    /// wider Call column (the pin beside Call, issue #259) is not held at an old width.
     /// </summary>
     public void Load(IReadOnlyList<double>? saved)
     {
@@ -278,7 +280,9 @@ public sealed class ColumnLayout
         for (var i = 0; i < _widths.Length; i++)
             if (!double.IsNaN(_defaults[i]))
             {
-                _widths[i] = Math.Max(MinWidth, Math.Round(saved[k++]));
+                var w = Math.Max(MinWidth, Math.Round(saved[k++]));
+                if (i == _widths.Length - 1) continue; // the last column is not resizable: keep the default
+                _widths[i] = w;
                 _sized[i] = _widths[i] != _defaults[i];
             }
         Changed?.Invoke();
