@@ -419,6 +419,29 @@ public class FlexAccessoryTests
         await WaitUntil(() => !client.Connected && client.Current.Amplifier is null);
     }
 
+    // A refused subscription ends the session before the ping loop starts. The read on the closing stream used to be left
+    // running with nobody waiting for it, and its failure surfaced later as an unobserved task exception (Sentry COSTAS-M).
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Client_SubscriptionRefusedOrUnanswered_ReadEndsBeforeTheSessionIsReported(bool answers)
+    {
+        await using var radio = new FakeFlexRadio { Answers = answers };
+        radio.Codes["sub amplifier"] = "50000016";
+        var reported = new TaskCompletionSource<(ServiceStatus Status, bool ReadEnded)>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using var client = new FlexAccessoryClient("127.0.0.1", radio.Port, pingEvery: TimeSpan.FromMinutes(1),
+            replyTimeout: TimeSpan.FromMilliseconds(300), backoff: new Backoff(TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1)));
+        client.StatusChanged += s => reported.TrySetResult((s, client.SessionReadForTests?.IsCompleted ?? false));
+        client.Start();
+
+        var (status, readEnded) = await reported.Task.WaitAsync(TimeSpan.FromSeconds(15), TestContext.Current.CancellationToken);
+
+        status.Health.Should().Be(ServiceHealth.Down);
+        status.Message.Should().Contain(answers ? "refused the subscription" : "no answer");
+        readEnded.Should().BeTrue("the session's read is waited for before the session is reported over");
+        client.Connected.Should().BeFalse();
+    }
+
     [Fact]
     public async Task Client_Unreachable_ReportsDown()
     {
