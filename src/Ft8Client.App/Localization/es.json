@@ -2462,5 +2462,6 @@
  "Radio did not confirm the transmit dial.": "El equipo no confirmó la frecuencia de transmisión.",
  "Rig": "Equipo",
  "Split operation": "Operación en split",
- "Split operation requires CAT. Select None for VOX.": "El split requiere CAT. Seleccione Ninguna para VOX."
+ "Split operation requires CAT. Select None for VOX.": "El split requiere CAT. Seleccione Ninguna para VOX.",
+ "Split frequency changed after keying. Transmission cancelled.": "La frecuencia de split cambió después de activar PTT. Transmisión cancelada."
 }

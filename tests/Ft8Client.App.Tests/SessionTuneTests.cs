@@ -51,6 +51,22 @@ public class SessionTuneTests
             new NoAudio(), _tx, _clock, ReferenceData.LoadCountries(), freqs);
     }
 
+    [Fact]
+    public async Task Split_ReplacementNeedsDifferentShiftAfterKeying_CancelsBeforeAudio()
+    {
+        var guard = new TxGuardInput("20m", 14_074_000, 0, 2, null, true) { SplitOperation = "Fake It" };
+        var tx = _tx.Prepare(new(_clock.UtcNow, "CQ W7LIT DN40", null, null), Mode.Ft8, 500, guard, out _);
+        _tx.BeginLate(tx!, TimeSpan.Zero).Should().BeTrue();
+        _rig.Ptt.Should().BeTrue();
+        _tx.Prepare(tx!.Plan, Mode.Ft8, 2500, guard, out var refusal).Should().BeNull();
+        refusal.Should().NotBeNull();
+        _tx.Poll();
+        _tx.AudioStarted(_clock.UtcNow).Should().BeFalse();
+        var state = await _rig.GetStateAsync(TestContext.Current.CancellationToken);
+        state.Ptt.Should().BeFalse();
+        state.FrequencyHz.Should().Be(14_074_000);
+    }
+
     [Theory]
     [InlineData("Rig")]
     [InlineData("Fake It")]

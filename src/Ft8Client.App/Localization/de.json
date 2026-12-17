@@ -2462,5 +2462,6 @@
  "Radio did not confirm the transmit dial.": "Das Funkgerät hat die Sendefrequenz nicht bestätigt.",
  "Rig": "Funkgerät",
  "Split operation": "Split-Betrieb",
- "Split operation requires CAT. Select None for VOX.": "Split-Betrieb erfordert CAT. Für VOX „Keine“ wählen."
+ "Split operation requires CAT. Select None for VOX.": "Split-Betrieb erfordert CAT. Für VOX „Keine“ wählen.",
+ "Split frequency changed after keying. Transmission cancelled.": "Split-Frequenz nach Aktivierung der PTT geändert. Sendung abgebrochen."
 }

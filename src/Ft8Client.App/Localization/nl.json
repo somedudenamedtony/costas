@@ -2462,5 +2462,6 @@
  "Radio did not confirm the transmit dial.": "De transceiver heeft de zendfrequentie niet bevestigd.",
  "Rig": "Transceiver",
  "Split operation": "Splitbedrijf",
- "Split operation requires CAT. Select None for VOX.": "Splitbedrijf vereist CAT. Kies Geen voor VOX."
+ "Split operation requires CAT. Select None for VOX.": "Splitbedrijf vereist CAT. Kies Geen voor VOX.",
+ "Split frequency changed after keying. Transmission cancelled.": "Splitfrequentie gewijzigd na inschakelen van PTT. Uitzending geannuleerd."
 }

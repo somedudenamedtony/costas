@@ -305,12 +305,27 @@ public sealed class Transmitter
             HaltEpoch = epoch,
             SplitPlan = split ? (guard.DialHz, shift, guard.SplitOperation == "Rig") : null,
         };
+        bool changedSplit;
         lock (_gate)
         {
             // Halted while this was being checked and rendered: the Halt wins.
             if (_haltEpoch != epoch) return null;
-            _next = tx;
-            _hold = hold;
+            // A late decode can replace the message between PTT and audio. Its tones must
+            // match the dial shift already being applied, or we would transmit off frequency.
+            changedSplit = _ptt && _current is null && _stream is null && _next is { } pending
+                && pending.SplitPlan != tx.SplitPlan;
+            if (changedSplit) DropEverything();
+            else
+            {
+                _next = tx;
+                _hold = hold;
+            }
+        }
+        if (changedSplit)
+        {
+            _ = FinishHaltAsync(null, false);
+            refusal = Refuse("split", Loc.T("Split frequency changed after keying. Transmission cancelled."));
+            return null;
         }
         Committed?.Invoke();
         return tx;
