@@ -64,6 +64,7 @@ extra:
 nav:
   - Home: index.md
   - About: about.md
+  - Roadmap: roadmap.md
   - Getting started:
       - Introduction: introduction.md
       - Install: install.md
