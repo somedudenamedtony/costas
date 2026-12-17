@@ -31,6 +31,23 @@ public static class AudioDeviceMatch
     }
 
     /// <summary>
+    /// The device another program saved by <paramref name="name"/>: the only one with that name or id (case ignored),
+    /// else the only one whose name starts with it, since older programs on Windows read device names through an
+    /// interface that keeps only their first 31 characters. Null when none fits or more than one would.
+    /// </summary>
+    public static AudioDevice? FindByName(IReadOnlyList<AudioDevice> devices, string? name)
+    {
+        ArgumentNullException.ThrowIfNull(devices);
+        if (string.IsNullOrWhiteSpace(name)) return null;
+        name = name.Trim();
+        var exact = devices.Where(d => string.Equals(d.Name.Trim(), name, StringComparison.OrdinalIgnoreCase)
+                                       || string.Equals(d.Id, name, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (exact.Count > 0) return exact.Count == 1 ? exact[0] : null;
+        var start = devices.Where(d => d.Name.StartsWith(name, StringComparison.OrdinalIgnoreCase)).ToList();
+        return start.Count == 1 ? start[0] : null;
+    }
+
+    /// <summary>
     /// The radio's USB sound device to offer when none is chosen yet: the only one whose name has
     /// <see cref="RadioCodecName"/> in it, else null. Only offered in Station setup, never used without the operator.
     /// </summary>
