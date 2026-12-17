@@ -2452,5 +2452,11 @@
  "Unpin {0}": "{0} lösen",
  "Pin {0} at the top of the list, so it stays in one place while it is busy or quiet. Pinning never transmits.": "{0} oben in der Liste anheften, damit die Station an einer Stelle bleibt, auch wenn sie beschäftigt oder still ist. Anheften sendet nie.",
  "Pinned stations stay here, busy or quiet, until you unpin them, log a contact with them or change band. Pinning never transmits.": "Angeheftete Stationen bleiben hier, ob beschäftigt oder still, bis Sie sie lösen, eine Verbindung mit ihnen loggen oder das Band wechseln. Anheften sendet nie.",
- "You have pinned {0} stations already. Unpin one to pin {1}.": "Sie haben bereits {0} Stationen angeheftet. Lösen Sie eine, um {1} anzuheften."
+ "You have pinned {0} stations already. Unpin one to pin {1}.": "Sie haben bereits {0} Stationen angeheftet. Lösen Sie eine, um {1} anzuheften.",
+ "Download the Mac build from the release page, quit Costas and drag the new Costas into Applications over this one; your log and settings stay.": "Laden Sie die Mac-Version von der Release-Seite, beenden Sie Costas und ziehen Sie das neue Costas in „Programme“ über dieses; Logbuch und Einstellungen bleiben erhalten.",
+ "Its audio devices were not found: turn on DAX in your Mac's SmartSDR client, then pick its DAX receive and transmit devices on the Audio step.": "Seine Audiogeräte wurden nicht gefunden: Schalten Sie DAX im SmartSDR-Client Ihres Macs ein und wählen Sie dann im Schritt Audio dessen DAX-Empfangs- und Sendegeräte.",
+ "macOS does not let Costas use audio inputs. Open System Settings › Privacy & Security › Microphone, turn Costas on, then quit and reopen Costas.": "macOS erlaubt Costas keine Audioeingänge. Öffnen Sie Systemeinstellungen › Datenschutz & Sicherheit › Mikrofon, schalten Sie Costas ein, beenden Sie Costas und öffnen Sie es erneut.",
+ "System Settings › General › Date & Time › Set time and date automatically": "Systemeinstellungen › Allgemein › Datum & Uhrzeit › Datum und Uhrzeit automatisch einstellen",
+ "the Mac's Date & Time settings": "den Datum-&-Uhrzeit-Einstellungen des Macs",
+ "This Mac does not allow apps to use audio inputs (Privacy & Security › Microphone is managed), so Costas cannot hear the radio.": "Dieser Mac erlaubt Apps keine Audioeingänge (Datenschutz & Sicherheit › Mikrofon wird verwaltet), daher kann Costas das Funkgerät nicht hören."
 }

@@ -2452,5 +2452,11 @@
  "Unpin {0}": "{0} losmaken",
  "Pin {0} at the top of the list, so it stays in one place while it is busy or quiet. Pinning never transmits.": "{0} bovenaan de lijst vastzetten, zodat het station op één plek blijft als het bezig of stil is. Vastzetten zendt nooit.",
  "Pinned stations stay here, busy or quiet, until you unpin them, log a contact with them or change band. Pinning never transmits.": "Vastgezette stations blijven hier staan, bezig of stil, tot u ze losmaakt, een verbinding met ze logt of van band wisselt. Vastzetten zendt nooit.",
- "You have pinned {0} stations already. Unpin one to pin {1}.": "U hebt al {0} stations vastgezet. Maak er één los om {1} vast te zetten."
+ "You have pinned {0} stations already. Unpin one to pin {1}.": "U hebt al {0} stations vastgezet. Maak er één los om {1} vast te zetten.",
+ "Download the Mac build from the release page, quit Costas and drag the new Costas into Applications over this one; your log and settings stay.": "Download de Mac-versie van de releasepagina, sluit Costas af en sleep de nieuwe Costas over deze heen naar Apps; je log en instellingen blijven bewaard.",
+ "Its audio devices were not found: turn on DAX in your Mac's SmartSDR client, then pick its DAX receive and transmit devices on the Audio step.": "De audioapparaten zijn niet gevonden: zet DAX aan in de SmartSDR-client op je Mac en kies daarna bij de stap Audio de DAX-ontvangst- en zendapparaten.",
+ "macOS does not let Costas use audio inputs. Open System Settings › Privacy & Security › Microphone, turn Costas on, then quit and reopen Costas.": "macOS staat Costas geen audio-ingangen toe. Open Systeeminstellingen › Privacy en beveiliging › Microfoon, zet Costas aan en sluit en open Costas daarna opnieuw.",
+ "System Settings › General › Date & Time › Set time and date automatically": "Systeeminstellingen › Algemeen › Datum en tijd › Stel datum en tijd automatisch in",
+ "the Mac's Date & Time settings": "de instellingen Datum en tijd van de Mac",
+ "This Mac does not allow apps to use audio inputs (Privacy & Security › Microphone is managed), so Costas cannot hear the radio.": "Deze Mac staat apps geen audio-ingangen toe (Privacy en beveiliging › Microfoon wordt beheerd), dus Costas kan de radio niet horen."
 }

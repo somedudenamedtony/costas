@@ -2452,5 +2452,11 @@
  "Unpin {0}": "Soltar {0}",
  "Pin {0} at the top of the list, so it stays in one place while it is busy or quiet. Pinning never transmits.": "Fijar {0} arriba en la lista, para que se quede en un solo sitio aunque esté ocupada o en silencio. Fijar nunca transmite.",
  "Pinned stations stay here, busy or quiet, until you unpin them, log a contact with them or change band. Pinning never transmits.": "Las estaciones fijadas se quedan aquí, ocupadas o en silencio, hasta que las suelte, registre un contacto con ellas o cambie de banda. Fijar nunca transmite.",
- "You have pinned {0} stations already. Unpin one to pin {1}.": "Ya tiene {0} estaciones fijadas. Suelte una para fijar {1}."
+ "You have pinned {0} stations already. Unpin one to pin {1}.": "Ya tiene {0} estaciones fijadas. Suelte una para fijar {1}.",
+ "Download the Mac build from the release page, quit Costas and drag the new Costas into Applications over this one; your log and settings stay.": "Descargue la versión para Mac desde la página de la versión, cierre Costas y arrastre el nuevo Costas a Aplicaciones sobre este; su registro y sus ajustes se conservan.",
+ "Its audio devices were not found: turn on DAX in your Mac's SmartSDR client, then pick its DAX receive and transmit devices on the Audio step.": "No se encontraron sus dispositivos de audio: active DAX en el cliente SmartSDR de su Mac y luego elija sus dispositivos DAX de recepción y transmisión en el paso Audio.",
+ "macOS does not let Costas use audio inputs. Open System Settings › Privacy & Security › Microphone, turn Costas on, then quit and reopen Costas.": "macOS no permite que Costas use entradas de audio. Abra Ajustes del Sistema › Privacidad y seguridad › Micrófono, active Costas y luego cierre y vuelva a abrir Costas.",
+ "System Settings › General › Date & Time › Set time and date automatically": "Ajustes del Sistema › General › Fecha y hora › Ajustar fecha y hora automáticamente",
+ "the Mac's Date & Time settings": "los ajustes de Fecha y hora del Mac",
+ "This Mac does not allow apps to use audio inputs (Privacy & Security › Microphone is managed), so Costas cannot hear the radio.": "Este Mac no permite que las apps usen entradas de audio (Privacidad y seguridad › Micrófono está gestionado), así que Costas no puede oír la radio."
 }
