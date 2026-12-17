@@ -305,7 +305,7 @@ public sealed class Transmitter
         }
         if (split && operation == SplitOperations.Rig && _rig is Ft8Client.Rig.DxLab.DxLabCommanderRig)
         {
-            refusal = Refuse("split", Loc.T("DXLab Commander cannot set the transmit VFO's mode, so Costas does not use Rig split with it. Choose Fake It in Settings > Operating."));
+            refusal = Refuse("split", Loc.T("DXLab Commander cannot set the transmit VFO's mode, so Costas does not use Rig split with it. Choose Fake It in Settings > Transmitting > Split operation."));
             return null;
         }
         SplitPlan? splitPlan = split ? new SplitPlan(guard.DialHz, SplitPlan.ShiftFor(offsetHz), operation == SplitOperations.Rig) : null;

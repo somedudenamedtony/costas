@@ -234,12 +234,6 @@ public sealed class AppHost : IAsyncDisposable
     /// <summary>Publishing station events to the operator's MQTT broker.</summary>
     public MqttService Mqtt { get; private set; } = null!;
 
-    /// <summary>
-    /// Costas's Club Log application key, from the build (CI's CLUBLOG_API_KEY secret; Club Log asks that keys stay out of
-    /// public repositories). Null in a build without it, where Club Log uploads cannot run.
-    /// </summary>
-    public static string? ClubLogApiKey { get; } = BuildValue("ClubLogApiKey")?.Trim() is { Length: > 0 } k ? k : null;
-
     /// <summary>Decode journal and WAV saving (null in simulation).</summary>
     public RecordingService? Recording { get; private set; }
 
@@ -418,6 +412,8 @@ public sealed class AppHost : IAsyncDisposable
             if (moved > 0) Log.Information("Moved {Count} saved credentials to their new names", moved);
             var split = LegacyMigration.SplitLotwPassword(Secrets, s.Profiles.Select(p => p.Id));
             if (split > 0) Log.Information("Gave {Count} station profiles their own copy of the LoTW password", split);
+            if (LegacyMigration.MoveMisnamedClubLogToken(Secrets, s.Profiles.Select(p => p.Id).ToList()))
+                Log.Information("Moved the saved Club Log token to its station profile");
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or IOException)
         {
@@ -575,7 +571,7 @@ public sealed class AppHost : IAsyncDisposable
         Cloudlog = new CloudlogService(Session, Settings, Secrets, Qsos, Uploads, SyncState, Countries, Clock, uploadsAllowed: !Simulating);
         Cloudlog.LogChanged += RebuildLogIndex;
         Cloudlog.Start();
-        ClubLog = new ClubLogService(Session, Settings, Secrets, Qsos, Uploads, Clock, ClubLogApiKey, uploadsAllowed: !Simulating);
+        ClubLog = new ClubLogService(Session, Settings, Secrets, Qsos, Uploads, Clock, uploadsAllowed: !Simulating);
         ClubLog.Start();
         HrdLog = new HrdLogService(Session, Settings, Secrets, Qsos, Uploads, Clock, uploadsAllowed: !Simulating);
         HrdLog.Start();

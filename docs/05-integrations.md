@@ -288,14 +288,23 @@ Test by decoding our own datagrams with a small reader in the test project and, 
 
 ## 7a1. Club Log real-time upload
 
-Confirmed 2026-11-15 from clublog.org's developer pages ("How to upload QSOs in real time", updated 2025-12-17; "API keys", updated 2025-01-14; "Excessive API usage"; "App passwords", updated 2026-11-07).
+Verified 2026-12-17 against [Club Log's REST API documentation](https://clublog.org/support/knowledgebase/rest-api/)
+and [current developer contract](https://clublog.org/support/knowledgebase/rest-api/for-llms/club-log-api-information-for-llms/).
+The legacy application key and email/password upload are replaced by a personal token, generated in Settings › API.
+Store it under a distinct per-profile credential name; do not send the old password or include a token in a build.
 
-- `POST https://clublog.org/realtime.php`, `application/x-www-form-urlencoded`: `email` (the account's email, not a callsign), `password` (an Application Password, made under Settings › API, shown once), `callsign` (must belong to that email), `adif` (exactly one record ending `<EOR>`), `api` (the application's key).
-- 200 means stored: "QSO OK", "QSO Duplicate" (treat as success) or "QSO Modified". 400 "QSO Rejected": bad record, not logged. 403: credentials or prerequisites refused; the client "must STOP sending real time requests immediately" or the address is firewalled. 500: retry later.
-- Costas keeps a 403 stop in the station profile's settings (`ClubLog.Stop`: the refused email and callsign, the time and Club Log's message; nothing derived from the password), so a restart does not send again. It ends when the operator saves a different email, Application Password or callsign, or presses Resume in Settings. The Club Log indicator shows the stop while it lasts.
-- Real time only: not for batches (over about 150 contacts use `putlogs.php`, not built). A throttle exists with no published number; Costas sends at most one every 2 s.
-- API key: requested at https://clublog.org/requestapikey.php. Club Log deletes keys found published in a Git repository, so Costas's key is the `CLUBLOG_API_KEY` repository secret, passed to release and development builds only. A build without it shows Club Log as unavailable.
-- **VERIFY** the exact 403 body for a wrong password and the live behaviour once the key exists; the delete endpoint is not used.
+- HTTPS `POST /api/v1/qso` with JSON `call` (owned station callsign) and `adif` (one ADIF record). Authenticate
+  with the user's bearer token; retain Costas' callsign-bearing User-Agent.
+- If multiple contacts are due, send `POST /api/v1/qso/batch` with `qsos` (1–100 objects of the same shape).
+  The response contains `results`, one for each sent item, processed individually. Invalid or incomplete responses do
+  not drain the queue. Requests are spaced at least two seconds apart.
+- 201 created / 200 duplicate or updated with a real QSO ID: save the returned ID and remove the queue entry.
+  A rejected contact removes only its queue entry, retaining the local QSO. Test-mode success stores nothing;
+  pause until a normal token is configured. 401/403/404/409 pause until the problem is resolved, persisting the stop
+  without credentials. Single-record 422 is permanent; request-level batch 422 stops for investigation.
+- HTTP 429 persists a cooldown for the full Retry-After duration (including across restarts); settings changes
+  do not reset it. A network or 5xx fault waits with backoff before retrying. Existing queue rows are retained on upgrade.
+- **VERIFY:** live REST test-mode token and a real account upload; automated tests cover the documented contract.
 
 ## 7a2. HRDLog.net upload
 

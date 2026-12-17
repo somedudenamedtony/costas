@@ -19,7 +19,7 @@ public static class SecretNames
 
     /// <summary>Every name the app uses for these station profiles.</summary>
     public static IEnumerable<string> All(IEnumerable<string> profileIds) =>
-        profileIds.SelectMany(id => new[] { QrzLogbookKey(id), EqslUsername(id), EqslPassword(id), CloudlogKey(id), ClubLogPassword(id), HrdLogCode(id), LotwPassword(id) })
+        profileIds.SelectMany(id => new[] { QrzLogbookKey(id), EqslUsername(id), EqslPassword(id), CloudlogKey(id), ClubLogToken(id), ClubLogPassword(id), HrdLogCode(id), LotwPassword(id) })
             .Append(QrzUsername).Append(QrzPassword).Append(SharedLotwPassword).Append(MqttPassword);
 
     /// <summary>QRZ logbook API key for a station profile (a logbook serves one callsign).</summary>
@@ -34,7 +34,16 @@ public static class SecretNames
     /// <summary>Wavelog or Cloudlog API key for a station profile.</summary>
     public static string CloudlogKey(string profileId) => $"{Prefix}cloudlog-key:{profileId}";
 
-    /// <summary>Club Log Application Password for a station profile.</summary>
+    /// <summary>Club Log personal REST API token for a station profile.</summary>
+    public static string ClubLogToken(string profileId) => $"{Prefix}clublog-token:{profileId}";
+
+    /// <summary>
+    /// The one name every station profile's Club Log token was saved under by the build that introduced tokens (its name
+    /// was written with doubled braces, so it held no profile id). Kept only so start-up can move it to a profile.
+    /// </summary>
+    public const string MisnamedClubLogToken = "{Prefix}clublog-token:{profileId}";
+
+    /// <summary>Obsolete application password, retained for credential cleanup and redaction only.</summary>
     public static string ClubLogPassword(string profileId) => $"{Prefix}clublog-password:{profileId}";
 
     /// <summary>HRDLog.net upload code for a station profile.</summary>

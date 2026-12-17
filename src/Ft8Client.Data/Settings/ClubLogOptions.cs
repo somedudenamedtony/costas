@@ -9,14 +9,11 @@
 
 namespace Ft8Client.Data.Settings;
 
-/// <summary>Optional real-time uploads to Club Log. The Application Password is in the secret store.</summary>
+/// <summary>Optional real-time uploads to Club Log. The personal API token is in the secret store.</summary>
 public sealed class ClubLogOptions
 {
     /// <summary>Upload each newly logged contact. Off until the operator turns it on.</summary>
     public bool UploadOnComplete { get; set; }
-
-    /// <summary>The email address the Club Log account is registered with (not a callsign).</summary>
-    public string Email { get; set; } = string.Empty;
 
     /// <summary>Set while Club Log has refused the login and uploads are stopped; null otherwise.</summary>
     public ClubLogStop? Stop { get; set; }
