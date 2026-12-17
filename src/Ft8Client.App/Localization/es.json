@@ -418,7 +418,6 @@
  "Callsign lookups (the name and town of the stations you work) are free and need no setup. QRZ members with a paid QRZ XML subscription can switch to QRZ in Settings › Callsign lookup.": "La búsqueda de indicativos (el nombre y la localidad de las estaciones que trabaja) es gratuita y no necesita configuración. Los miembros de QRZ con una suscripción XML de pago pueden cambiar a QRZ en Ajustes › Búsqueda de indicativos.",
  "Callsign lookups off": "Búsqueda de indicativos desactivada",
  "callsign": "indicativo",
- "Callsign lookups": "Consultas de indicativos",
  "can read and upload contacts": "puede leer y subir contactos",
  "can read contacts but not upload them": "puede leer contactos pero no subirlos",
  "can upload contacts": "puede subir contactos",
