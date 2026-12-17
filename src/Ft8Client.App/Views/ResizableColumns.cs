@@ -80,8 +80,12 @@ public static class ResizableColumns
                     grid.ColumnDefinitions[i].Width = new GridLength(widths[i]);
             foreach (var child in grid.Children)
             {
+                // A cell that spans several columns (Pinned's status and buttons) stays while any of them is shown.
                 var column = child is Thumb { Tag: int target } ? target : Grid.GetColumn(child);
-                var shown = column >= count || !layout.IsFixed(column) || widths[column] > 0;
+                var span = child is Thumb ? 1 : Math.Max(1, Grid.GetColumnSpan(child));
+                var shown = false;
+                for (var c = column; c < column + span && !shown; c++)
+                    shown = c >= count || !layout.IsFixed(c) || widths[c] > 0;
                 if (child.IsVisible != shown) child.IsVisible = shown;
             }
         }

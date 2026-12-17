@@ -240,12 +240,12 @@ public partial class OperateView : UserControl
         if (_columns.TryGetValue(name, out var layout)) return layout;
         layout = new ColumnLayout([.. template.ColumnDefinitions.Select(c => c.Width.IsAbsolute ? c.Width.Value : double.NaN)]);
         if (_savedColumns.TryGetValue(name, out var widths)) layout.Load(UpgradeSaved(name, widths));
-        // Next in line and Repeats on a laptop: Chance and Where trim first (to 110 px, room for the pin beside Call), then Last worked, Signal, Distance, the
+        // Next in line and Repeats on a laptop: Chance (to 100 px) and Where (to 110 px) trim first, room for the pin and its gap beside Call, then Last worked, Signal, Distance, the
         // rank and, only as a last resort, Last heard hide, so the Call button never falls off the right edge. On a wide
         // window Where and Why widen to show their text in full, from room Doing now does not need.
         if (name == "Calls")
         {
-            layout.GiveWay([(9, 110), (2, 110)], [10, 8, 3, 0, 6]);
+            layout.GiveWay([(9, 100), (2, 110)], [10, 8, 3, 0, 6]);
             layout.AutoSize(star: 5, grow: [2, 4]);
         }
         // Watching the same way: Where and Why widen into Doing now's spare room.

@@ -131,7 +131,7 @@ public class OperateLaptopFitTests
                     var callLeft = buttons[i].TranslatePoint(new Point(0, 0), list)!.Value.X;
                     pins[i].IsEffectivelyVisible.Should().BeTrue();
                     pinLeft.Should().BeGreaterThan(0);
-                    pinRight.Should().BeLessThanOrEqualTo(callLeft, $"{AutomationProperties.GetName(pins[i])} sits left of its Call button at {width} px");
+                    pinRight.Should().BeLessThanOrEqualTo(callLeft - 10 + 0.5, $"{AutomationProperties.GetName(pins[i])} sits left of its Call button with a clear gap at {width} px");
                     var cell = pins[i].FindAncestorOfType<StackPanel>()!;
                     var cellLeft = cell.TranslatePoint(new Point(0, 0), list)!.Value.X;
                     var columnLeft = ((Grid)cell.Parent!).TranslatePoint(new Point(((Grid)cell.Parent!).ColumnDefinitions.Take(11).Sum(c => c.ActualWidth), 0), list)!.Value.X;

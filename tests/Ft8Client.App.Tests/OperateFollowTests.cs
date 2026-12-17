@@ -10,6 +10,7 @@ using System.Reflection;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
+using Avalonia;
 using Avalonia.VisualTree;
 using Ft8Client.App.Engine;
 using Ft8Client.App.ViewModels;
@@ -249,6 +250,50 @@ public class OperateFollowTests
             var pin = w.GetVisualDescendants().OfType<Button>().Single(b => Avalonia.Automation.AutomationProperties.GetName(b) == "Pin JA1XYZ");
             pin.Command!.Execute(pin.CommandParameter);
             commands.Calls.Should().Equal("Follow(JA1XYZ,True)");
+        });
+    }
+
+    [Fact]
+    public void Apply_FollowedQuietStation_ShowsLastHeardAndRefreshKeepsItCurrent()
+    {
+        var row = new FollowRowViewModel(Quiet("ZL2RPA"), Slot, DistanceUnit.Kilometres);
+        row.LastHeard.Should().Be(StationText.Ago(TimeSpan.FromMinutes(9)));
+        row.Refresh(Slot.AddMinutes(3));
+        row.LastHeard.Should().Be(StationText.Ago(TimeSpan.FromMinutes(12)));
+    }
+
+    [Fact]
+    public Task OperateView_PinnedRows_UseTheSameColumnsAsNextInLine()
+    {
+        var (vm, _) = Vm();
+        vm.Apply(Snap([Cq("EA8XX"), Busy("ZL2RPA", "K1ABC")]), [], 0);
+        return InWindow(vm, w =>
+        {
+            var rows = w.GetVisualDescendants().OfType<Grid>()
+                .Where(g => Ft8Client.App.Views.ResizableColumns.GetLayout(g) == "Calls" && !Ft8Client.App.Views.ResizableColumns.GetIsHeader(g) && g.IsEffectivelyVisible)
+                .ToList();
+            var pinned = rows.First(g => g.DataContext is FollowRowViewModel);
+            var line = rows.First(g => g.DataContext is StationRowViewModel);
+            var x = (Grid g) => g.TranslatePoint(new Avalonia.Point(0, 0), w)!.Value.X;
+            x(pinned).Should().BeApproximately(x(line), 0.5, "the Pinned card's rows start where Next in line's do");
+            pinned.ColumnDefinitions.Select(c => c.ActualWidth).Should().Equal(line.ColumnDefinitions.Select(c => c.ActualWidth),
+                (a, b) => Math.Abs(a - b) < 0.5, "Pinned shares the Next in line columns");
+            var headers = w.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && t.Text == "Last heard").ToList();
+            headers.Should().HaveCountGreaterThanOrEqualTo(2, "Pinned has its own header row, like Repeats");
+        });
+    }
+
+    [Fact]
+    public Task OperateView_PinnedInPskWithChanceHidden_StatusAndButtonsStillShown()
+    {
+        var (vm, _) = Vm();
+        vm.Apply(Snap([Busy("ZL2RPA", "K1ABC")]) with { Mode = Mode.Psk31 }, [], 0);
+        return InWindow(vm, w =>
+        {
+            var card = w.GetVisualDescendants().OfType<Border>().Single(b => Avalonia.Automation.AutomationProperties.GetName(b) == "Pinned");
+            card.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible).Select(b => Avalonia.Automation.AutomationProperties.GetName(b))
+                .Should().Contain("Unpin ZL2RPA", "the buttons span past the hidden Chance column");
+            card.GetVisualDescendants().OfType<TextBlock>().Should().Contain(t => t.IsEffectivelyVisible && t.Text != null && t.Text.Contains("K1ABC"));
         });
     }
 

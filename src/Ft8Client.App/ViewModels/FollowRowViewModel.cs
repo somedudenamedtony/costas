@@ -6,6 +6,7 @@
 // License, or (at your option) any later version. This program is distributed WITHOUT ANY WARRANTY;
 // see the GNU General Public License in LICENSE for details.
 
+using CommunityToolkit.Mvvm.ComponentModel;
 using Ft8Client.App.Localization;
 using Ft8Client.Core;
 using Ft8Client.Core.Messages;
@@ -17,7 +18,7 @@ namespace Ft8Client.App.ViewModels;
 /// One row of Pinned (issue #259): a station the operator pinned at the top of the call list whatever it is doing, with
 /// Call, Call when free and the filled pin that unpins it on the row.
 /// </summary>
-public sealed class FollowRowViewModel
+public sealed partial class FollowRowViewModel : ObservableObject
 {
     /// <summary>Creates the row.</summary>
     /// <param name="r">The ranked station.</param>
@@ -41,6 +42,8 @@ public sealed class FollowRowViewModel
         History = r.Station.SnrHistory;
         HistoryTip = StationRowViewModel.HistoryText(r.Station.SnrHistory);
         Db = Report.Format(r.Station.LastSnr);
+        _heardEndUtc = r.Station.LastHeardEndUtc;
+        Refresh(nowUtc);
         Callable = r.Callable;
         CallWhenFree = callWhenFree;
         CanMarkFree = !r.Callable && !keptOnly;
@@ -52,8 +55,18 @@ public sealed class FollowRowViewModel
         CallText = r.CallingMe ? Loc.T("Answer") : Loc.T("Call");
     }
 
+    private readonly DateTime _heardEndUtc;
+
     /// <summary>Call.</summary>
     public string Call { get; }
+
+    /// <summary>When it was last heard ("2 minutes ago"), in the Last heard column as on the other lists.</summary>
+    [ObservableProperty]
+    public partial string LastHeard { get; private set; } = string.Empty;
+
+    /// <summary>Brings <see cref="LastHeard"/> up to date (timer).</summary>
+    /// <param name="nowUtc">Now.</param>
+    public void Refresh(DateTime nowUtc) => LastHeard = StationText.Ago(nowUtc - _heardEndUtc);
 
     /// <summary>Place and distance.</summary>
     public string Where { get; }

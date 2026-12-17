@@ -71,7 +71,7 @@ public class OperateColumnAutoSizeTests
     }
 
     private static Grid Header(Window window) =>
-        window.GetVisualDescendants().OfType<Grid>().First(g => ResizableColumns.GetLayout(g) == "Calls" && ResizableColumns.GetIsHeader(g));
+        window.GetVisualDescendants().OfType<Grid>().First(g => ResizableColumns.GetLayout(g) == "Calls" && ResizableColumns.GetIsHeader(g) && g.IsEffectivelyVisible);
 
     private static TextBlock Cell(Window window, string text) =>
         window.GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == text && t.FindAncestorOfType<ListBox>() is not null);
