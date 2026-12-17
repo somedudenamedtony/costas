@@ -154,6 +154,9 @@
       <p class="download__after">Linux also comes as a <a data-linux-deb href="{{ releases }}">.deb</a> for Debian, Ubuntu
         and Mint, or a <a data-linux href="{{ releases }}">.tar.gz</a>; those you update by hand. See
         <a href="{{ 'install/#linux' | url }}">Install</a> for what to set up first.</p>
+      <p class="download__after">A preview for Apple Silicon Macs comes as a <a data-mac href="{{ releases }}">.dmg</a>.
+        It is not signed by Apple yet, so the first start needs <b>Open Anyway</b>; see
+        <a href="{{ 'install/#mac' | url }}">Install on a Mac</a>.</p>
       <p class="download__after">Costas is young. FT8 and FT4 are in daily use at the author's station on one radio
         (a Yaesu FT-710); other radios, PSK and RTTY have had far less time on the air, so watch
         your first contacts.</p>
@@ -174,8 +177,8 @@
 {% endblock %}
 {% block scripts %}
 <script>
-  // Fill in the latest version and the Linux downloads from the latest release on GitHub, so they never go stale. If
-  // this fails, or the release has no .deb, the links keep pointing at the latest release's page, which always works.
+  // Fill in the latest version and the Linux and Mac downloads from the latest release on GitHub, so they never go stale. If
+  // this fails, or the release has no .deb or .dmg, the links keep pointing at the latest release's page, which always works.
   (function () {
     if (!window.fetch) return;
     fetch('https://api.github.com/repos/somedudenamedtony/costas/releases/latest')
@@ -192,6 +195,8 @@
         var deb = pick(/^costas_\d.*_amd64\.deb$/) || pick(/amd64\.deb$/);
         if (tar) document.querySelector('[data-linux]').href = tar.browser_download_url;
         if (deb) document.querySelector('[data-linux-deb]').href = deb.browser_download_url;
+        var dmg = pick(/^Costas-\d.*-macos-arm64\.dmg$/) || pick(/macos-arm64\.dmg$/);
+        if (dmg) document.querySelector('[data-mac]').href = dmg.browser_download_url;
         // The AppImage keeps one name, so its link needs no lookup; a release from before it had none goes to the page.
         var appimage = document.querySelector('[data-linux-appimage]');
         if (!pick(/^CostasApp\.AppImage$/)) appimage.href = appimage.getAttribute('data-fallback');

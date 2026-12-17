@@ -12,6 +12,8 @@ Costas is C# on .NET 10 with Avalonia for the UI. Decoding is done by WSJT-X's `
 - `jt9` and Hamlib. Fetch them into `third_party/` with:
     - Windows: `pwsh third_party/fetch.ps1` (needs 7-Zip on `PATH` to unpack the WSJT-X installer)
     - Linux: `third_party/fetch.sh` (uses the distribution packages `wsjtx` and `libhamlib-utils`)
+    - macOS (Apple Silicon): `third_party/fetch-macos.sh` (needs the Xcode command line tools and `cmake`; it also
+      builds the PortAudio library Costas uses on a Mac)
 
 ## Build, test, run
 
@@ -68,6 +70,16 @@ variables › Actions**):
 The app registration needs the *Artifact Signing Certificate Profile Signer* role on the certificate profile.
 Without `ARTIFACT_SIGNING_ACCOUNT` a release goes out unsigned, with a warning on the run; pull-request and branch
 builds are never signed. A signed release run fails rather than publish an unsigned installer.
+
+### Mac
+
+`scripts/build-macos.sh` (on a Mac, after `third_party/fetch-macos.sh`) builds
+`artifacts/Costas-<version>-macos-arm64.dmg`: `Costas.app` with `jt9`, `wsprd`, Hamlib and PortAudio inside, signed
+ad hoc (`codesign --sign -`), which is what Apple Silicon needs to run it. `scripts/test-macos-app.sh` checks the image:
+the app starts, uses what it carries and closes cleanly on SIGTERM. CI's `macos` job does both on every push. Releases
+do not wait for it; the `mac-release` and `mac-dev-release` jobs add the image to the release or development build
+when it finishes. A Developer ID signature and notarization would remove the Gatekeeper and repeated permission
+prompts; they need an Apple Developer Program membership.
 
 ## This manual
 

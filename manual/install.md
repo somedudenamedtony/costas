@@ -72,7 +72,7 @@ upgraded too, and its data is moved to the Costas data folder on first start.
 | --- | --- |
 | Log, settings, decode journal, saved audio | `%LOCALAPPDATA%\Costas\` (for example `C:\Users\you\AppData\Local\Costas\`) |
 | [Other radios](radios.md) | `%LOCALAPPDATA%\Costas\radios\<name>\`, one folder per radio |
-| QRZ API key and password | Windows Credential Manager, never in a file |
+| QRZ API key and password | Windows Credential Manager, never in a file (on a Mac, the login keychain) |
 | The program | `%LOCALAPPDATA%\CostasApp\` (`%LOCALAPPDATA%\Programs\Costas\` or `C:\Program Files\Costas\` for installs from before October 2026) |
 
 Uninstalling removes the program but keeps your data folder, so a reinstall picks up where you left off.
@@ -174,6 +174,70 @@ copy, or it keeps opening from the `costas` command and never updates:
 
 Every `.deb`, release or development build, is the same `costas` package, so installing a new one replaces the old one
 rather than adding another copy.
+
+## Mac (preview) {#mac}
+
+Costas runs on Apple Silicon Macs (M1 and later) with macOS 12 Monterey or newer: the same program, with every mode,
+transmit and radio control. It is a **preview**. It is built and tested on a Mac at every change, but nobody has used
+it with a real radio on a Mac yet, so treat your first contacts as a test: run the transmit test in Setup, start with
+low power or a dummy load, and watch the radio's ALC and power. Please [report](troubleshooting.md) what works and what
+does not. Intel Macs are not supported yet.
+
+`jt9` (from WSJT-X 3.0.1), Hamlib's `rigctld` and the PortAudio audio library are inside Costas, so there is nothing
+else to install. You do not need WSJT-X.
+
+### Install on a Mac
+
+1. Download `Costas-macos-arm64.dmg` (or `Costas-<version>-macos-arm64.dmg`) from the
+   [Releases page](https://github.com/somedudenamedtony/costas/releases/latest).
+2. Open it and drag **Costas** onto **Applications**.
+3. Open Costas from Applications. Costas is not signed with an Apple Developer ID yet, so macOS stops it the first
+   time with *"Costas" Not Opened* (*Apple could not verify "Costas" is free of malware*). Click **Done**.
+4. Open **System Settings › Privacy & Security**, scroll down to the message that Costas was blocked, click
+   **Open Anyway**, then confirm with your password or Touch ID. Costas opens, and from then on it opens normally.
+5. When Costas first listens to your radio, macOS asks whether it may use the microphone. Click **Allow**: macOS counts
+   every audio input as a microphone, your radio's USB sound card too. If you said no, Costas tells you so instead of
+   hearing nothing; turn Costas on in **System Settings › Privacy & Security › Microphone**, then quit and reopen
+   Costas.
+
+!!! warning "What being unsigned means on a Mac"
+    Apple Silicon only runs signed code, so Costas carries an *ad hoc* signature: it proves the files were not changed
+    after the build, but it does not name a publisher, which is why macOS asks you to allow Costas by hand (step 4).
+    Each new version has a new ad hoc signature, and macOS treats it as a new app in two places:
+
+    - It may ask for the **microphone** again after an update. Click **Allow** again.
+    - The first time a new version reads your saved QRZ key or password, macOS may ask whether Costas may use them from
+      your keychain. Type your Mac password and click **Always Allow**.
+
+    Each release also has a `.sha256` file if you want to check the download. Once Costas is signed and notarized with
+    a Developer ID, these prompts stop.
+
+### Your radio on a Mac
+
+- **CAT cable**: in Setup's radio step, pick the port named `/dev/cu.<something>`, such as
+  `/dev/cu.usbserial-01A9` or `/dev/cu.SLAB_USBtoUART`. Costas lists only the `cu.` ports (the matching `tty.` ports
+  wait for a signal radios never send) and leaves out the Mac's own Bluetooth and debug ports. Many radios use a
+  Silicon Labs CP210x or FTDI USB serial chip, which current macOS handles without a driver; for others, install the
+  driver your radio's maker offers for macOS.
+- **Audio**: pick the radio's USB sound card (often *USB Audio CODEC*) for both input and output.
+- **Network radios** (FlexRadio, `rigctld` or FLRIG on another computer) work as on Windows. macOS may ask whether
+  Costas may find devices on your local network: click **Allow**.
+
+### What is different on a Mac
+
+- **Updates**: the update bar tells you when a new version is out, and **Update** opens the release page. Download the
+  new `.dmg`, quit Costas and drag the new Costas onto Applications, replacing the old one. Your log and settings are
+  kept. Costas does not update itself on a Mac yet.
+- **Hashed calls and the early decode**: on Windows and Linux `jt9` keeps running between slots and shares memory with
+  Costas, which lets it fill in hashed callsigns (`<...>`) from earlier messages and decode once early in the slot.
+  macOS's default shared memory limit is too small for that, so on a Mac `jt9` starts for each slot: decodes come at
+  the end of the slot, and a hashed callsign shows as `<...>` until the station sends it in full.
+- **Desktop notifications** (for Hunt list and Calling you alerts) are not shown on a Mac yet; the alerts inside the
+  Costas window still show.
+- **Shortcuts** use the Control key, as on Windows (for example Control-1 to Control-5 to switch views).
+
+Your log and settings live in `~/Library/Application Support/Costas/`, and your QRZ key and password in your login
+keychain (under *Costas*). Dragging Costas to the Bin removes the program and keeps them.
 
 ## Next
 

@@ -88,6 +88,15 @@ and PortAudio from your distribution. Audio devices from PulseAudio and PipeWire
 channels, are listed by name, and a FlexRadio on your network is found and set up in one click. Details:
 [Install on Linux](https://costasdigi.com/install/#linux).
 
+### Mac (preview)
+
+A preview for Apple Silicon Macs (M1 and later, macOS 12 or newer): download `Costas-macos-arm64.dmg` from the
+[latest release](https://github.com/somedudenamedtony/costas/releases/latest) and drag Costas into Applications.
+`jt9`, Hamlib and PortAudio are inside it. It is not signed with an Apple Developer ID yet, so the first start needs
+**Open Anyway** in System Settings › Privacy & Security, and macOS may ask again for the microphone after an update.
+It has not been used with a real radio on a Mac yet. Details:
+[Install on a Mac](https://costasdigi.com/install/#mac).
+
 ### Updates
 
 Costas checks for a new release when it starts and daily, and installs it with one click, keeping your log and
@@ -129,7 +138,7 @@ data. [Building from source](https://costasdigi.com/building/) in the manual cov
 (`scripts/build-installer.ps1`, `scripts/build-linux.sh`) and code signing. Developer mode (Hamlib's test radio,
 development builds) is hidden: in **☰ › About**, click the product name seven times.
 
-CI builds and tests every push on Windows and Linux and keeps each run's installer as an artifact. Each green push to
+CI builds and tests every push on Windows, Linux and macOS and keeps each run's installer as an artifact. Each green push to
 `main` refreshes the `dev` prerelease; a release goes out only when the owner runs **Actions › CI › Run workflow**
 on `main`. The manual and website are in [`manual/`](manual/) (MkDocs Material) and publish to
 [costasdigi.com](https://costasdigi.com/) on every push to `main`; preview with
