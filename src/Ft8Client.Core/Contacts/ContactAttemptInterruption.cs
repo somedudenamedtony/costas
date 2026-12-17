@@ -11,7 +11,10 @@ namespace Ft8Client.Core.Contacts;
 /// <summary>Telemetry-only interruption category; the contact engine still applies its normal abandonment rules.</summary>
 public enum ContactAttemptInterruption
 {
+    /// <summary>No additional interruption category was observed.</summary>
     None,
+    /// <summary>The transmit guard refused transmission.</summary>
     GuardRefused,
+    /// <summary>A transmit fault interrupted the attempt.</summary>
     TxFault,
 }

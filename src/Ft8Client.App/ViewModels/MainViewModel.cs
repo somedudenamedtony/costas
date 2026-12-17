@@ -77,6 +77,9 @@ public sealed partial class MainViewModel : ObservableObject, IOperateCommands, 
             host.Qrz.SyncNowAsync, () => host.Qrz.LastSyncUtc, host.RebuildLogIndex)
         {
             Usage = props => host.Usage?.Count("log_workflow", props),
+            WsjtxMoveIn = () => new WsjtxMoveInViewModel(host.FindWsjtx, host.Qsos, host.Countries,
+                () => (host.Settings.Current.Profile.Id, host.Settings.Current.Profile.Callsign), host.Paths.Journal,
+                () => LogView?.LogChangedElsewhere()),
             LotwDownload = host.Lotw.DownloadNowAsync,
             LotwUpload = host.Lotw.UploadNowAsync,
             WavelogDownload = host.Cloudlog.DownloadNowAsync,
@@ -118,8 +121,9 @@ public sealed partial class MainViewModel : ObservableObject, IOperateCommands, 
             return heard.Describe(key ?? host.Countries.Lookup(call)?.Entity.Key, withName: true);
         };
         _ = heard.Refresh();
-        Update = new UpdateBarViewModel(host.Updates, () => host.Session.Snapshot.Transmitting || host.Session.Snapshot.Contact is { Outcome: ContactOutcome.InProgress },
-            () => Shutdown(), version => ShowUpdateSplash(version), (name, props) => host.Usage?.Track(name, props));
+        Update = new UpdateBarViewModel(host.Updates, () => BusyOnAir,
+            () => Shutdown(), version => ShowUpdateSplash(version), (name, props) => host.Usage?.Track(name, props),
+            () => new UpdateHandOff(host.Radios, host.Paths.Root, TimeProvider.System, r => RadioLauncher.Start(r, host.Args.Home)));
         Logged = new LoggedNoticeViewModel(() => host.Clock.UtcNow, new LoggedContactStore(host.Qsos, host.Countries, host.LogHold, host.RebuildLogIndex));
         Mini = new MiniViewModel(Operate, this, () => HaltCommand.Execute(null));
         Mini.HuntDismissed += () => HuntDismissCommand.Execute(null);
@@ -622,8 +626,12 @@ public sealed partial class MainViewModel : ObservableObject, IOperateCommands, 
     /// <summary>True in simulation.</summary>
     public bool Simulating => _host.Simulating;
 
+    /// <summary>True while transmitting or in a contact: Costas does not close to update then.</summary>
+    public bool BusyOnAir => _host.Session.Snapshot.Transmitting || _host.Session.Snapshot.Contact is { Outcome: ContactOutcome.InProgress };
+
     /// <summary>Window title.</summary>
     public string Title => (Simulating ? Loc.F("{0} · simulation", AppInfo.ProductName) : AppInfo.ProductName)
+                           + (_host.RadioName is { } radio ? $" · {radio}" : string.Empty)
                            + (HasProfiles && _host.Settings.Current.Profile.Callsign is { Length: > 0 } call ? $" · {call}" : string.Empty);
 
     /// <summary>Mini mode: the small always-on-top strip.</summary>
@@ -668,7 +676,7 @@ public sealed partial class MainViewModel : ObservableObject, IOperateCommands, 
     /// <summary>Raised when the window should ask for the operator's attention (flash in the taskbar).</summary>
     public event Action? AttentionRequested;
 
-    /// <summary>Raised when a dialog should open: "settings", "setup", "diagnostics", "about", "shortcuts", "feedback", "ranking", or "mini" for mini mode.</summary>
+    /// <summary>Raised when a dialog should open: "settings", "setup", "diagnostics", "about", "shortcuts", "feedback", "radios", "ranking", or "mini" for mini mode.</summary>
     public event Action<string>? OpenDialog;
 
     /// <summary>Applies a snapshot. UI thread.</summary>

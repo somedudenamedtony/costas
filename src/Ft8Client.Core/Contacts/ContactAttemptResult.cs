@@ -15,5 +15,6 @@ namespace Ft8Client.Core.Contacts;
 /// <param name="Logged">Whether the engine requested a log entry, not whether the database write succeeded.</param>
 /// <param name="Transmitted">Whether at least one transmission actually started during this attempt.</param>
 /// <param name="Elapsed">Time in this attempt, including any wait for the first transmission.</param>
+/// <param name="Interruption">Observed transmit interruption category, if any.</param>
 public sealed record ContactAttemptResult(ContactAttemptSource Source, ContactFlow Flow, ContactOutcome Outcome,
     bool Logged, bool Transmitted, TimeSpan Elapsed, ContactAttemptInterruption Interruption = ContactAttemptInterruption.None);

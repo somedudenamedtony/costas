@@ -1673,7 +1673,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         OneIconCommand = AwayUrl.Length > 0 && urls.Count > 0 && Uri.TryCreate(urls[0], UriKind.Absolute, out var home)
             ? $"tailscale set --advertise-routes={home.Host}/32"
             : string.Empty;
-        PhoneUrl = urls.Count > 0 ? urls[0] : Loc.F("this computer's address, port {0}", _host.Settings.Current.Remote.Port);
+        PhoneUrl = urls.Count > 0 ? urls[0] : Loc.F("this computer's address, port {0}", r.ListeningPort ?? _host.Settings.Current.Remote.Port);
         PhoneOtherUrls = urls.Count > 1 ? Loc.T("If that does not open, try ") + string.Join(" or ", urls.Skip(1)) : string.Empty;
         RemoteLoopbackWarning = r.LoopbackWarning
             ? Loc.T("A connection came from this computer itself while sign-in is off. If that was a reverse proxy such as nginx, ")
@@ -1683,7 +1683,8 @@ public sealed partial class SettingsViewModel : ObservableObject
         RemoteStatus = r.Problem is { } p ? p
             : !r.Running ? (RemoteEnabled ? Loc.T("Starting…") : Loc.T("Off."))
             : urls.Count == 0 ? Loc.T("On, but this computer has no address on a home network.")
-            : Loc.F("On. Phones open {0}", string.Join(Loc.T(" or "), urls)) + (r.Connected > 0 ? Loc.F(" · {0} connected now", r.Connected) : string.Empty);
+            : Loc.F("On. Phones open {0}", string.Join(Loc.T(" or "), urls)) + (r.Connected > 0 ? Loc.F(" · {0} connected now", r.Connected) : string.Empty)
+              + (r.PortNote is { } moved ? " " + moved : string.Empty);
     }
 
     /// <summary>Check for newer builds.</summary>

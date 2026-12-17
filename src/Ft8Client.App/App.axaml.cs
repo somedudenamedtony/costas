@@ -64,6 +64,24 @@ public sealed class App : Application
                     if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
                     window.Activate();
                 });
+            // Another radio window is about to update the program files this one runs from: close cleanly now (PTT
+            // released, rigctld and jt9 stopped, log saved) rather than be killed by the updater, unless on the air.
+            if (host.Instance is { } held)
+                held.QuitRequested += id => Dispatcher.UIThread.Post(() =>
+                {
+                    if (host.ClosingForUpdate) return;
+                    if (vm.BusyOnAir)
+                    {
+                        held.AnswerQuit(id, closing: false);
+                        return;
+                    }
+                    host.ClosingForUpdate = true;
+                    held.AnswerQuit(id, closing: true);
+                    Log.Information("Closing so another radio window can update Costas");
+                    desktop.Shutdown();
+                });
+            // After an update: the radio windows that closed for it open again.
+            window.Opened += (_, _) => ReopenRadios(host);
             // First, before the Exit handler below: a shutdown request that arrives while it closes everything is
             // turned away instead of crashing Costas half way through (Sentry COSTAS-7).
             new ShutdownReentryGuard().Attach(desktop);
@@ -73,6 +91,12 @@ public sealed class App : Application
             CloseOnStopSignals(desktop, host);
         }
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private static void ReopenRadios(AppHost host)
+    {
+        foreach (var radio in RadioReopenList.Take(host.Radios.BaseRoot, host.RadioName, DateTime.UtcNow))
+            if (!SingleInstance.IsHeld(host.Radios.RootFor(radio))) RadioLauncher.Start(radio, host.Args.Home);
     }
 
     private void ApplyTheme(AppHost host)

@@ -11,15 +11,26 @@ namespace Ft8Client.Core.Contacts;
 /// <summary>How a slotted contact attempt was initiated, independent of its exchange protocol.</summary>
 public enum ContactAttemptSource
 {
+    /// <summary>An operator selected a station outside a classified list.</summary>
     Manual,
+    /// <summary>An operator selected a station present in the ranked list.</summary>
     Ranked,
+    /// <summary>An operator selected a station present in the worked list.</summary>
     Repeat,
+    /// <summary>An operator selected a raw decode.</summary>
     Raw,
+    /// <summary>An operator initiated a contact through remote control.</summary>
     Remote,
+    /// <summary>Auto-call chose a station.</summary>
     AutoCall,
+    /// <summary>Call when free chose a station.</summary>
     CallWhenFree,
+    /// <summary>The operator initiated a CQ.</summary>
     Cq,
+    /// <summary>The sequencer answered a caller.</summary>
     Answer,
+    /// <summary>The sequencer answered a queued caller.</summary>
     AnswerAfter,
+    /// <summary>The operator resumed a prior contact segment.</summary>
     Resumed,
 }

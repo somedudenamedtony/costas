@@ -104,6 +104,19 @@ public sealed partial class LogViewModel : ObservableObject
         _changed = changed;
     }
 
+    /// <summary>Makes the Move in from WSJT-X dialog's view model. Null hides the button.</summary>
+    public Func<WsjtxMoveInViewModel>? WsjtxMoveIn { get; init; }
+
+    /// <summary>True when Move in from WSJT-X is offered.</summary>
+    public bool CanMoveIn => WsjtxMoveIn is not null;
+
+    /// <summary>Shows contacts just added from outside the view (moving in from WSJT-X).</summary>
+    public void LogChangedElsewhere()
+    {
+        Refresh();
+        _changed();
+    }
+
     /// <summary>Downloads LoTW confirmations; returns a message. Null when LoTW is not available.</summary>
     public Func<CancellationToken, Task<string>>? LotwDownload { get; init; }
 
