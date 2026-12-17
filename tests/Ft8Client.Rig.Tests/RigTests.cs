@@ -708,14 +708,14 @@ public class RigTests
     }
 
     // Hamlib's real FT-710 backend (model 1049) against a CAT emulator on a pseudo-terminal: checks the commands the
-    // radio would receive. Linux only (needs python3 and rigctld); kept in this class so the crash test above, which
+    // radio would receive. Linux and macOS only (needs python3 and rigctld); kept in this class so the crash test above, which
     // kills every rigctld, never runs at the same time.
     [Fact]
     public async Task Rigctld_Ft710Emulator_SendsDataUsbAndCatPttWithoutTouchingFilter()
     {
         var exe = HamlibModels.Find("rigctld", null);
         var python = HamlibModels.Find("python3", null);
-        Assert.SkipWhen(exe is null || python is null || !OperatingSystem.IsLinux(), "Needs Linux with rigctld and python3.");
+        Assert.SkipWhen(exe is null || python is null || !(OperatingSystem.IsLinux() || OperatingSystem.IsMacOS()), "Needs Linux or macOS with rigctld and python3.");
         var ct = TestContext.Current.CancellationToken;
         var log = Path.Combine(Path.GetTempPath(), $"ft710-{Guid.NewGuid():N}.log");
         using var emu = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(python!,
@@ -757,7 +757,7 @@ public class RigTests
     {
         var exe = HamlibModels.Find("rigctld", null);
         var python = HamlibModels.Find("python3", null);
-        Assert.SkipWhen(exe is null || python is null || !OperatingSystem.IsLinux(), "Needs Linux with rigctld and python3.");
+        Assert.SkipWhen(exe is null || python is null || !(OperatingSystem.IsLinux() || OperatingSystem.IsMacOS()), "Needs Linux or macOS with rigctld and python3.");
         var ct = TestContext.Current.CancellationToken;
         var log = Path.Combine(Path.GetTempPath(), $"smartsdr-{Guid.NewGuid():N}.log");
         using var emu = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(python!,
@@ -788,7 +788,7 @@ public class RigTests
     {
         var exe = HamlibModels.Find("rigctld", null);
         var python = HamlibModels.Find("python3", null);
-        Assert.SkipWhen(exe is null || python is null || !OperatingSystem.IsLinux(), "Needs Linux with rigctld and python3.");
+        Assert.SkipWhen(exe is null || python is null || !(OperatingSystem.IsLinux() || OperatingSystem.IsMacOS()), "Needs Linux or macOS with rigctld and python3.");
         var ct = TestContext.Current.CancellationToken;
         var log = Path.Combine(Path.GetTempPath(), $"smartsdr-{Guid.NewGuid():N}.log");
         using var emu = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(python!,
@@ -846,7 +846,7 @@ public class RigTests
     {
         var exe = HamlibModels.Find("rigctld", null);
         var python = HamlibModels.Find("python3", null);
-        Assert.SkipWhen(exe is null || python is null || !OperatingSystem.IsLinux(), "Needs Linux with rigctld and python3.");
+        Assert.SkipWhen(exe is null || python is null || !(OperatingSystem.IsLinux() || OperatingSystem.IsMacOS()), "Needs Linux or macOS with rigctld and python3.");
         var ct = TestContext.Current.CancellationToken;
         var trusted = RigctldRig.PowerScaleTrusted(RigctldRig.Ft710Model, HamlibVersion.Of(exe!));
         var log = Path.Combine(Path.GetTempPath(), $"ft710-{Guid.NewGuid():N}.log");
@@ -899,10 +899,10 @@ public class RigTests
     {
         var exe = Hamlib47Rigctld();
         var python = HamlibModels.Find("python3", null);
-        // Linux CI builds Hamlib 4.7.2 and sets COSTAS_REQUIRE_HAMLIB47, so there these tests fail rather than skip.
-        if (OperatingSystem.IsLinux() && Environment.GetEnvironmentVariable("COSTAS_REQUIRE_HAMLIB47") == "1")
+        // Linux and macOS CI build Hamlib 4.7.2 and set COSTAS_REQUIRE_HAMLIB47, so there these tests fail rather than skip.
+        if (Environment.GetEnvironmentVariable("COSTAS_REQUIRE_HAMLIB47") == "1")
             (exe, python).Should().Match<(string?, string?)>(t => t.Item1 != null && t.Item2 != null, "CI provides Hamlib 4.7 and python3");
-        Assert.SkipWhen(exe is null || python is null || !OperatingSystem.IsLinux(), "Needs Linux with python3 and Hamlib 4.7 or newer.");
+        Assert.SkipWhen(exe is null || python is null || !(OperatingSystem.IsLinux() || OperatingSystem.IsMacOS()), "Needs Linux or macOS with python3 and Hamlib 4.7 or newer.");
         var ct = TestContext.Current.CancellationToken;
         var log = Path.Combine(Path.GetTempPath(), $"ftx1-{Guid.NewGuid():N}.log");
         using var emu = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(python!,
