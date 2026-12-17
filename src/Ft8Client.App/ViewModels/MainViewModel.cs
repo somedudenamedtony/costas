@@ -67,7 +67,7 @@ public sealed partial class MainViewModel : ObservableObject, IOperateCommands, 
         host.Hunt.Alert += s => Dispatch(() => ShowHunt(s));
         LoadMapChoices(host.Settings.Current.Map);
         Operate.Map.ChoicesChanged += SaveMapChoices;
-        Raw = new RawDecodesViewModel(c => Call(c));
+        Raw = new RawDecodesViewModel(c => Call(c, ContactAttemptSource.Raw));
         Reach = new ReachViewModel(host.Spots, host.Countries, () => host.Session.LogIndex, () => host.Clock.UtcNow)
         {
             BandActivity = Bands,
@@ -76,6 +76,7 @@ public sealed partial class MainViewModel : ObservableObject, IOperateCommands, 
         LogView = new LogViewModel(host.Qsos, host.Countries, () => (host.Settings.Current.Profile.Id, host.Settings.Current.Profile.Callsign),
             host.Qrz.SyncNowAsync, () => host.Qrz.LastSyncUtc, host.RebuildLogIndex)
         {
+            Usage = props => host.Usage?.Count("log_workflow", props),
             LotwDownload = host.Lotw.DownloadNowAsync,
             LotwUpload = host.Lotw.UploadNowAsync,
             WavelogDownload = host.Cloudlog.DownloadNowAsync,
@@ -938,17 +939,19 @@ public sealed partial class MainViewModel : ObservableObject, IOperateCommands, 
     // ------------------------------------------------------------ commands
 
     /// <inheritdoc />
-    public void Call(string call)
+    public void Call(string call) => Call(call, ContactAttemptSource.Manual);
+
+    private void Call(string call, ContactAttemptSource source)
     {
         Activity();
         _host.Usage.Count("station_called", Prop("mode", SelectedMode));
-        _ = CallAsync(call);
+        _ = CallAsync(call, source);
     }
 
     // Back on the UI thread after the session has ended any contact with another station and called this one.
-    private async Task CallAsync(string call)
+    private async Task CallAsync(string call, ContactAttemptSource source)
     {
-        if (!await _host.Session.CallStationAsync(call)) StatusText = Loc.F("{0} is not in the station list.", call);
+        if (!await _host.Session.CallStationAsync(call, source)) StatusText = Loc.F("{0} is not in the station list.", call);
     }
 
     /// <inheritdoc />

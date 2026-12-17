@@ -39,6 +39,8 @@ public sealed partial class SetupViewModel : ObservableObject
     {
         _host = host;
         var s = host.Settings.Current;
+        _firstTime = !s.SetupComplete;
+        _stepStarted = System.Diagnostics.Stopwatch.GetTimestamp();
         Callsign = s.Profile.Callsign;
         Grid = s.Profile.Grid;
         UnitsKm = s.Appearance.Units == "km";
@@ -194,10 +196,34 @@ public sealed partial class SetupViewModel : ObservableObject
     private int _furthest;
     private bool _skipping;
     private bool _finished;
+    private bool _closed;
+    private bool _firstTime;
+    private long _stepStarted;
 
     private void Track(string name, string key, string value) => _host.Usage?.Track(name, key, value);
 
     private void Track(string name, Dictionary<string, object> props) => _host.Usage?.Track(name, props);
+
+    private void TrackStep(string outcome, string reason = "none")
+    {
+        _host.Usage?.Count("setup_step_outcome", new Dictionary<string, object>
+        {
+            ["step"] = StepNames[Math.Clamp(Step, 0, StepNames.Count - 1)],
+            ["outcome"] = outcome,
+            ["reason"] = reason,
+            ["first_time"] = _firstTime ? "yes" : "no",
+            ["duration"] = UsageEvents.ShortDuration(System.Diagnostics.Stopwatch.GetElapsedTime(_stepStarted)),
+        });
+    }
+
+    private string ValidationReason() => Step switch
+    {
+        0 when !Ft8Client.Core.Messages.Callsign.IsValid(Callsign.Trim().ToUpperInvariant()) => "invalid_callsign",
+        0 => "invalid_grid",
+        1 when IsNetwork && !IsNetworkAddress(NetworkAddress) => "invalid_address",
+        1 => "invalid_config",
+        _ => "invalid",
+    };
 
     private string RadioKind => AudioOnly ? "vox" : Model is null ? "none" : IsNetwork ? "network" : "serial";
 
@@ -630,6 +656,7 @@ public sealed partial class SetupViewModel : ObservableObject
 
     partial void OnStepChanged(int value)
     {
+        _stepStarted = System.Diagnostics.Stopwatch.GetTimestamp();
         if (value > _furthest && value < StepNames.Count)
         {
             _furthest = value;
@@ -649,6 +676,7 @@ public sealed partial class SetupViewModel : ObservableObject
         if (Busy) return; // a connection test is running; Stop it first
         if (!Validate(out var why))
         {
+            TrackStep("blocked", ValidationReason());
             Message = why;
             return;
         }
@@ -665,12 +693,14 @@ public sealed partial class SetupViewModel : ObservableObject
             await ScanAsync();
             if (string.IsNullOrEmpty(Port))
             {
+                TrackStep("blocked", "radio_not_found");
                 Message = Loc.T("Costas could not find the radio. Fix what is listed above and press Test connection, or press Next to set up the radio later.");
                 return;
             }
         }
         // The transmit test must go through the radio and output chosen here, not the ones the app started with.
         if (Step is 1 or 2) await ApplyDevicesAsync();
+        TrackStep("advanced");
         Step++;
     }
 
@@ -685,7 +715,11 @@ public sealed partial class SetupViewModel : ObservableObject
     private void Back()
     {
         if (Busy) return;
-        if (Step > 0) Step--;
+        if (Step > 0)
+        {
+            TrackStep("back");
+            Step--;
+        }
     }
 
     /// <summary>Skip a skippable step.</summary>
@@ -695,9 +729,11 @@ public sealed partial class SetupViewModel : ObservableObject
         if (Busy) return;
         if (Step == 5)
         {
+            TrackStep("skipped");
             await FinishAsync();
             return;
         }
+        TrackStep("skipped");
         _skipping = true;
         Step++;
         _skipping = false;
@@ -1098,6 +1134,7 @@ public sealed partial class SetupViewModel : ObservableObject
         if (_secretProblem is { } why)
         {
             _secretProblem = null;
+            TrackStep("blocked", "secret_store");
             Message = SecretStoreProblem.Describe(why);
             return;
         }
@@ -1108,6 +1145,8 @@ public sealed partial class SetupViewModel : ObservableObject
             Message = await _host.Qrz.SyncNowAsync(CancellationToken.None);
         }
         _finished = true;
+        TrackStep("completed");
+        _host.TrackActivation("setup_completed");
         Track("setup_finished", new Dictionary<string, object>
         {
             ["radio"] = RadioKind,
@@ -1123,7 +1162,13 @@ public sealed partial class SetupViewModel : ObservableObject
     public void Closed()
     {
         StopMonitor();
-        if (!_finished) Track("setup_closed", "step", StepNames[Math.Clamp(Step, 0, StepNames.Count - 1)]);
+        if (_closed) return;
+        _closed = true;
+        if (!_finished)
+        {
+            TrackStep("abandoned");
+            Track("setup_closed", "step", StepNames[Math.Clamp(Step, 0, StepNames.Count - 1)]);
+        }
     }
 
     /// <summary>

@@ -17,7 +17,8 @@ namespace Ft8Client.App.Services;
 public static class UsageRouting
 {
     /// <summary>A logged contact: counted by band and mode.</summary>
-    public static void Logged(UsageReporter usage, string band, string mode) => usage.Count("contact_logged", UsageEvents.BandMode(band, mode));
+    public static void Logged(UsageReporter usage, string band, string mode, string? submode = null) =>
+        usage.Count("contact_logged", UsageEvents.BandMode(UsageEvents.SafeBand(band), UsageEvents.LoggedMode(mode, submode)));
 
     /// <summary>A transmission the guards refused (a refusal can repeat every slot): counted by reason and mode.</summary>
     public static void TxRefused(UsageReporter usage, string reason, string mode) =>

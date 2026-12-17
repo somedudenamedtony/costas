@@ -46,6 +46,7 @@ public sealed class EqslService(Session session, AppSettingsAccessor settings, I
             using var http = HttpFactory.Create(profile.Callsign, handler);
             var result = await new EqslSyncService(new EqslClient(http), qsos, inbox, state, clock)
                 .SyncAsync(profile.Id, profile.Callsign, user, password, nickname, linked.Token).ConfigureAwait(false);
+            session.ReportIntegrationOperation(ServiceNames.Eqsl, "sync", "ok");
             var message = Loc.F("eQSL: {0} inbox cards, {1} newly confirmed, {2} unmatched.", result.Fetched, result.Confirmed, result.Unmatched);
             session.SetService(ServiceNames.Eqsl, new(ServiceHealth.Ok, message, clock.UtcNow));
             lock (_nextSync) _nextSync[profile.Id] = clock.UtcNow.AddHours(1);
@@ -55,6 +56,7 @@ public sealed class EqslService(Session session, AppSettingsAccessor settings, I
         catch (OperationCanceledException) when (linked.IsCancellationRequested) { throw; }
         catch (Exception ex)
         {
+            session.ReportIntegrationOperation(ServiceNames.Eqsl, "sync", "failed");
             // EqslException messages quote what eQSL said with credentials blanked; other exceptions may carry form data.
             var message = ex is EqslException ? ex.Message : Loc.T("eQSL inbox sync failed; check the login, QTH nickname and connection. Waiting to retry.");
             session.SetService(ServiceNames.Eqsl, new(ServiceHealth.Degraded, message, clock.UtcNow));

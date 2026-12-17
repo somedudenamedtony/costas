@@ -16,6 +16,7 @@ using Ft8Client.Core.Logbook;
 using Ft8Client.Data.Adif;
 using Ft8Client.Data.Log;
 using Ft8Client.App.Localization;
+using Ft8Client.App.Services;
 
 namespace Ft8Client.App.ViewModels;
 
@@ -74,6 +75,22 @@ public sealed partial class LogViewModel : ObservableObject
     private readonly Func<CancellationToken, Task<string>> _sync;
     private readonly Func<DateTime?> _lastSync;
     private readonly Action _changed;
+
+    /// <summary>Optional anonymous workflow statistics; receives bounded counts and outcomes, never file paths or log rows.</summary>
+    public Action<IReadOnlyDictionary<string, object>>? Usage { get; init; }
+
+    private void TrackLogWorkflow(string operation, string result, long started, int records = 0, int merged = 0, int skipped = 0)
+    {
+        Usage?.Invoke(new Dictionary<string, object>
+        {
+            ["operation"] = operation,
+            ["result"] = result,
+            ["records"] = UsageEvents.RecordCount(records),
+            ["merged"] = UsageEvents.RecordCount(merged),
+            ["skipped"] = UsageEvents.RecordCount(skipped),
+            ["duration"] = UsageEvents.ShortDuration(System.Diagnostics.Stopwatch.GetElapsedTime(started)),
+        });
+    }
 
     /// <summary>Creates the view model.</summary>
     public LogViewModel(QsoRepository qsos, CountryFile countries, Func<(string, string)> profile, Func<CancellationToken, Task<string>> sync,
@@ -542,14 +559,17 @@ public sealed partial class LogViewModel : ObservableObject
         var (profileId, call) = _profile();
         Syncing = true;
         Message = Loc.F("Importing {0}…", Path.GetFileName(path));
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
         try
         {
             var r = await Task.Run(() => AdifImporter.Import(_qsos, AdifFile.ReadText(path), profileId, call, _countries));
             Message = Loc.F("Imported {0}, merged {1} duplicates, skipped {2}.", r.Imported, r.Merged, r.Skipped);
+            TrackLogWorkflow("adif_import", "ok", started, r.Imported, r.Merged, r.Skipped);
         }
         catch (Exception e) when (IsFileError(e))
         {
             Message = Loc.F("Could not import {0}: {1}", Path.GetFileName(path), e.Message);
+            TrackLogWorkflow("adif_import", "failed", started);
             return;
         }
         finally
@@ -586,13 +606,15 @@ public sealed partial class LogViewModel : ObservableObject
         var detail = narrowed ? ExportDetail(filter) : null;
         Syncing = true;
         Message = Loc.F("Exporting to {0}…", Path.GetFileName(path));
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        var exported = 0;
         try
         {
             Message = await Task.Run(() =>
             {
                 var now = DateTime.UtcNow;
                 var groups = AdifLogExport.ByStation(_qsos.List(filter));
-                var count = groups.Sum(g => g.Contacts.Count);
+                var count = exported = groups.Sum(g => g.Contacts.Count);
                 var note = ExportNote(narrowed ? _qsos.Totals(new LogFilter(StationCallsign: station)).Contacts - count : 0, options);
                 if (groups.Count <= 1)
                 {
@@ -614,10 +636,12 @@ public sealed partial class LogViewModel : ObservableObject
                 }
                 return Loc.F("Exported {0} to {1} files, one per callsign: {2}.", Contacts(count), names.Count, string.Join(", ", names)) + note;
             });
+            TrackLogWorkflow("adif_export", "ok", started, exported);
         }
         catch (Exception e) when (IsFileError(e))
         {
             Message = Loc.F("Could not export to {0}: {1}", Path.GetFileName(path), e.Message);
+            TrackLogWorkflow("adif_export", "failed", started);
         }
         finally
         {

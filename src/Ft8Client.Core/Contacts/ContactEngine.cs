@@ -72,6 +72,12 @@ public sealed class ContactEngine
     /// <summary>Raised when a contact should be logged.</summary>
     public event Action<ContactLogEntry>? Logged;
 
+    /// <summary>Raised when a new contact attempt starts, including an explicitly resumed attempt.</summary>
+    public event Action<ContactAttemptSource>? AttemptStarted;
+
+    /// <summary>Raised once when an attempt ends (before any automatic next contact starts).</summary>
+    public event Action<ContactAttemptResult>? AttemptEnded;
+
     /// <summary>
     /// Raised (with the DX call) when a station I am calling as an ordinary CQ turns out to be a Fox and the contact carries
     /// on as a Hound contact, so my calls must move to 1000 Hz or above.
@@ -179,14 +185,16 @@ public sealed class ContactEngine
     /// "call when free") does not count as operator input for the watchdog.
     /// </summary>
     public void CallStation(string call, string? grid, int snr, SlotParity dxParity, int dxOffsetHz, DateTime nowUtc, string? busyWith = null,
-                            bool fox = false, bool byOperator = true)
+                            bool fox = false, bool byOperator = true, ContactAttemptSource source = ContactAttemptSource.Manual)
     {
         if (byOperator) OperatorActivity(nowUtc);
         call = Callsign.Normalize(call);
         _finished = null;
         _extraMessage = null;
         var flow = fox ? ContactFlow.Hound : Contest is not null ? ContactFlow.ContestAnswer : ContactFlow.AnswerCq;
+        ReportReplacedAttempt(nowUtc);
         _c = new Contact(flow, call, Grid.Grid4(grid), SlotMath.Opposite(dxParity), Report.Clamp(snr), dxOffsetHz);
+        BeginAttempt(_c, source, nowUtc);
         if (flow == ContactFlow.ContestAnswer) _c.ExchangeSent = MyExchange(snr);
         _c.Steps.AddRange(StepsFor(_c));
         RemoveWaiting(call);
@@ -237,13 +245,13 @@ public sealed class ContactEngine
     /// Answers a waiting caller now: report to a grid, R-report to a report. A station that replied after I stopped its
     /// contact resumes that contact, applying what it sent since.
     /// </summary>
-    public bool AnswerCaller(string call, DateTime nowUtc)
+    public bool AnswerCaller(string call, DateTime nowUtc, ContactAttemptSource source = ContactAttemptSource.Answer)
     {
         OperatorActivity(nowUtc);
         var w = _waiting.FirstOrDefault(x => Callsign.EqualsCall(x.Call, call));
         if (w is null) return false;
         _finished = null;
-        return Begin(w, nowUtc);
+        return Begin(w, nowUtc, source);
     }
 
     /// <summary>Marks a waiting caller to be answered when the current contact ends.</summary>
@@ -313,12 +321,12 @@ public sealed class ContactEngine
     }
 
     /// <summary>Ends the contact immediately; logs nothing. Calling CQ stops too.</summary>
-    public void Abandon(DateTime nowUtc)
+    public void Abandon(DateTime nowUtc, ContactAttemptInterruption interruption = ContactAttemptInterruption.None)
     {
         OperatorActivity(nowUtc);
         _cqRunning = false;
         _extraMessage = null;
-        if (_c is not null) End(ContactOutcome.Abandoned, nowUtc, resume: false);
+        if (_c is not null) End(ContactOutcome.Abandoned, nowUtc, resume: false, interruption: interruption);
     }
 
     /// <summary>Halt Tx: stops transmitting and sequencing (same as abandon).</summary>
@@ -436,7 +444,7 @@ public sealed class ContactEngine
                 _dismissed.Remove(Callsign.Normalize(first.M.SenderCall!));
                 AddWaiting(first.H, first.M, parity, slotStartUtc, ignoreCap: true);
                 var w = _waiting.First(x => Callsign.EqualsCall(x.Call, first.M.SenderCall));
-                StartFromCaller(w);
+                StartFromCaller(w, nowUtc, ContactAttemptSource.Cq);
             }
         }
 
@@ -550,6 +558,7 @@ public sealed class ContactEngine
         if (plan.Message != step.Message) return;
         _unansweredCqs = 0;
         _c.TimeOnUtc ??= startedUtc;
+        _c.AttemptTransmitted = true;
         if (_c.StepTxCount == 0) _c.StepStartedUtc = startedUtc;
         _c.StepTxCount++;
         _c.AwaitingReply = true;
@@ -730,6 +739,7 @@ public sealed class ContactEngine
         var c = new Contact(ContactFlow.Hound, a.DxCall, a.DxGrid, a.MyParity, a.ReportSent, a.DxOffset)
         {
             TimeOnUtc = a.TimeOnUtc, Held = a.Held, AwaitingReply = a.AwaitingReply,
+            AttemptSource = a.AttemptSource, AttemptStartedUtc = a.AttemptStartedUtc, AttemptTransmitted = a.AttemptTransmitted,
         };
         c.Steps.AddRange(StepsFor(c));
         c.Steps[0] = a.Steps[0];
@@ -812,8 +822,9 @@ public sealed class ContactEngine
         }
     }
 
-    private void StartFromCaller(WaitingCaller w)
+    private void StartFromCaller(WaitingCaller w, DateTime nowUtc, ContactAttemptSource source)
     {
+        ReportReplacedAttempt(nowUtc);
         var parity = SlotMath.Opposite(w.Parity);
         _extraMessage = null;
         if (w.Kind == MessageKind.Report && IsFox?.Invoke(w.Call) == true)
@@ -860,11 +871,12 @@ public sealed class ContactEngine
             SetPhase(c, 2);
             _c = c;
         }
+        BeginAttempt(_c!, source, nowUtc);
         RemoveWaiting(w.Call);
         if (_stopped is { } s && Callsign.EqualsCall(s.Contact.DxCall, w.Call)) ForgetStopped();
     }
 
-    private bool Begin(WaitingCaller w, DateTime nowUtc)
+    private bool Begin(WaitingCaller w, DateTime nowUtc, ContactAttemptSource source)
     {
         if (w.AfterStop && _stopped is { } s && Callsign.EqualsCall(s.Contact.DxCall, w.Call))
         {
@@ -872,7 +884,7 @@ public sealed class ContactEngine
             return true;
         }
         if (!Opens(w.Kind) && w.Kind != MessageKind.ContestExchange) return false;
-        StartFromCaller(w);
+        StartFromCaller(w, nowUtc, source);
         return true;
     }
 
@@ -886,7 +898,9 @@ public sealed class ContactEngine
         c.StepTxCount = 0;
         c.AwaitingReply = false;
         _extraMessage = null; // a free text or extra 73 queued meanwhile belonged to another station
+        ReportReplacedAttempt(nowUtc);
         _c = c;
+        BeginAttempt(c, ContactAttemptSource.Resumed, nowUtc);
         foreach (var (m, slot, heard) in s.Late)
         {
             Advance(c, m, slot, nowUtc, heard);
@@ -907,10 +921,12 @@ public sealed class ContactEngine
         else _waiting.RemoveAt(i);
     }
 
-    private void End(ContactOutcome outcome, DateTime nowUtc, bool resume = true)
+    private void End(ContactOutcome outcome, DateTime nowUtc, bool resume = true,
+        ContactAttemptInterruption interruption = ContactAttemptInterruption.None)
     {
         if (_c is null) return;
         _c.Outcome = outcome;
+        ReportAttemptEnded(_c, outcome, nowUtc, interruption);
         if (outcome == ContactOutcome.Logged)
         {
             _lastLogged = new Finished(_c.DxCall, _c.Flow, _c.MyParity, _c.LoggedUtc ?? nowUtc, _c);
@@ -929,7 +945,29 @@ public sealed class ContactEngine
         }
         if (!resume) return;
         var next = _waiting.FirstOrDefault(w => w.AnswerAfter) ?? (outcome == ContactOutcome.Logged ? NextInTurn() : null);
-        if (next is not null) Begin(next, nowUtc);
+        if (next is not null) Begin(next, nowUtc, next.AnswerAfter ? ContactAttemptSource.AnswerAfter : ContactAttemptSource.Answer);
+    }
+
+    private void BeginAttempt(Contact c, ContactAttemptSource source, DateTime nowUtc)
+    {
+        c.AttemptSource = source;
+        c.AttemptStartedUtc = nowUtc;
+        c.AttemptTransmitted = false;
+        AttemptStarted?.Invoke(source);
+    }
+
+    // Some commands replace a contact directly: count the interrupted attempt without changing the radio behaviour.
+    private void ReportReplacedAttempt(DateTime nowUtc)
+    {
+        if (_c is { } c) ReportAttemptEnded(c, ContactOutcome.Abandoned, nowUtc);
+    }
+
+    private void ReportAttemptEnded(Contact c, ContactOutcome outcome, DateTime nowUtc,
+        ContactAttemptInterruption interruption = ContactAttemptInterruption.None)
+    {
+        var elapsed = nowUtc - c.AttemptStartedUtc;
+        AttemptEnded?.Invoke(new ContactAttemptResult(c.AttemptSource, c.Flow, outcome, c.Logged, c.AttemptTransmitted,
+            elapsed < TimeSpan.Zero ? TimeSpan.Zero : elapsed, interruption));
     }
 
     // Answer all in turn: the caller that has waited longest and sent something a contact can start from.
@@ -1196,6 +1234,12 @@ public sealed class ContactEngine
         public string? ExchangeReceived { get; set; }
 
         public bool BusyAtStart { get; set; }
+
+        public ContactAttemptSource AttemptSource { get; set; }
+
+        public DateTime AttemptStartedUtc { get; set; }
+
+        public bool AttemptTransmitted { get; set; }
     }
 
     private sealed record Finished(string DxCall, ContactFlow Flow, SlotParity MyParity, DateTime LoggedUtc, Contact Contact);

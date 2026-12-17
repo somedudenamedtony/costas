@@ -174,6 +174,7 @@ public sealed class LotwService : IDisposable
             using var http = HttpFactory.Create(call, timeout: LotwReportClient.TotalTimeout + TimeSpan.FromMinutes(1));
             _session.SetService(ServiceNames.Lotw, new ServiceStatus(ServiceHealth.Ok, Loc.T("Downloading LoTW confirmations"), _clock.UtcNow));
             var report = await new LotwReportClient(http).FetchAsync(o.Username!, password, since, call, ct).ConfigureAwait(false);
+            _session.ReportIntegrationOperation(ServiceNames.Lotw, "sync", report.Ok ? "ok" : "failed");
             if (!report.Ok)
             {
                 _session.SetService(ServiceNames.Lotw, new ServiceStatus(report.Error!.Contains("login", StringComparison.Ordinal) ? ServiceHealth.Down : ServiceHealth.Degraded,
@@ -221,6 +222,7 @@ public sealed class LotwService : IDisposable
             file = Path.Combine(_uploadFolder, $"upload-{_clock.UtcNow:yyyyMMddHHmmss}.adi");
             await File.WriteAllTextAsync(file, AdifWriter.Document(pending.Select(AdifMapper.ToAdif), _clock.UtcNow), ct).ConfigureAwait(false);
             var r = await _tqsl.UploadAsync(tqsl, file, _settings.Current.Profile.Lotw.StationLocation, ct).ConfigureAwait(false);
+            _session.ReportIntegrationOperation(ServiceNames.Lotw, "upload", r.Uploaded ? "ok" : "failed");
             if (r.Uploaded) _qsos.SetLotwUploadState(pending.Select(q => q.Id), UploadState.Uploaded);
             Log.Information("TQSL upload of {Count} contacts: {Message}", pending.Count, r.Message);
             return (Remember(r.Uploaded ? Loc.F("{0} ({1} contacts).", r.Message, pending.Count) : r.Message + "."), !r.Uploaded);

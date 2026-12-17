@@ -152,6 +152,7 @@ public sealed class QrzService : IDisposable
             var svc = new QrzSyncService(new QrzLogbookClient(Client()), _qsos, _sync, _countries, _clock);
             var r = await svc.SyncAsync(ProfileId, _settings.Current.Profile.Callsign, key, new Progress<int>(n => SyncProgress?.Invoke(n)), ct)
                 .ConfigureAwait(false);
+            _session.ReportIntegrationOperation(ServiceNames.Qrz, "sync", "ok");
             LastSyncUtc = _clock.UtcNow;
             SetStatus(SyncPart, new ServiceStatus(ServiceHealth.Ok, Loc.F("Synced {0} records", r.Fetched), _clock.UtcNow));
             if (r.Changed) LogChanged?.Invoke();
@@ -159,6 +160,7 @@ public sealed class QrzService : IDisposable
         }
         catch (QrzException ex)
         {
+            _session.ReportIntegrationOperation(ServiceNames.Qrz, "sync", ex.IsAuth ? "auth" : "failed");
             SetStatus(SyncPart, new ServiceStatus(ex.IsAuth ? ServiceHealth.Down : ServiceHealth.Degraded, ex.Message, _clock.UtcNow));
             Log.Warning("QRZ sync failed: {Message}", ex.Message);
             return ex.Message;
@@ -259,6 +261,7 @@ public sealed class QrzService : IDisposable
         try
         {
             var r = await new CallsignLookupService(XmlClient(user, pass), _cache, _clock).LookupAsync(call, ct).ConfigureAwait(false);
+            _session.ReportIntegrationOperation(ServiceNames.Qrz, "lookup", r is null ? "not_found" : "ok");
             _lookups.Settle(call);
             if (r is not null) _session.SetLookups([r]);
             if (_status.Get(LookupPart) is { Health: not ServiceHealth.Ok })
@@ -266,6 +269,7 @@ public sealed class QrzService : IDisposable
         }
         catch (QrzException ex) when (ex.IsAuth)
         {
+            _session.ReportIntegrationOperation(ServiceNames.Qrz, "lookup", "auth");
             var retry = _clock.UtcNow + RefusedLoginPause;
             lock (_refusedGate) _lookupRefused = (user, pass, retry);
             _lookups.Failed(call, retry);
@@ -274,6 +278,7 @@ public sealed class QrzService : IDisposable
         }
         catch (QrzException ex)
         {
+            _session.ReportIntegrationOperation(ServiceNames.Qrz, "lookup", "failed");
             // Unreachable or refused: try this call again later, and give QRZ a rest before the next one.
             _lookups.Failed(call, _clock.UtcNow + TimeSpan.FromMinutes(10));
             SetStatus(LookupPart, new ServiceStatus(ServiceHealth.Degraded, Loc.F("{0}. Lookups retrying.", ex.Message.TrimEnd('.')), _clock.UtcNow));

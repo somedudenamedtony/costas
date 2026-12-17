@@ -268,6 +268,7 @@ public sealed class CloudlogService(Session session, AppSettingsAccessor setting
             var sync = new WavelogSyncService(new CloudlogClient(http), qsos, queue, syncState, countries, clock);
             var r = await sync.SyncAsync(profileId, callsign, site, key, stationId, ct).ConfigureAwait(false);
             if (r.Changed) LogChanged?.Invoke();
+            session.ReportIntegrationOperation(ServiceNames.Cloudlog, "sync", r.Error is null ? "ok" : r.Permanent ? "permanent" : "failed");
             if (r.Error is null)
             {
                 _downloadStatus = new(ServiceHealth.Ok,
@@ -289,6 +290,7 @@ public sealed class CloudlogService(Session session, AppSettingsAccessor setting
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception)
         {
+            session.ReportIntegrationOperation(ServiceNames.Cloudlog, "sync", "failed");
             // Never log the exception: a request carries the API key.
             _downloadStatus = new(ServiceHealth.Degraded, Loc.T("Wavelog download failed; waiting to retry"), clock.UtcNow);
             _downloadDueUtc = clock.UtcNow + TimeSpan.FromMinutes(5);

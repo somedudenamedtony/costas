@@ -89,6 +89,9 @@ public sealed class AppHost : IAsyncDisposable
     private UsageHistory? _usageHistory;
     private Dictionary<string, object>? _pendingRadioUsage;
     private readonly DecodeHealthStats _decodeHealth = new();
+    private readonly OperatingUsageStats _operatingUsage = new();
+    private DateTime _usageSummaryUtc;
+    private readonly object _usageSummaryGate = new();
 
     // Usage events whose first use on this computer is reported once ("feature_first_use"), to see how many installs
     // ever try each feature. Views and windows count by name, logged contacts by mode.
@@ -751,8 +754,30 @@ public sealed class AppHost : IAsyncDisposable
         });
         Usage.Start();
         _usageDay = Clock.UtcNow.Date;
-        _usageStartedUtc = Clock.UtcNow;
+        _usageStartedUtc = _usageSummaryUtc = Clock.UtcNow;
         TrackStarted();
+        TrackReadiness();
+        var sharing = Usage.Allowed;
+        Settings.Changed += _ =>
+        {
+            var allowed = Usage.Allowed;
+            if (sharing == allowed) return;
+            sharing = allowed;
+            lock (_usageSummaryGate)
+            {
+                _operatingUsage.Reset();
+                _usageContacts = 0;
+                _usageSummaryUtc = Clock.UtcNow;
+            }
+            if (allowed)
+            {
+                var history = UsageHistoryFile();
+                bool first;
+                lock (history) first = history.FirstDay is null;
+                if (first) TrackActivation("first_run");
+                TrackReadiness();
+            }
+        };
         if (Updates.LastUpdateResult is { } updated)
             Usage.Track("update_result", new Dictionary<string, object> { ["result"] = updated, ["install"] = Updates.InstallKind, ["channel"] = Updates.ChannelName });
         if (_pendingRadioUsage is { } radio) UsageRouting.Radio(Usage, radio);
@@ -760,20 +785,80 @@ public sealed class AppHost : IAsyncDisposable
         // Things that happen many times a run are counted and sent once per kind, with a count, not one by one.
         log.Stored += q =>
         {
+            if (!Usage.Allowed) return;
             Interlocked.Increment(ref _usageContacts);
-            UsageRouting.Logged(Usage, q.Band, q.Mode);
+            _operatingUsage.Logged();
+            UsageRouting.Logged(Usage, q.Band, q.Mode, q.Submode);
+            TrackActivation("first_qso");
         };
         // A guard refusing every slot, or a service going up and down, is counted; services send their first change of
         // each kind once a run so a failing service still shows by name.
         Transmitter.Refused += reason => UsageRouting.TxRefused(Usage, reason, Settings.Current.Operating.Mode);
         TxMeters.SwrTripped += _ => Usage.Count("tx_stopped", new Dictionary<string, object> { ["reason"] = "swr", ["mode"] = Settings.Current.Operating.Mode });
+        Session.ContactAttemptStarted += (band, mode, source) =>
+            Usage.Count("qso_attempt_started", UsageEvents.AttemptStarted(band, mode, source));
+        Session.ContactAttemptEnded += attempt =>
+        {
+            Usage.Count("qso_attempt_outcome", UsageEvents.AttemptEnded(attempt));
+            if (attempt.Result.Source is Core.Contacts.ContactAttemptSource.Ranked or Core.Contacts.ContactAttemptSource.AutoCall or
+                Core.Contacts.ContactAttemptSource.CallWhenFree)
+                Usage.Count("recommendation_outcome", UsageEvents.Recommendation(attempt));
+        };
+        Session.OperatorInteraction += () =>
+        {
+            if (Usage.Allowed) _operatingUsage.Operator(Clock.UtcNow);
+        };
+        Session.Transmitting += (_, _) =>
+        {
+            if (!Usage.Allowed) return;
+            _operatingUsage.Transmitted();
+            TrackActivation("first_tx");
+        };
+        Transmitter.StreamStarted += () => _work?.Post(() =>
+        {
+            if (!Usage.Allowed) return;
+            _operatingUsage.Transmitted();
+            TrackActivation("first_tx");
+        });
+        Session.IntegrationOperationFinished += (service, operation, result) =>
+        {
+            if (!TrackedServices.Contains(service) || operation is not ("sync" or "lookup" or "upload") ||
+                result is not ("ok" or "failed" or "auth" or "not_found" or "permanent")) return;
+            Usage.Count("integration_operation", new Dictionary<string, object>
+            {
+                ["service"] = service, ["operation"] = operation, ["result"] = result,
+            });
+        };
         Session.ServiceHealthChanged += (name, health) =>
         {
+            if (name == ServiceNames.Radio || name == ServiceNames.Audio)
+                TrackReadiness();
             if (!TrackedServices.Contains(name) || health == ServiceHealth.Off) return;
             UsageRouting.Service(Usage, name, health.ToString().ToLowerInvariant());
         };
         Session.FullDecodeFinished += (mode, count, elapsed) =>
         {
+            if (!Usage.Allowed) return;
+            Usage.TrackOnce("first_slot:" + ModeInfo.Name(mode), "receive_startup", new Dictionary<string, object>
+            {
+                ["mode"] = ModeInfo.Name(mode),
+                ["result"] = elapsed is null ? "failed" : count == 0 ? "empty" : "decoded",
+                ["since_launch"] = UsageEvents.ShortDuration(Clock.UtcNow - _usageStartedUtc),
+            });
+            if (elapsed is not null)
+            {
+                _operatingUsage.Received(mode);
+                TrackActivation("receive_ready");
+                if (count > 0)
+                {
+                    Usage.TrackOnce("first_signal:" + ModeInfo.Name(mode), "first_signal_decoded", new Dictionary<string, object>
+                    {
+                        ["mode"] = ModeInfo.Name(mode),
+                        ["since_launch"] = UsageEvents.ShortDuration(Clock.UtcNow - _usageStartedUtc),
+                    });
+                    TrackActivation("first_decode");
+                }
+            }
             if (_decodeHealth.Add(ModeInfo.Name(mode), count, elapsed ?? TimeSpan.Zero, elapsed is not null) is { } report) Usage.Track("decode_health", report);
         };
     }
@@ -782,22 +867,103 @@ public sealed class AppHost : IAsyncDisposable
     private void TrackStarted()
     {
         StartFacts? facts = null;
+        var firstRun = false;
         if (Usage.Allowed)
         {
             var history = UsageHistoryFile();
             lock (history)
             {
+                firstRun = history.FirstDay is null;
                 if (history.Touch(Clock.UtcNow)) history.Save(UsageHistoryPath);
                 facts = new StartFacts(Updates.InstallKind, Updates.ChannelName, history.AgeDays(Clock.UtcNow), history.ActiveDaysIn30(Clock.UtcNow),
                     history.FeaturesUsed.Count);
             }
         }
         Usage.Track("app_started", UsageEvents.Started(Settings.Current, Jt9Path is not null, facts));
+        if (firstRun) TrackActivation("first_run");
+        TrackRetentionMilestones();
+    }
+
+    /// <summary>Records the first observed milestone on this computer, only while sharing statistics is enabled.</summary>
+    internal void TrackActivation(string milestone)
+    {
+        if (Usage is null || !Usage.Allowed) return;
+        var history = UsageHistoryFile();
+        var now = Clock.UtcNow;
+        int age;
+        lock (history)
+        {
+            if (!Usage.Allowed || !history.FirstMilestone(milestone)) return;
+            history.Touch(now);
+            age = history.AgeDays(now);
+            history.Save(UsageHistoryPath);
+        }
+        Usage.Track("activation_milestone", new Dictionary<string, object>
+        {
+            ["milestone"] = milestone,
+            ["install_age"] = UsageHistory.AgeBucket(age),
+            ["since_launch"] = UsageEvents.ShortDuration(now - _usageStartedUtc),
+        });
+    }
+
+    private void TrackRetentionMilestones()
+    {
+        if (!Usage.Allowed) return;
+        var history = UsageHistoryFile();
+        int age;
+        lock (history) age = history.AgeDays(Clock.UtcNow);
+        if (age is >= 7 and <= 13) TrackActivation("active_week_2");
+        if (age is >= 30 and <= 36) TrackActivation("active_month_2");
+    }
+
+    // Component availability, not a guarantee of successful transmission or reception. No device names/IDs.
+    private void TrackReadiness()
+    {
+        if (!Usage.Allowed) return;
+        var radio = Session.Snapshot.Services.GetValueOrDefault(ServiceNames.Radio)?.Health == ServiceHealth.Ok;
+        var input = _input is not null && !_inputDown;
+        var output = _output is not null && Transmitter.OutputFault is null;
+        var decoder = Jt9Path is not null;
+        var p = new Dictionary<string, object>
+        {
+            ["radio"] = radio ? "ready" : "not_ready",
+            ["input"] = input ? "ready" : "not_ready",
+            ["output"] = output ? "ready" : "not_ready",
+            ["jt9"] = decoder ? "found" : "missing",
+        };
+        Usage.TrackOnce("readiness:" + UsageReporter.GroupKey("station_readiness", p), "station_readiness", p);
+        if (radio) TrackActivation("rig_ready");
+    }
+
+    // Report non-overlapping windows rather than elapsed open time as "active". No per-minute/slot event.
+    private void TrackOperatingSummary(bool closing = false)
+    {
+        Dictionary<string, object> p;
+        lock (_usageSummaryGate)
+        {
+            if (!Usage.Allowed)
+            {
+                _operatingUsage.Reset();
+                _usageSummaryUtc = Clock.UtcNow;
+                return;
+            }
+            var now = Clock.UtcNow;
+            if (!closing && now - _usageSummaryUtc < UsageReporter.SummaryInterval && now.Date == _usageSummaryUtc.Date) return;
+            p = _operatingUsage.Reset();
+            p["window"] = UsageEvents.RunLength(now - _usageSummaryUtc);
+            _usageSummaryUtc = now;
+        }
+        Usage.Track("operating_summary", p);
     }
 
     private string UsageHistoryPath => Path.Combine(Paths.Root, "usage-history.json");
 
-    private UsageHistory UsageHistoryFile() => _usageHistory ??= UsageHistory.Load(UsageHistoryPath);
+    private readonly object _usageHistoryGate = new();
+
+    private UsageHistory UsageHistoryFile()
+    {
+        lock (_usageHistoryGate) return _usageHistory ??= UsageHistory.Load(UsageHistoryPath);
+    }
 
     // Called for every event that is allowed: the first time a feature is used on this computer, say so once.
     private void NoteFirstUse(string name, IReadOnlyDictionary<string, object>? props)
@@ -827,10 +993,13 @@ public sealed class AppHost : IAsyncDisposable
 
     // The radio's connection result for the usage statistics: the kind of radio and Hamlib model, ok or why not. A
     // result from before the statistics started (the first open at start-up) waits for them.
-    private void TrackRadio(string mode, int? model, string result)
+    private void TrackRadio(string mode, int? model, string result, TimeSpan? duration = null)
     {
         var p = new Dictionary<string, object> { ["rig"] = mode, ["result"] = result };
         if (model is { } m) p["rig_model"] = m.ToString(CultureInfo.InvariantCulture);
+        if (duration is { } elapsed) p["duration"] = UsageEvents.ShortDuration(elapsed);
+        p["link"] = mode == RigModes.Hamlib && model is { } id ? HamlibModel.IsNetworkModel(id) ? "network" : "serial"
+            : mode == RigModes.Vox ? "audio_only" : mode == RigModes.None ? "none" : "other";
         if (Usage is null) _pendingRadioUsage = p;
         else UsageRouting.Radio(Usage, p);
     }
@@ -839,15 +1008,22 @@ public sealed class AppHost : IAsyncDisposable
     private void TrackDay()
     {
         var today = Clock.UtcNow.Date;
+        TrackOperatingSummary();
         if (today == _usageDay) return;
         _usageDay = today;
+        var p = UsageEvents.BandMode(Settings.Current.Operating.Band, Settings.Current.Operating.Mode);
         if (Usage.Allowed)
         {
             var history = UsageHistoryFile();
             lock (history)
+            {
                 if (history.Touch(Clock.UtcNow)) history.Save(UsageHistoryPath);
+                p["install_age"] = UsageHistory.AgeBucket(history.AgeDays(Clock.UtcNow));
+                p["active_days_30"] = history.ActiveDaysIn30(Clock.UtcNow);
+            }
+            TrackRetentionMilestones();
         }
-        Usage.Track("app_running", UsageEvents.BandMode(Settings.Current.Operating.Band, Settings.Current.Operating.Mode));
+        Usage.Track("app_running", p);
     }
 
     /// <summary>Rebuilds the log index from the database (after sync, import or edit).</summary>
@@ -1126,6 +1302,7 @@ public sealed class AppHost : IAsyncDisposable
         {
             SwitchInput(a.InputId);
         }
+        if (Usage is not null) TrackReadiness();
     }
 
     // A new input chosen in Station setup takes effect at once, the same swap the recovery loop makes when a device
@@ -1414,6 +1591,7 @@ public sealed class AppHost : IAsyncDisposable
 
     private async Task OpenRigAsync(bool track = true)
     {
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
         _rigRetry = false;
         string? usage = null;
         var r = Settings.Current.Profile.Rig;
@@ -1530,7 +1708,7 @@ public sealed class AppHost : IAsyncDisposable
             }
         }
         _rigKey = RigKey(r);
-        if (track && usage is not null) TrackRadio(r.Mode, r.Mode == RigModes.Hamlib ? r.Model : null, usage);
+        if (track && usage is not null) TrackRadio(r.Mode, r.Mode == RigModes.Hamlib ? r.Model : null, usage, System.Diagnostics.Stopwatch.GetElapsedTime(started));
         rig.Faulted += (sender, f) =>
         {
             // A radio already replaced can still report a late fault while it shuts down; that is not this radio's state.
@@ -1857,6 +2035,7 @@ public sealed class AppHost : IAsyncDisposable
         Updates?.Dispose();
         if (Usage is not null)
         {
+            TrackOperatingSummary(closing: true);
             Usage.Track("app_closed", new Dictionary<string, object>
             {
                 ["length"] = UsageEvents.RunLength(Clock.UtcNow - _usageStartedUtc),
