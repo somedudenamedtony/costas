@@ -82,6 +82,86 @@ public class LegacyMigrationTests : IDisposable
     }
 
     [Fact]
+    public void ClubLogToken_TwoProfiles_EachHasItsOwnPrefixedName()
+    {
+        SecretNames.ClubLogToken("home").Should().Be("Costas:clublog-token:home");
+        SecretNames.ClubLogToken("park").Should().NotBe(SecretNames.ClubLogToken("home"));
+        SecretNames.All(["home", "park"]).Should().Contain([SecretNames.ClubLogToken("home"), SecretNames.ClubLogToken("park")])
+            .And.NotContain(SecretNames.MisnamedClubLogToken);
+    }
+
+    [Fact]
+    public void ClubLogToken_TwoProfilesSaved_NeitherOverwritesTheOther()
+    {
+        var store = new InMemorySecretStore();
+        store.Set(SecretNames.ClubLogToken("home"), "cl_home");
+        store.Set(SecretNames.ClubLogToken("park"), "cl_park");
+        store.Delete(SecretNames.ClubLogToken("park"));
+
+        store.Get(SecretNames.ClubLogToken("home")).Should().Be("cl_home", "removing one profile's token leaves the other's");
+    }
+
+    [Fact]
+    public void MoveMisnamedClubLogToken_OneProfile_MovesItOnceAndDeletesTheSharedName()
+    {
+        var store = new InMemorySecretStore();
+        store.Set(SecretNames.MisnamedClubLogToken, "cl_saved");
+
+        LegacyMigration.MoveMisnamedClubLogToken(store, ["home"]).Should().BeTrue();
+
+        store.Get(SecretNames.ClubLogToken("home")).Should().Be("cl_saved");
+        store.Get(SecretNames.MisnamedClubLogToken).Should().BeNull();
+        LegacyMigration.MoveMisnamedClubLogToken(store, ["home"]).Should().BeFalse();
+        store.Get(SecretNames.ClubLogToken("home")).Should().Be("cl_saved");
+    }
+
+    [Fact]
+    public void MoveMisnamedClubLogToken_TwoProfiles_GoesToTheLastProfileSaved()
+    {
+        var store = new InMemorySecretStore();
+        store.Set(SecretNames.MisnamedClubLogToken, "cl_park");
+
+        LegacyMigration.MoveMisnamedClubLogToken(store, ["home", "park"]).Should().BeTrue();
+
+        store.Get(SecretNames.ClubLogToken("park")).Should().Be("cl_park");
+        store.Get(SecretNames.ClubLogToken("home")).Should().BeNull("only the last profile's token survived under the shared name");
+    }
+
+    [Fact]
+    public void MoveMisnamedClubLogToken_ProfileAlreadyHasOne_KeepsItsOwnAndDeletesTheSharedName()
+    {
+        var store = new InMemorySecretStore();
+        store.Set(SecretNames.MisnamedClubLogToken, "cl_old");
+        store.Set(SecretNames.ClubLogToken("home"), "cl_own");
+
+        LegacyMigration.MoveMisnamedClubLogToken(store, ["home"]).Should().BeFalse();
+
+        store.Get(SecretNames.ClubLogToken("home")).Should().Be("cl_own", "a token saved under the right name wins");
+        store.Get(SecretNames.MisnamedClubLogToken).Should().BeNull();
+    }
+
+    [Fact]
+    public void MoveMisnamedClubLogToken_NoProfiles_DeletesTheSharedName()
+    {
+        var store = new InMemorySecretStore();
+        store.Set(SecretNames.MisnamedClubLogToken, "cl_old");
+
+        LegacyMigration.MoveMisnamedClubLogToken(store, []).Should().BeFalse();
+
+        store.Get(SecretNames.MisnamedClubLogToken).Should().BeNull();
+    }
+
+    [Fact]
+    public void MoveMisnamedClubLogToken_NothingSaved_DoesNothing()
+    {
+        var store = new InMemorySecretStore();
+
+        LegacyMigration.MoveMisnamedClubLogToken(store, ["home"]).Should().BeFalse();
+
+        store.Get(SecretNames.ClubLogToken("home")).Should().BeNull();
+    }
+
+    [Fact]
     public void SplitLotwPassword_SharedPassword_EachProfileGetsItsOwnOnce()
     {
         var store = new InMemorySecretStore();

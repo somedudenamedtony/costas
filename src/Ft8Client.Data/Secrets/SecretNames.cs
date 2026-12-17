@@ -35,7 +35,13 @@ public static class SecretNames
     public static string CloudlogKey(string profileId) => $"{Prefix}cloudlog-key:{profileId}";
 
     /// <summary>Club Log personal REST API token for a station profile.</summary>
-    public static string ClubLogToken(string profileId) => $"{{Prefix}}clublog-token:{{profileId}}";
+    public static string ClubLogToken(string profileId) => $"{Prefix}clublog-token:{profileId}";
+
+    /// <summary>
+    /// The one name every station profile's Club Log token was saved under by the build that introduced tokens (its name
+    /// was written with doubled braces, so it held no profile id). Kept only so start-up can move it to a profile.
+    /// </summary>
+    public const string MisnamedClubLogToken = "{Prefix}clublog-token:{profileId}";
 
     /// <summary>Obsolete application password, retained for credential cleanup and redaction only.</summary>
     public static string ClubLogPassword(string profileId) => $"{Prefix}clublog-password:{profileId}";
