@@ -8,6 +8,7 @@ third_party/*
 !third_party/README.md
 !third_party/fetch.ps1
 !third_party/fetch.sh
+!third_party/fetch-macos.sh
 *.db
 *.db-wal
 *.db-shm
