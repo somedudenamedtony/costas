@@ -183,28 +183,46 @@ public sealed class RigctldRig : IRig
 
     /// <summary>Serial ports on this computer.</summary>
     public static IReadOnlyList<string> SerialPorts() =>
-        CleanSerialPorts(System.IO.Ports.SerialPort.GetPortNames(), OperatingSystem.IsWindows());
+        CleanSerialPorts(System.IO.Ports.SerialPort.GetPortNames(), OperatingSystem.IsWindows(), OperatingSystem.IsMacOS());
 
     /// <summary>
     /// A saved serial port with any trailing garbage removed (settings written before <see cref="CleanSerialPorts"/>
-    /// can hold "COM3" followed by registry junk). Network addresses and Unix device paths are returned unchanged.
+    /// can hold "COM3" followed by registry junk). On macOS a /dev/tty.* port becomes its /dev/cu.* twin (see
+    /// <see cref="CleanSerialPorts"/>). Network addresses and other Unix device paths are returned unchanged.
     /// </summary>
-    public static string? CleanSerialPort(string? port, bool windows) =>
+    public static string? CleanSerialPort(string? port, bool windows, bool mac = false) =>
         windows && port is not null && port.StartsWith("COM", StringComparison.OrdinalIgnoreCase)
             ? CleanSerialPorts([port], windows).FirstOrDefault() ?? port
-            : port;
+            : mac && port is not null && port.StartsWith(MacDialIn, StringComparison.Ordinal)
+                ? MacCallOut + port[MacDialIn.Length..]
+                : port;
 
     /// <summary>
     /// Windows drivers can return COM names with trailing registry garbage. Keep only the COM number,
-    /// discard invalid names and duplicates, and leave Unix device paths intact.
+    /// discard invalid names and duplicates, and leave Unix device paths intact. macOS lists each port twice: /dev/tty.*
+    /// waits for the other end to raise carrier detect before it opens, which a radio's USB serial port never does, so
+    /// only the /dev/cu.* (call-out) one is kept, and the Bluetooth and debug-console ports every Mac has are left out.
     /// </summary>
-    public static IReadOnlyList<string> CleanSerialPorts(IEnumerable<string> ports, bool windows) =>
+    public static IReadOnlyList<string> CleanSerialPorts(IEnumerable<string> ports, bool windows, bool mac = false) =>
         ports.Select(p => windows
                 ? System.Text.RegularExpressions.Regex.Match(p, @"^COM[0-9]+", System.Text.RegularExpressions.RegexOptions.IgnoreCase).Value.ToUpperInvariant()
-                : p)
+                : mac ? MacPort(p) : p)
             .Where(p => !string.IsNullOrEmpty(p))
             .Distinct(windows ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal)
             .Order(StringComparer.Ordinal).ToList();
+
+    private const string MacDialIn = "/dev/tty.";
+    private const string MacCallOut = "/dev/cu.";
+
+    // The call-out name of a macOS port, or empty for one that is never a radio.
+    private static string MacPort(string port)
+    {
+        var name = port.StartsWith(MacDialIn, StringComparison.Ordinal) ? port[MacDialIn.Length..]
+            : port.StartsWith(MacCallOut, StringComparison.Ordinal) ? port[MacCallOut.Length..]
+            : null;
+        if (name is null) return port;
+        return name is "Bluetooth-Incoming-Port" or "debug-console" ? string.Empty : MacCallOut + name;
+    }
 
     /// <inheritdoc />
     public async Task<RigState> GetStateAsync(CancellationToken ct)

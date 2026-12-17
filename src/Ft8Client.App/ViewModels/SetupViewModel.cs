@@ -47,13 +47,13 @@ public sealed partial class SetupViewModel : ObservableObject
         UnitsKm = s.Appearance.Units == "km";
         AudioOnly = s.Profile.Rig.Mode == RigModes.Vox;
         var networkModel = s.Profile.Rig.Model is { } m && HamlibModel.IsNetworkModel(m);
-        Port = networkModel ? string.Empty : RigctldRig.CleanSerialPort(s.Profile.Rig.Port, OperatingSystem.IsWindows()) ?? string.Empty;
+        Port = networkModel ? string.Empty : RigctldRig.CleanSerialPort(s.Profile.Rig.Port, OperatingSystem.IsWindows(), OperatingSystem.IsMacOS()) ?? string.Empty;
         NetworkAddress = networkModel && IsNetworkAddress(s.Profile.Rig.Port)
             ? s.Profile.Rig.Port!
             : HamlibModel.DefaultAddressFor(s.Profile.Rig.Model ?? 0) ?? (networkModel ? string.Empty : "127.0.0.1:4532");
         Baud = s.Profile.Rig.Baud?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
         Ptt = s.Profile.Rig.Ptt;
-        PttPort = RigctldRig.CleanSerialPort(s.Profile.Rig.PttPort, OperatingSystem.IsWindows()) ?? string.Empty;
+        PttPort = RigctldRig.CleanSerialPort(s.Profile.Rig.PttPort, OperatingSystem.IsWindows(), OperatingSystem.IsMacOS()) ?? string.Empty;
         HamlibConfig = s.Profile.Rig.Config ?? string.Empty;
         PowerOnAtStart = s.Profile.Rig.PowerOnAtStart;
         PowerOffAtClose = s.Profile.Rig.PowerOffAtClose;
@@ -162,7 +162,9 @@ public sealed partial class SetupViewModel : ObservableObject
             ? Loc.F("Audio: {0} in, {1} out.", input.Name, output.Name)
             : OperatingSystem.IsLinux()
                 ? Loc.T("Its audio devices were not found: in RimuDAX choose DAX mode with TX and RX1 on (and turn on DAX on the slice in RimuSDR), then pick rimu.dax.rx1 and rimu.dax.tx on the Audio step.")
-                : Loc.T("Its audio devices were not found: start SmartSDR DAX, then pick DAX Audio RX and DAX Audio TX on the Audio step.");
+                : OperatingSystem.IsMacOS()
+                    ? Loc.T("Its audio devices were not found: turn on DAX in your Mac's SmartSDR client, then pick its DAX receive and transmit devices on the Audio step.")
+                    : Loc.T("Its audio devices were not found: start SmartSDR DAX, then pick DAX Audio RX and DAX Audio TX on the Audio step.");
         FlexNote = Loc.F("Set up for the {0} at {1}, {2}, keyed by CAT. {3}", radio.Info.Model, radio.Info.Address, sliceText, audioText);
         return true;
     }
@@ -1431,12 +1433,17 @@ public sealed partial class SetupViewModel : ObservableObject
                     : Loc.F("Your clock is {0:0.00} s off. Sync it in {1} ({2}).", Math.Abs(r.Offset.TotalSeconds), ClockSettingsName, ClockSettingsHow);
     }
 
-    // Where the operator syncs the computer's clock: the Windows page, or on Linux the network time switch.
-    private static string ClockSettingsName => OperatingSystem.IsWindows() ? Loc.T("Windows time settings") : Loc.T("your desktop's date and time settings");
+    // Where the operator syncs the computer's clock: the Windows page, the Mac's Date & Time, or on Linux the network
+    // time switch.
+    private static string ClockSettingsName => OperatingSystem.IsWindows() ? Loc.T("Windows time settings")
+        : OperatingSystem.IsMacOS() ? Loc.T("the Mac's Date & Time settings")
+        : Loc.T("your desktop's date and time settings");
 
     private static string ClockSettingsHow => OperatingSystem.IsWindows()
         ? Loc.T("Settings › Time & language › Date & time › Sync now")
-        : Loc.T("turn on network time, or run timedatectl set-ntp true");
+        : OperatingSystem.IsMacOS()
+            ? Loc.T("System Settings › General › Date & Time › Set time and date automatically")
+            : Loc.T("turn on network time, or run timedatectl set-ntp true");
 
     private async Task LoadModelsAsync(int? current)
     {
