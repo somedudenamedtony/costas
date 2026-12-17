@@ -712,6 +712,7 @@ public sealed partial class OperateViewModel : ObservableObject
         var now = _now();
         foreach (var r in Line) r.Refresh(now);
         foreach (var r in Repeats) r.Refresh(now);
+        foreach (var r in Following) r.Refresh(now);
         UpdateSlot(now);
     }
 

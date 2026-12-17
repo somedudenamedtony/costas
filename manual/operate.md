@@ -143,8 +143,10 @@ stays there, in the order you pinned them, whatever it does next: calling CQ, wo
 no longer jumps between Next in line and Watching, and it is not dropped after 5 minutes of silence, so you never have
 to find it again.
 
-Each row keeps its details up to date: the call (with the amber *3 calling* tag while others are calling it), where
-it is, why you need it, a sparkline of its signal, its latest dB, and what it is doing now: *Calling CQ, 3 slots*,
+The card uses the same columns as Next in line and Repeats, so the three line up, and dragging a column edge resizes
+all of them. Each row keeps its details up to date: the call (with the amber *3 calling* tag while others are calling
+it), where it is, why you need it, when it was last heard, its latest dB, a sparkline of its signal, and, beside the
+buttons, what it is doing now: *Calling CQ, 3 slots*,
 *In a contact with EA5HVK*, *Went quiet 7 minutes ago*. The buttons follow what you can do:
 
 - **Call** (or **Answer**) when it can be called now. It also shows on a station that has been quiet longer than 5
