@@ -6,11 +6,10 @@
 // License, or (at your option) any later version. This program is distributed WITHOUT ANY WARRANTY;
 // see the GNU General Public License in LICENSE for details.
 
+using Ft8Client.Integrations.Lookup;
+
 namespace Ft8Client.Integrations.Qrz;
 
-/// <summary>A QRZ request failed. <see cref="IsAuth"/> is true when the key lacks privileges or is wrong.</summary>
-public sealed class QrzException(string message, bool isAuth = false, Exception? inner = null) : Exception(message, inner)
-{
-    /// <summary>True for <c>RESULT=AUTH</c>.</summary>
-    public bool IsAuth { get; } = isAuth;
-}
+/// <summary>A QRZ request failed. <see cref="CallsignLookupException.IsAuth"/> is true when the key or login is wrong.</summary>
+public sealed class QrzException(string message, bool isAuth = false, Exception? inner = null, bool needsSubscription = false)
+    : CallsignLookupException(message, isAuth, inner, needsSubscription);

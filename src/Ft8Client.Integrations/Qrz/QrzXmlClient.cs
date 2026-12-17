@@ -10,14 +10,16 @@ using System.Globalization;
 using System.Net;
 using System.Xml.Linq;
 using Ft8Client.Core;
+using Ft8Client.Integrations.Lookup;
 
 namespace Ft8Client.Integrations.Qrz;
 
 /// <summary>
 /// QRZ XML data client (https://www.qrz.com/XML/current_spec.html). Logs in once, caches the session key, and logs in
-/// again once when a lookup answers with an error other than "not found".
+/// again once when a lookup answers with an error other than "not found". Lookups need a paid QRZ XML Logbook Data
+/// subscription: a login without one throws with <see cref="CallsignLookupException.NeedsSubscription"/> set.
 /// </summary>
-public sealed class QrzXmlClient(HttpClient http, Func<(string User, string Password)?> credentials, Uri? endpoint = null)
+public sealed class QrzXmlClient(HttpClient http, Func<(string User, string Password)?> credentials, Uri? endpoint = null) : ICallsignSource
 {
     /// <summary>The production endpoint.</summary>
     public static readonly Uri DefaultEndpoint = new("https://xmldata.qrz.com/xml/current/");
@@ -25,6 +27,16 @@ public sealed class QrzXmlClient(HttpClient http, Func<(string User, string Pass
     private readonly Uri _endpoint = endpoint ?? DefaultEndpoint;
     private readonly SemaphoreSlim _lock = new(1, 1);
     private string? _sessionKey;
+
+    /// <summary>What QRZ puts in <c>SubExp</c> for an account with no XML subscription.</summary>
+    internal const string NonSubscriber = "non-subscriber";
+
+    /// <summary>Said when QRZ answers but the account has no XML subscription.</summary>
+    public const string NoSubscriptionMessage =
+        "QRZ accepted the login, but this QRZ account has no XML Logbook Data subscription. QRZ callsign lookups need that paid subscription; the logbook API key does not include it.";
+
+    /// <inheritdoc />
+    public bool CanLookUp(string call) => true;
 
     /// <summary>Logs in and returns true when the credentials work.</summary>
     public async Task<bool> TestAsync(CancellationToken ct)
@@ -62,6 +74,7 @@ public sealed class QrzXmlClient(HttpClient http, Func<(string User, string Pass
                 var cs = doc.Root?.Element(ns + "Callsign");
                 if (cs is not null) return Map(cs, ns);
                 if (error is not null && error.Contains("not found", StringComparison.OrdinalIgnoreCase)) return null;
+                if (IsSubscriptionError(error)) throw new QrzException(NoSubscriptionMessage, needsSubscription: true);
                 // A session error (expired key) or anything else: log in again once, then give up without calling it a miss.
                 lastError = error;
                 _sessionKey = null;
@@ -81,11 +94,25 @@ public sealed class QrzXmlClient(HttpClient http, Func<(string User, string Pass
         var doc = await GetAsync($"username={Uri.EscapeDataString(c.User)};password={Uri.EscapeDataString(c.Password)};agent={agent}", ct).ConfigureAwait(false);
         var ns = doc.Root?.Name.Namespace ?? XNamespace.None;
         var session = doc.Root?.Element(ns + "Session");
-        _sessionKey = session?.Element(ns + "Key")?.Value is { Length: > 0 } k ? k : null;
-        if (_sessionKey is not null) return _sessionKey;
+        var key = session?.Element(ns + "Key")?.Value is { Length: > 0 } k ? k : null;
         var error = session?.Element(ns + "Error")?.Value?.Trim();
-        throw new QrzException(string.IsNullOrEmpty(error) ? "QRZ refused the lookup login." : $"QRZ refused the lookup login: {error}", isAuth: true);
+        // QRZ hands non-subscribers a key but only a few fields (or none) per lookup: say why rather than show half a record.
+        if (string.Equals(session?.Element(ns + "SubExp")?.Value?.Trim(), NonSubscriber, StringComparison.OrdinalIgnoreCase) || IsSubscriptionError(error))
+        {
+            _sessionKey = null;
+            throw new QrzException(NoSubscriptionMessage, needsSubscription: true);
+        }
+        _sessionKey = key;
+        if (_sessionKey is not null) return _sessionKey;
+        throw new QrzException(string.IsNullOrEmpty(error)
+            ? "QRZ refused the username or password."
+            : $"QRZ refused the username or password ({error.TrimEnd('.')}).", isAuth: true);
     }
+
+    // QRZ's wording for an account without XML access has changed over the years; these are the phrases it has used.
+    internal static bool IsSubscriptionError(string? error) =>
+        error is not null && (error.Contains("subscri", StringComparison.OrdinalIgnoreCase)
+                              || error.Contains("not authorized", StringComparison.OrdinalIgnoreCase));
 
     private async Task<XDocument> GetAsync(string query, CancellationToken ct)
     {

@@ -14,7 +14,10 @@ public sealed class QrzOptions
     /// <summary>Sync and upload to the logbook.</summary>
     public bool LogbookEnabled { get; set; } = true;
 
-    /// <summary>XML lookups.</summary>
+    /// <summary>
+    /// The older QRZ lookup switch, on while a QRZ login was saved. Only read when <see cref="CallsignLookupOptions.Source"/>
+    /// has not been chosen yet.
+    /// </summary>
     public bool LookupEnabled { get; set; } = true;
 
     /// <summary>Minutes between syncs.</summary>

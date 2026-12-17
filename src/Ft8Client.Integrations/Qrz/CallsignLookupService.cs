@@ -9,22 +9,28 @@
 using Ft8Client.Core.Messages;
 using Ft8Client.Core.Time;
 using Ft8Client.Data.Log;
+using Ft8Client.Integrations.Lookup;
 
 namespace Ft8Client.Integrations.Qrz;
 
-/// <summary>QRZ lookups through the 30-day cache. Strips portable suffixes when the full call is not found.</summary>
-public sealed class CallsignLookupService(QrzXmlClient client, CallsignCacheRepository cache, IClock clock)
+/// <summary>
+/// Callsign lookups (QRZ, HamQTH or callook.info) through the 30-day cache. Strips portable suffixes when the full call is
+/// not found.
+/// </summary>
+public sealed class CallsignLookupService(ICallsignSource client, CallsignCacheRepository cache, IClock clock)
 {
     /// <summary>
-    /// Looks up a call, from the cache when fresh. Returns null when not found. Only QRZ's "not found" is cached as a
-    /// miss; when QRZ is unreachable or answers with any other error the <see cref="QrzException"/> passes up and
-    /// nothing is cached, so the call is asked about again later.
+    /// Looks up a call, from the cache when fresh. Returns null when not found. Only the service's "not found" is cached
+    /// as a miss; when it is unreachable or answers with any other error the <see cref="CallsignLookupException"/> passes
+    /// up and nothing is cached, so the call is asked about again later. A call the source cannot look up at all (a
+    /// non-US call with only callook.info) returns null and is not cached either.
     /// </summary>
     public async Task<CallsignCacheEntry?> LookupAsync(string call, CancellationToken ct)
     {
         var c = Callsign.Normalize(call);
         var cached = cache.GetFresh(c, clock.UtcNow);
         if (cached is not null) return cached.Found ? cached : null;
+        if (!client.CanLookUp(c)) return null;
 
         var result = await client.LookupAsync(c, ct).ConfigureAwait(false);
         var baseCall = Callsign.BaseCall(c);

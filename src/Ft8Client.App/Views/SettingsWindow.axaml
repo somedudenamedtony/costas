@@ -629,11 +629,11 @@
               <Expander.Header>
                 <StackPanel>
                   <TextBlock Text="QRZ" FontWeight="SemiBold" FontSize="15" />
-                  <TextBlock Text="{l:Tr 'Logbook sync and callsign lookups'}" Classes="help" Margin="0" />
+                  <TextBlock Text="{l:Tr 'Logbook sync'}" Classes="help" Margin="0" />
                 </StackPanel>
               </Expander.Header>
               <StackPanel>
-                <TextBlock Classes="intro service" Text="{l:Tr 'QRZ has two separate services, and each needs its own sign-in. The logbook API key opens your logbook only: what you have worked and confirmed, and uploading new contacts. Looking up other stations\' names and locations goes through QRZ\'s XML callsign service, which does not accept the API key and needs your QRZ username and password. Both are optional.'}" />
+                <TextBlock Classes="intro service" Text="{l:Tr 'The logbook API key opens your QRZ logbook: what you have worked and confirmed, and uploading new contacts. It is free and optional. Looking up other stations\' names and locations is set on the Callsign lookup page; QRZ lookups there need a paid QRZ XML subscription, which this key does not include.'}" />
                 <Grid Classes="field" ColumnDefinitions="210,*">
                   <TextBlock Classes="label" Text="{l:Tr 'Logbook API key'}" />
                   <StackPanel Grid.Column="1">
@@ -658,18 +658,6 @@
                       <TextBox Text="{Binding SyncMinutes}" Width="70" />
                       <TextBlock Text="{l:Tr 'minutes'}" VerticalAlignment="Center" />
                     </StackPanel>
-                  </StackPanel>
-                </Grid>
-                <Grid Classes="field" ColumnDefinitions="210,*">
-                  <TextBlock Classes="label" Text="{l:Tr 'Callsign lookups'}" />
-                  <StackPanel Grid.Column="1" Spacing="6">
-                    <TextBox Text="{Binding QrzUser}" Width="260" HorizontalAlignment="Left" PlaceholderText="{l:Tr 'QRZ username'}" />
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                      <TextBox Text="{Binding QrzPassword}" Width="260" PasswordChar="•" PlaceholderText="{l:Tr 'QRZ password'}" />
-                      <Button Content="{l:Tr 'Test login'}" Command="{Binding TestLookupCommand}" />
-                    </StackPanel>
-                    <TextBlock Classes="help" Text="{Binding LookupStatus}" IsVisible="{Binding LookupStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                    <TextBlock Classes="help" Text="{l:Tr 'Shows the name, city and state of the station you select or are working, and fills them in on logged contacts. The logbook API key cannot do this: QRZ only answers lookups for a signed-in user. Full details need a QRZ XML subscription; without one QRZ returns fewer fields. Leave both blank to turn lookups off.'}" />
                   </StackPanel>
                 </Grid>
               </StackPanel>
@@ -1435,6 +1423,57 @@
               <StackPanel Grid.Column="1" Spacing="4">
                 <CheckBox Content="{l:Tr 'Publish each logged contact and logbook statistics'}" IsChecked="{Binding MqttPublishContacts}" />
                 <TextBlock Classes="help" Text="{l:Tr 'Each contact\'s call, band, mode, time, country and grid, plus counts from your log (today, this week, countries, recent contacts, a map of this week\'s stations, QRZ sync and PSK Reporter spots) for a Home Assistant dashboard. Your own grid is not published.'}" />
+              </StackPanel>
+            </Grid>
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- Callsign lookup (owner request 2026-12-17): free by default, QRZ for XML subscribers. Last in the XAML so the
+           page numbers above stay put; the sidebar lists it under Connections. -->
+      <TabItem Header="{l:Tr 'Callsign lookup'}">
+        <ScrollViewer>
+          <StackPanel>
+            <TextBlock Classes="page" Text="{l:Tr 'Callsign lookup'}" />
+            <TextBlock Classes="intro" Text="{l:Tr 'Costas looks up the stations you select or work, to show their name, town and grid square and to fill them in on logged contacts. Pick where those details come from. The free lookup needs no account.'}" />
+            <Grid Classes="field" ColumnDefinitions="210,*">
+              <TextBlock Classes="label" Text="{l:Tr 'Look up calls with'}" />
+              <StackPanel Grid.Column="1" Spacing="6">
+                <RadioButton GroupName="LookupSource" Content="{l:Tr 'Free lookup (recommended)'}" IsChecked="{Binding LookupFree}" />
+                <TextBlock Classes="help" Margin="28,0,0,4" Text="{l:Tr 'No account needed. US calls come from callook.info, which reads the FCC licence database. For calls from other countries, add a free HamQTH login below.'}" />
+                <RadioButton GroupName="LookupSource" Content="{l:Tr 'QRZ (needs a paid QRZ XML subscription)'}" IsChecked="{Binding LookupQrz}" />
+                <TextBlock Classes="help" Margin="28,0,0,4" Text="{l:Tr 'Only for QRZ members who pay for the XML Logbook Data subscription. A free QRZ account and the logbook API key cannot look up callsigns.'}" />
+                <RadioButton GroupName="LookupSource" Content="{l:Tr 'Off'}" IsChecked="{Binding LookupOff}" />
+              </StackPanel>
+            </Grid>
+            <Grid Classes="field" ColumnDefinitions="210,*">
+              <TextBlock Classes="label" Text="{l:Tr 'HamQTH (free account)'}" />
+              <StackPanel Grid.Column="1" Spacing="6">
+                <TextBox Text="{Binding HamQthUser}" IsEnabled="{Binding LookupFree}" Width="260" HorizontalAlignment="Left" PlaceholderText="{l:Tr 'HamQTH callsign'}" AutomationProperties.Name="{l:Tr 'HamQTH callsign'}" />
+                <StackPanel Orientation="Horizontal" Spacing="8" IsEnabled="{Binding LookupFree}">
+                  <TextBox Text="{Binding HamQthPassword}" Width="260" PasswordChar="•" PlaceholderText="{l:Tr 'HamQTH password or API key'}" AutomationProperties.Name="{l:Tr 'HamQTH password or API key'}" />
+                  <Button Content="{l:Tr 'Test login'}" Command="{Binding TestHamQthCommand}" />
+                </StackPanel>
+                <TextBlock Classes="help" Text="{Binding HamQthStatus}" IsVisible="{Binding HamQthStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <TextBlock Classes="help" Text="{l:Tr 'Optional. With a free HamQTH account, calls from every country are looked up. Enter your HamQTH callsign and password, or an API key made under Apps and API keys in your HamQTH settings (then the callsign can stay blank). Data provided by HamQTH.com.'}" />
+                <Button Classes="link" Command="{Binding OpenHamQthCommand}" Padding="0" Margin="0,4,0,0">
+                  <TextBlock Text="{l:Tr 'Create a free HamQTH account'}" />
+                </Button>
+              </StackPanel>
+            </Grid>
+            <Grid Classes="field" ColumnDefinitions="210,*">
+              <TextBlock Classes="label" Text="{l:Tr 'QRZ XML subscription'}" />
+              <StackPanel Grid.Column="1" Spacing="6">
+                <TextBox Text="{Binding QrzUser}" IsEnabled="{Binding LookupQrz}" Width="260" HorizontalAlignment="Left" PlaceholderText="{l:Tr 'QRZ username'}" />
+                <StackPanel Orientation="Horizontal" Spacing="8" IsEnabled="{Binding LookupQrz}">
+                  <TextBox Text="{Binding QrzPassword}" Width="260" PasswordChar="•" PlaceholderText="{l:Tr 'QRZ password'}" />
+                  <Button Content="{l:Tr 'Test login'}" Command="{Binding TestLookupCommand}" />
+                </StackPanel>
+                <TextBlock Classes="help" Text="{Binding LookupStatus}" IsVisible="{Binding LookupStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <TextBlock Classes="help" Text="{l:Tr 'QRZ callsign lookups need a paid QRZ XML Logbook Data subscription. It is separate from the logbook API key on the Logbooks page, which only syncs your own log. If your QRZ account has no subscription, Costas says so and uses the free lookup instead.'}" />
+                <Button Classes="link" Command="{Binding OpenQrzSubscriptionsCommand}" Padding="0" Margin="0,4,0,0">
+                  <TextBlock Text="{l:Tr 'QRZ subscriptions'}" />
+                </Button>
               </StackPanel>
             </Grid>
           </StackPanel>

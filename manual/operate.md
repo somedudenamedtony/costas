@@ -244,7 +244,7 @@ The station you are in a contact with is tinted, with a bar down its left edge, 
 only ever marks the station you are working.
 
 Selecting a row (click, or ++up++ / ++down++) outlines it. To see the station's details, click its **call** in the
-row or press ++i++: a details strip opens under the row (in Repeats too). It shows the station's name (from QRZ lookups),
+row or press ++i++: a details strip opens under the row (in Repeats too). It shows the station's name (from callsign lookups),
 location, grid, bearing and your past contacts with that call. While the strip is open it follows the row you select;
 close it by clicking the row again, with **✕**, ++esc++ or ++i++. A double-click calls the station and never opens the strip. For a station at a park it adds the park, such as
 *New park US-1234 · Example Lake State Park, US-WI*, and for a station spotted on the DX cluster its newest spot, such

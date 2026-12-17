@@ -20,7 +20,7 @@ public static class SecretNames
     /// <summary>Every name the app uses for these station profiles.</summary>
     public static IEnumerable<string> All(IEnumerable<string> profileIds) =>
         profileIds.SelectMany(id => new[] { QrzLogbookKey(id), EqslUsername(id), EqslPassword(id), CloudlogKey(id), ClubLogPassword(id), HrdLogCode(id), LotwPassword(id) })
-            .Append(QrzUsername).Append(QrzPassword).Append(SharedLotwPassword).Append(MqttPassword);
+            .Append(QrzUsername).Append(QrzPassword).Append(HamQthUsername).Append(HamQthPassword).Append(SharedLotwPassword).Append(MqttPassword);
 
     /// <summary>QRZ logbook API key for a station profile (a logbook serves one callsign).</summary>
     public static string QrzLogbookKey(string profileId) => $"{Prefix}qrz-logbook-key:{profileId}";
@@ -45,6 +45,12 @@ public static class SecretNames
 
     /// <summary>QRZ XML password.</summary>
     public const string QrzPassword = Prefix + "qrz-password";
+
+    /// <summary>HamQTH callsign for free callsign lookups outside the US.</summary>
+    public const string HamQthUsername = Prefix + "hamqth-username";
+
+    /// <summary>HamQTH password, or a HamQTH API key (<c>hqk_…</c>).</summary>
+    public const string HamQthPassword = Prefix + "hamqth-password";
 
     /// <summary>LoTW website password for a station profile (for downloading its confirmations).</summary>
     public static string LotwPassword(string profileId) => $"{Prefix}lotw-password:{profileId}";

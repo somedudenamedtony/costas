@@ -32,7 +32,7 @@ The top card becomes the contact panel, and the red **ON AIR** banner shows whil
 | --- | --- |
 | Caption | *Calling*, then *Contact in progress*, then *Logged* (or *Abandoned*, *No reply*, *In another contact*) |
 | Callsign and need tag | Who you are working, and why you wanted them |
-| Subline | Name from QRZ (once the lookup arrives), country or state, distance |
+| Subline | Name from the callsign lookup (once it arrives), country or state, distance |
 | **You sent** / **You received** | The signal reports, as they are exchanged |
 | **Resend** | Sends the current step again in your next slot. ++ctrl+r++ |
 | **Log now** | Logs the contact as it stands. Enabled once both reports are exchanged. ++ctrl+l++ |

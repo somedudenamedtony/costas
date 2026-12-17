@@ -21,8 +21,8 @@ do a state or grid on an any-band entry.
 
 ## Where Costas looks
 
-- **Your own decodes**, on the band you are on. Every kind of entry is matched here. States come from QRZ lookups, so
-  a state entry needs QRZ lookups set up.
+- **Your own decodes**, on the band you are on. Every kind of entry is matched here. States come from callsign lookups (free for US
+  calls), so a state entry needs lookups turned on.
 - **Every other band, through PSK Reporter.** Countries and calls on your list are followed in PSK Reporter's live
   feed. A report counts only when a receiver within 1,000 km (about 620 miles) of you heard the station in the last
   15 minutes, so the station is likely workable from your area. Reports in FT8, FT4, PSK31, PSK63 and RTTY count. Change the distance in Settings. This needs the live

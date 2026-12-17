@@ -32,6 +32,9 @@ public sealed class AppSettings
     /// <summary>QRZ.</summary>
     public QrzOptions Qrz { get; set; } = new();
 
+    /// <summary>Where callsign lookups come from (free, QRZ or off).</summary>
+    public CallsignLookupOptions Lookup { get; set; } = new();
+
     /// <summary>LoTW.</summary>
     public LotwOptions Lotw { get; set; } = new();
 

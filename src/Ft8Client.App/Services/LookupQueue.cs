@@ -11,7 +11,7 @@ using Ft8Client.Core.Messages;
 namespace Ft8Client.App.Services;
 
 /// <summary>
-/// Which calls still need a QRZ lookup, in order. A call is asked about once per run: once it is settled (found, not
+/// Which calls still need a callsign lookup, in order. A call is asked about once per run: once it is settled (found, not
 /// found, or read from the cache) it is never queued again, and a failed lookup waits before it may be queued again.
 /// Thread-safe.
 /// </summary>
@@ -100,6 +100,21 @@ public sealed class LookupQueue(int capacity = 40)
             _pending.Clear();
             _nodes.Clear();
             _retryAfter.Clear();
+        }
+    }
+
+    /// <summary>
+    /// Forgets everything, settled answers too, so every call may be asked about again: the lookup source or its login
+    /// changed, and a call one service could not answer may be in another.
+    /// </summary>
+    public void Reset()
+    {
+        lock (_gate)
+        {
+            _pending.Clear();
+            _nodes.Clear();
+            _retryAfter.Clear();
+            _settled.Clear();
         }
     }
 

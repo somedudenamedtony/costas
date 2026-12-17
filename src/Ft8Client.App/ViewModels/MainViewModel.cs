@@ -744,6 +744,9 @@ public sealed partial class MainViewModel : ObservableObject, IOperateCommands, 
         lights.Add(Indicator(Loc.N("Audio"), s, ServiceNames.Audio));
         lights.Add(Indicator("QRZ", s, ServiceNames.Qrz));
         lights.Add(Indicator("eQSL", s, ServiceNames.Eqsl));
+        // Callsign lookups (free, HamQTH or QRZ): shown once they have run, hidden while turned off.
+        if (s.Services.TryGetValue(ServiceNames.Lookup, out var lookup) && lookup.Health != ServiceHealth.Off)
+            lights.Add(Indicator(Loc.N("Lookups"), s, ServiceNames.Lookup));
         // Shown only once set up: most operators have no Wavelog or Cloudlog site.
         if (s.Services.TryGetValue(ServiceNames.Cloudlog, out var logbook) && logbook.Health != ServiceHealth.Off)
             lights.Add(Indicator(Loc.N("Wavelog/Cloudlog"), s, ServiceNames.Cloudlog));

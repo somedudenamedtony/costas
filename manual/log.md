@@ -81,7 +81,7 @@ To log each contact into DXKeeper as you make it, with no export at all, connect
 ## What Costas logs
 
 Call, date and time on and off, band, frequency, mode (FT8 or FT4), reports sent and received, their grid, your grid
-and callsign, your power, the name, state and country from QRZ lookups when available, and a comment in the form
+and callsign, your power, the name, state and country from callsign lookups when available, and a comment in the form
 other FT8 loggers use (`FT8 Sent: -01 Rcvd: -13`). Power comes from the radio when
 it can report its power setting; otherwise from **Settings › Station › Power (watts)**. With **Settings › Contacts › Logging › Add the radio's power and SWR to the comment** on, the comment also ends with
 the power and SWR your radio reported while you sent (`FT8 Sent: -01 Rcvd: -13 Pwr: 50W SWR: 1.2`).

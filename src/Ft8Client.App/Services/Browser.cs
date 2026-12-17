@@ -16,6 +16,12 @@ public static class Browser
     /// <summary>The QRZ Logbook, where the logbook's API key is shown (its Settings).</summary>
     public const string QrzLogbook = "https://logbook.qrz.com/";
 
+    /// <summary>QRZ's subscription plans (the XML Logbook Data subscription QRZ lookups need).</summary>
+    public const string QrzSubscriptions = "https://shop.qrz.com/collections/subscriptions";
+
+    /// <summary>HamQTH sign-up, for free lookups outside the US.</summary>
+    public const string HamQthRegister = "https://www.hamqth.com/register";
+
     /// <summary>Opens an https link; anything else is ignored.</summary>
     public static void Open(string url)
     {

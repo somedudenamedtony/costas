@@ -139,6 +139,13 @@ public sealed partial class SettingsViewModel : ObservableObject
         SyncMinutes = s.Qrz.SyncMinutes.ToString(CultureInfo.InvariantCulture);
         QrzUser = host.Secrets.Get(SecretNames.QrzUsername) ?? string.Empty;
         QrzPassword = host.Secrets.Get(SecretNames.QrzPassword) ?? string.Empty;
+        HamQthUser = host.Secrets.Get(SecretNames.HamQthUsername) ?? string.Empty;
+        HamQthPassword = host.Secrets.Get(SecretNames.HamQthPassword) ?? string.Empty;
+        _loadedLookupSource = host.Qrz.EffectiveSource();
+        LookupFree = _loadedLookupSource == CallsignLookupOptions.Free;
+        LookupQrz = _loadedLookupSource == CallsignLookupOptions.Qrz;
+        LookupOff = _loadedLookupSource == CallsignLookupOptions.Off;
+        _loadedLookup = LookupFingerprint();
         ShowEqsl(active);
         RefreshEqslInbox();
         FeedEnabled = s.PskReporter.FeedEnabled;
@@ -257,6 +264,62 @@ public sealed partial class SettingsViewModel : ObservableObject
         var (_, msg) = await _host.Qrz.TestLookupAsync(QrzUser.Trim(), QrzPassword, CancellationToken.None);
         LookupStatus = msg;
     }
+
+    /// <summary>Result of the HamQTH "Test login".</summary>
+    [ObservableProperty]
+    public partial string HamQthStatus { get; set; } = string.Empty;
+
+    /// <summary>Tests the HamQTH callsign and password (or API key) used for free lookups outside the US.</summary>
+    [RelayCommand]
+    private async Task TestHamQth()
+    {
+        if (string.IsNullOrWhiteSpace(HamQthPassword) || (string.IsNullOrWhiteSpace(HamQthUser) && !Integrations.Lookup.HamQthClient.IsApiKey(HamQthPassword)))
+        {
+            HamQthStatus = Loc.T("Enter your HamQTH callsign and password, or an API key, first.");
+            return;
+        }
+        HamQthStatus = Loc.T("Testing…");
+        var (_, msg) = await _host.Qrz.TestHamQthAsync(HamQthUser.Trim().ToUpperInvariant(), HamQthPassword.Trim(), CancellationToken.None);
+        HamQthStatus = msg;
+    }
+
+    /// <summary>Opens HamQTH's sign-up page.</summary>
+    [RelayCommand]
+    private static void OpenHamQth() => Services.Browser.Open(Services.Browser.HamQthRegister);
+
+    /// <summary>Opens QRZ's subscription plans.</summary>
+    [RelayCommand]
+    private static void OpenQrzSubscriptions() => Services.Browser.Open(Services.Browser.QrzSubscriptions);
+
+    /// <summary>Free lookup (callook.info, plus HamQTH when its login is set) picked.</summary>
+    [ObservableProperty]
+    public partial bool LookupFree { get; set; }
+
+    /// <summary>QRZ lookups (paid XML subscription) picked.</summary>
+    [ObservableProperty]
+    public partial bool LookupQrz { get; set; }
+
+    /// <summary>Lookups turned off.</summary>
+    [ObservableProperty]
+    public partial bool LookupOff { get; set; }
+
+    /// <summary>HamQTH callsign, for free lookups outside the US.</summary>
+    [ObservableProperty]
+    public partial string HamQthUser { get; set; }
+
+    /// <summary>HamQTH password or API key.</summary>
+    [ObservableProperty]
+    public partial string HamQthPassword { get; set; }
+
+    private string _loadedLookupSource;
+    private string _loadedLookup;
+
+    /// <summary>The lookup source picked on the Callsign lookup page.</summary>
+    public string LookupSource => LookupQrz ? CallsignLookupOptions.Qrz : LookupOff ? CallsignLookupOptions.Off : CallsignLookupOptions.Free;
+
+    // What decides which calls are looked up where: a change forgets remembered misses so they are asked again.
+    private string LookupFingerprint() =>
+        string.Join('\u001f', LookupSource, QrzUser.Trim(), QrzPassword, HamQthUser.Trim().ToUpperInvariant(), HamQthPassword.Trim());
 
     /// <summary>Opens the QRZ Logbook, where the API key is shown.</summary>
     [RelayCommand]
@@ -1451,6 +1514,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>Index of the Mobile connection page.</summary>
     public const int MobilePage = 8;
 
+    /// <summary>The Callsign lookup page (last in the XAML).</summary>
+    public const int LookupPage = 18;
+
     [RelayCommand]
     private void AddRemoteUser()
     {
@@ -1989,6 +2055,12 @@ public sealed partial class SettingsViewModel : ObservableObject
             SelectedPage = KeyboardPage;
             return false;
         }
+        if (LookupQrz && (string.IsNullOrWhiteSpace(QrzUser) || string.IsNullOrEmpty(QrzPassword)))
+        {
+            Message = Loc.T("Enter your QRZ username and password for QRZ lookups, or pick the free lookup (Callsign lookup page).");
+            SelectedPage = LookupPage;
+            return false;
+        }
         if ((RemoteUsersCheck(RemoteSignIn, RemoteUsers) ?? ProxyAddressCheck(RemoteProxyAddress)) is { } remoteProblem)
         {
             Message = remoteProblem;
@@ -2094,6 +2166,8 @@ public sealed partial class SettingsViewModel : ObservableObject
             s.Operating.CorrectClock = CorrectClock;
             s.Qrz.LogbookEnabled = LogbookEnabled;
             s.Qrz.LookupEnabled = !string.IsNullOrWhiteSpace(QrzUser) && !string.IsNullOrEmpty(QrzPassword);
+            // Stored once the operator changed it, so older settings keep following the saved QRZ login until then.
+            if (s.Lookup.Source is not null || LookupSource != _loadedLookupSource) s.Lookup.Source = LookupSource;
             s.Qrz.UploadOnComplete = UploadOnComplete;
             s.Qrz.SyncMinutes = Int(SyncMinutes, 5, 1440, 15);
             s.PskReporter.FeedEnabled = FeedEnabled;
@@ -2185,6 +2259,14 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
         Set(SecretNames.QrzUsername, QrzUser.Trim());
         Set(SecretNames.QrzPassword, QrzPassword);
+        Set(SecretNames.HamQthUsername, HamQthUser.Trim().ToUpperInvariant());
+        Set(SecretNames.HamQthPassword, HamQthPassword.Trim());
+        if (LookupFingerprint() is var lookup && lookup != _loadedLookup)
+        {
+            _loadedLookup = lookup;
+            _loadedLookupSource = LookupSource;
+            _host.Qrz.LookupSettingsChanged();
+        }
         _host.TxLevel.Apply();
         _host.RebuildLogIndex();
         // Another profile may use another radio or audio device. A new Hamlib folder is where rigctld is found: Setup

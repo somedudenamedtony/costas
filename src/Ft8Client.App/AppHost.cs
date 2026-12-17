@@ -566,7 +566,7 @@ public sealed class AppHost : IAsyncDisposable
         _loop = new SlotLoop(SlotClock, Transmitter);
         _loop.Start();
 
-        Qrz = new QrzService(Session, Settings, Secrets, Qsos, Uploads, SyncState, Cache, Countries, Clock);
+        Qrz = new QrzService(Session, Settings, Secrets, Qsos, Uploads, SyncState, Cache, Countries, Clock, freeLookups: !Simulating);
         Qrz.LogChanged += RebuildLogIndex;
         Qrz.Start();
         Eqsl = new EqslService(Session, Settings, Secrets, Qsos, Uploads, EqslInbox, SyncState, Clock, uploadsAllowed: !Simulating);
