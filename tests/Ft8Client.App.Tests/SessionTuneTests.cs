@@ -52,6 +52,40 @@ public class SessionTuneTests
     }
 
     [Theory]
+    [InlineData("Rig")]
+    [InlineData("Fake It")]
+    public async Task Split_Ft4NormalCompletion_RestoresReceiveState(string operation)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var guard = new TxGuardInput("20m", 14_074_000, 0, 2, null, true) { SplitOperation = operation };
+        var tx = _tx.Prepare(new(_clock.UtcNow, "CQ W7LIT DN40", null, null), Mode.Ft4, 500, guard, out var why);
+        why.Should().BeNull();
+        _tx.BeginLate(tx!, TimeSpan.Zero).Should().BeTrue();
+        _tx.Poll();
+        _rig.Ptt.Should().BeTrue();
+        _clock.Advance(TimeSpan.FromSeconds(8));
+        _tx.Poll();
+        var state = await _rig.GetStateAsync(ct);
+        state.Ptt.Should().BeFalse();
+        state.Split.Should().BeFalse();
+        state.FrequencyHz.Should().Be(14_074_000);
+    }
+
+    [Fact]
+    public async Task Split_DialChangedAfterPreparation_DoesNotKeyOrRetune()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var guard = new TxGuardInput("20m", 14_074_000, 0, 2, null, true) { SplitOperation = "Fake It" };
+        var tx = _tx.Prepare(new(_clock.UtcNow, "CQ W7LIT DN40", null, null), Mode.Ft8, 500, guard, out var why);
+        why.Should().BeNull();
+        await _rig.SetFrequencyAsync(14_080_000, ct);
+        _tx.BeginLate(tx!, TimeSpan.Zero);
+        _tx.Poll();
+        _rig.PttLog.Should().NotContain(p => p.On);
+        (await _rig.GetStateAsync(ct)).FrequencyHz.Should().Be(14_080_000);
+    }
+
+    [Theory]
     [InlineData("None", 500, 14074000, false)]
     [InlineData("Fake It", 500, 14073000, false)]
     [InlineData("Fake It", 2799, 14075000, false)]

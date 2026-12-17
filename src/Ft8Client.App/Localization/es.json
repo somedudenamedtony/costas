@@ -2452,5 +2452,15 @@
  "Unpin {0}": "Soltar {0}",
  "Pin {0} at the top of the list, so it stays in one place while it is busy or quiet. Pinning never transmits.": "Fijar {0} arriba en la lista, para que se quede en un solo sitio aunque esté ocupada o en silencio. Fijar nunca transmite.",
  "Pinned stations stay here, busy or quiet, until you unpin them, log a contact with them or change band. Pinning never transmits.": "Las estaciones fijadas se quedan aquí, ocupadas o en silencio, hasta que las suelte, registre un contacto con ellas o cambie de banda. Fijar nunca transmite.",
- "You have pinned {0} stations already. Unpin one to pin {1}.": "Ya tiene {0} estaciones fijadas. Suelte una para fijar {1}."
+ "You have pinned {0} stations already. Unpin one to pin {1}.": "Ya tiene {0} estaciones fijadas. Suelte una para fijar {1}.",
+ "Check the dial and turn off PTT and split before transmitting.": "Compruebe la frecuencia y desactive PTT y split antes de transmitir.",
+ "FT8 and FT4 only. Rig uses VFO B for transmit. Fake It temporarily retunes the dial. Both require CAT and keep transmit audio near 1500–2000 Hz. Leave radio split off.": "Solo FT8 y FT4. Equipo usa el VFO B para transmitir. Fake It cambia temporalmente la frecuencia. Ambos requieren CAT y mantienen el audio de transmisión entre 1500 y 2000 Hz. Deje el split del equipo desactivado.",
+ "Fake It": "Fake It",
+ "None": "Ninguna",
+ "Previous split operation has not finished.": "La operación de split anterior no ha terminado.",
+ "Radio did not confirm split.": "El equipo no confirmó el split.",
+ "Radio did not confirm the transmit dial.": "El equipo no confirmó la frecuencia de transmisión.",
+ "Rig": "Equipo",
+ "Split operation": "Operación en split",
+ "Split operation requires CAT. Select None for VOX.": "El split requiere CAT. Seleccione Ninguna para VOX."
 }

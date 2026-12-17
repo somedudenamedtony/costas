@@ -2452,5 +2452,15 @@
  "Unpin {0}": "{0} lösen",
  "Pin {0} at the top of the list, so it stays in one place while it is busy or quiet. Pinning never transmits.": "{0} oben in der Liste anheften, damit die Station an einer Stelle bleibt, auch wenn sie beschäftigt oder still ist. Anheften sendet nie.",
  "Pinned stations stay here, busy or quiet, until you unpin them, log a contact with them or change band. Pinning never transmits.": "Angeheftete Stationen bleiben hier, ob beschäftigt oder still, bis Sie sie lösen, eine Verbindung mit ihnen loggen oder das Band wechseln. Anheften sendet nie.",
- "You have pinned {0} stations already. Unpin one to pin {1}.": "Sie haben bereits {0} Stationen angeheftet. Lösen Sie eine, um {1} anzuheften."
+ "You have pinned {0} stations already. Unpin one to pin {1}.": "Sie haben bereits {0} Stationen angeheftet. Lösen Sie eine, um {1} anzuheften.",
+ "Check the dial and turn off PTT and split before transmitting.": "Vor dem Senden Frequenz prüfen und PTT und Split ausschalten.",
+ "FT8 and FT4 only. Rig uses VFO B for transmit. Fake It temporarily retunes the dial. Both require CAT and keep transmit audio near 1500–2000 Hz. Leave radio split off.": "Nur FT8 und FT4. „Funkgerät“ sendet über VFO B. „Fake It“ ändert vorübergehend die Frequenz. Beide benötigen CAT und halten den Sendeton bei 1500–2000 Hz. Split am Funkgerät ausgeschaltet lassen.",
+ "Fake It": "Fake It",
+ "None": "Keine",
+ "Previous split operation has not finished.": "Der vorherige Split-Vorgang läuft noch.",
+ "Radio did not confirm split.": "Das Funkgerät hat Split nicht bestätigt.",
+ "Radio did not confirm the transmit dial.": "Das Funkgerät hat die Sendefrequenz nicht bestätigt.",
+ "Rig": "Funkgerät",
+ "Split operation": "Split-Betrieb",
+ "Split operation requires CAT. Select None for VOX.": "Split-Betrieb erfordert CAT. Für VOX „Keine“ wählen."
 }

@@ -2452,5 +2452,15 @@
  "Unpin {0}": "{0} losmaken",
  "Pin {0} at the top of the list, so it stays in one place while it is busy or quiet. Pinning never transmits.": "{0} bovenaan de lijst vastzetten, zodat het station op één plek blijft als het bezig of stil is. Vastzetten zendt nooit.",
  "Pinned stations stay here, busy or quiet, until you unpin them, log a contact with them or change band. Pinning never transmits.": "Vastgezette stations blijven hier staan, bezig of stil, tot u ze losmaakt, een verbinding met ze logt of van band wisselt. Vastzetten zendt nooit.",
- "You have pinned {0} stations already. Unpin one to pin {1}.": "U hebt al {0} stations vastgezet. Maak er één los om {1} vast te zetten."
+ "You have pinned {0} stations already. Unpin one to pin {1}.": "U hebt al {0} stations vastgezet. Maak er één los om {1} vast te zetten.",
+ "Check the dial and turn off PTT and split before transmitting.": "Controleer de frequentie en schakel PTT en split uit voordat u zendt.",
+ "FT8 and FT4 only. Rig uses VFO B for transmit. Fake It temporarily retunes the dial. Both require CAT and keep transmit audio near 1500–2000 Hz. Leave radio split off.": "Alleen FT8 en FT4. Transceiver gebruikt VFO B om te zenden. Fake It wijzigt tijdelijk de frequentie. Beide vereisen CAT en houden de zendtoon tussen 1500 en 2000 Hz. Laat split op de transceiver uit.",
+ "Fake It": "Fake It",
+ "None": "Geen",
+ "Previous split operation has not finished.": "De vorige splitbewerking is nog bezig.",
+ "Radio did not confirm split.": "De transceiver heeft split niet bevestigd.",
+ "Radio did not confirm the transmit dial.": "De transceiver heeft de zendfrequentie niet bevestigd.",
+ "Rig": "Transceiver",
+ "Split operation": "Splitbedrijf",
+ "Split operation requires CAT. Select None for VOX.": "Splitbedrijf vereist CAT. Kies Geen voor VOX."
 }
