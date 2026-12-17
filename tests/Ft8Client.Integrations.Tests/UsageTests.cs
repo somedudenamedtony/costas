@@ -41,7 +41,10 @@ public class UsageTests
         public Rig(bool withClient = true)
         {
             var client = withClient ? new AptabaseClient(new HttpClient(Server), Key) : null;
-            Reporter = new UsageReporter(client, () => Allowed, () => Now, () => Online, (name, _) => Mirrored.Add(name));
+            Reporter = new UsageReporter(client, () => Allowed, () => Now, () => Online, (name, _) =>
+            {
+                lock (Mirrored) Mirrored.Add(name);
+            });
         }
     }
 

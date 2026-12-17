@@ -517,6 +517,11 @@ public partial class MainWindow : Window
             "diagnostics" => new DiagnosticsWindow { DataContext = new DiagnosticsViewModel(vm.Host) },
             "shortcuts" => new ShortcutsWindow(),
             "feedback" => NewFeedbackWindow(vm.Host),
+            "radios" => new RadiosWindow
+            {
+                DataContext = new RadiosViewModel(vm.Host.Radios, vm.Host.RadioName, () => vm.Host.Settings.Current, vm.Host.Secrets,
+                    vm.Host.PlatformSecrets, r => RadioLauncher.Start(r, vm.Host.Args.Home)),
+            },
             _ => new AboutWindow(vm.Host.Settings, vm.Host.Updates, vm.Update),
         };
         w.ShowDialog(this);

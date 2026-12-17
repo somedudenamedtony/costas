@@ -243,6 +243,7 @@
               <Separator />
               <MenuItem Header="{l:Tr 'Settings'}" Command="{Binding OpenCommand}" CommandParameter="settings" />
               <MenuItem Header="{l:Tr 'Station setup'}" Command="{Binding OpenCommand}" CommandParameter="setup" />
+              <MenuItem Header="{l:Tr 'Radios…'}" Command="{Binding OpenCommand}" CommandParameter="radios" />
               <MenuItem Header="{l:Tr 'Diagnostics'}" Command="{Binding OpenCommand}" CommandParameter="diagnostics" />
               <MenuItem Header="{l:Tr 'Keyboard shortcuts'}" Command="{Binding OpenCommand}" CommandParameter="shortcuts" />
               <MenuItem Header="{l:Tr 'Report a problem…'}" Command="{Binding OpenCommand}" CommandParameter="feedback" />

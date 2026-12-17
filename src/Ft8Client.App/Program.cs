@@ -41,6 +41,12 @@ internal static class Program
             // The running copy has been asked to come to the front; nothing was opened here.
             return 0;
         }
+        catch (RadioNameException ex)
+        {
+            // A hand-made shortcut with a name that cannot be a folder: nothing was opened, and it is not a crash.
+            Console.Error.WriteLine(ex.Message);
+            return 2;
+        }
         catch (Exception ex)
         {
             Log.Fatal(ex, "Unhandled exception");

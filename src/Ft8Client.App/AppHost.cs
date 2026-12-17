@@ -28,6 +28,7 @@ using Ft8Client.Data.Database;
 using Ft8Client.Data.Log;
 using Ft8Client.Data.Neighbours;
 using Ft8Client.Data.Reference;
+using Ft8Client.Data.Radios;
 using Ft8Client.Data.Secrets;
 using Ft8Client.Data.Settings;
 using Ft8Client.Decoding;
@@ -116,7 +117,9 @@ public sealed class AppHost : IAsyncDisposable
         CorrectedClock = new CorrectedClock(SystemClock.Instance);
         Clock = CorrectedClock;
         Guard = new ChildProcessGuard();
-        Secrets = args.Secrets ?? SecretStoreFactory.Create();
+        PlatformSecrets = args.Secrets ?? SecretStoreFactory.Create();
+        // Each radio window has its own saved logins; the main radio keeps the names it always had.
+        Secrets = args.Radio is { } radio ? new RadioSecretStore(PlatformSecrets, radio) : PlatformSecrets;
         Database = new SqliteDatabase(paths.Database);
         Qsos = new QsoRepository(Database);
         Uploads = new UploadQueueRepository(Database);
@@ -152,6 +155,21 @@ public sealed class AppHost : IAsyncDisposable
 
     /// <summary>Credential store.</summary>
     public ISecretStore Secrets { get; }
+
+    /// <summary>The whole credential store, every radio's logins (<see cref="Secrets"/> is this radio's own).</summary>
+    public ISecretStore PlatformSecrets { get; }
+
+    /// <summary>Where every radio window keeps its data; this one's is <see cref="Paths"/>.</summary>
+    public RadioFolders Radios { get; private init; } = null!;
+
+    /// <summary>The radio this window runs, or null for the main radio.</summary>
+    public string? RadioName => Args.Radio;
+
+    /// <summary>
+    /// True once another radio window asked this one to close so it can update: the radio stays on (as for this window's
+    /// own update), since Costas reopens straight after.
+    /// </summary>
+    public bool ClosingForUpdate { get; set; }
 
     /// <summary>Database.</summary>
     public SqliteDatabase Database { get; }
@@ -358,14 +376,25 @@ public sealed class AppHost : IAsyncDisposable
     /// <summary>This copy's hold on the data folder; released last on shutdown.</summary>
     public SingleInstance? Instance { get; private init; }
 
-    /// <summary>Builds everything and starts receiving. Throws <see cref="AlreadyRunningException"/> if another copy has the data folder.</summary>
+    /// <summary>
+    /// Builds everything and starts receiving. Throws <see cref="AlreadyRunningException"/> if another copy has the data
+    /// folder, and <see cref="RadioNameException"/> when <c>--radio</c> gives a name that is not allowed.
+    /// </summary>
     public static async Task<AppHost> StartAsync(CommandLine args)
     {
-        var paths = args.Home is null ? AppPaths.Default() : new AppPaths(args.Home);
+        var folders = new RadioFolders(args.Home ?? AppPaths.Default().Root);
+        // Another radio runs from its own folder under the main one; a name typed in a shortcut in other letter case
+        // opens the radio that is there.
+        if (args.Radio is { } wanted)
+        {
+            if (RadioNames.Problem(wanted) is { } problem) throw new RadioNameException(wanted, problem);
+            args = args with { Radio = folders.Find(wanted) ?? wanted };
+        }
+        var paths = new AppPaths(folders.RootFor(args.Radio));
         // Builds from before the rename to Costas kept their data under the old name: bring it across once.
         string? migrated = null;
         Exception? migrationError = null;
-        if (args.Home is null && !AppPaths.RootFromEnvironment)
+        if (args.Home is null && args.Radio is null && !AppPaths.RootFromEnvironment)
         {
             try
             {
@@ -396,7 +425,7 @@ public sealed class AppHost : IAsyncDisposable
         // once the host has read its plan; until then the command line says.
         AppHost? started = null;
         var crashes = StartCrashReports(paths, settings, () => started?.Simulating ?? args.SimulateFolder is not null);
-        var host = new AppHost(args, paths, settings) { Crashes = crashes, Instance = instance };
+        var host = new AppHost(args, paths, settings) { Crashes = crashes, Instance = instance, Radios = folders };
         started = host;
         await host.InitializeAsync().ConfigureAwait(false);
         return host;
@@ -624,7 +653,7 @@ public sealed class AppHost : IAsyncDisposable
             ? foxVerify.CheckAsync(sig, slot, _cts.Token)
             : Task.FromResult(Core.Stations.FoxCheck.None);
 
-        Updates = new UpdateService(Settings, Path.Combine(Paths.Temp, "updates"), Paths.Logs);
+        Updates = new UpdateService(Settings, Path.Combine(Paths.Temp, "updates"), Paths.Logs) { RestartArgs = RadioLauncher.Arguments(Args.Radio, Args.Home) };
         Updates.Start();
 
         StartUsage(log);
@@ -1795,7 +1824,7 @@ public sealed class AppHost : IAsyncDisposable
     /// </summary>
     internal async Task<bool> PowerOffOnExitAsync()
     {
-        if (Simulating || !Settings.Current.Profile.Rig.PowerOffAtClose || Updates is { Applying: true } || _rig is not RigctldRig rig) return false;
+        if (Simulating || !Settings.Current.Profile.Rig.PowerOffAtClose || Updates is { Applying: true } || ClosingForUpdate || _rig is not RigctldRig rig) return false;
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         var off = await rig.PowerOffAsync(cts.Token).ConfigureAwait(false);
         if (off) Log.Information("Switched the radio off on exit");

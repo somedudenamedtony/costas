@@ -24,6 +24,7 @@ public sealed partial class UpdateBarViewModel : ObservableObject
     private readonly Action _shutdown;
     private readonly Func<string, Task<Process?>>? _showSplash;
     private readonly Action<string, IReadOnlyDictionary<string, object>?>? _track;
+    private readonly Func<UpdateHandOff>? _handOff;
 
     /// <summary>
     /// Creates the bar. <paramref name="busyOnAir"/> is true while transmitting or in a contact. <paramref name="showSplash"/>
@@ -31,9 +32,10 @@ public sealed partial class UpdateBarViewModel : ObservableObject
     /// </summary>
     /// <paramref name="track"/> records usage events (update started or failed).
     public UpdateBarViewModel(UpdateService updates, Func<bool> busyOnAir, Action shutdown, Func<string, Task<Process?>>? showSplash = null,
-                              Action<string, IReadOnlyDictionary<string, object>?>? track = null)
+                              Action<string, IReadOnlyDictionary<string, object>?>? track = null, Func<UpdateHandOff>? handOff = null)
     {
         _track = track;
+        _handOff = handOff;
         _updates = updates;
         _busyOnAir = busyOnAir;
         _shutdown = shutdown;
@@ -132,6 +134,8 @@ public sealed partial class UpdateBarViewModel : ObservableObject
         }
         Busy = true;
         var stage = "download";
+        var handOff = _handOff?.Invoke();
+        var applied = false;
         try
         {
             var progress = new Progress<double>(p => Detail = Loc.F("Downloading… {0:P0}", p));
@@ -141,6 +145,7 @@ public sealed partial class UpdateBarViewModel : ObservableObject
                 Detail = Loc.T("Downloaded. Finish the contact, then press Update again.");
                 return;
             }
+            if (!await HandOffAsync(handOff)) return;
             Detail = Loc.T("Updating; Costas will reopen when the update has installed…");
             stage = "apply";
             // The splash stays up from here until the new Costas is on screen, so the app does not just vanish.
@@ -150,6 +155,7 @@ public sealed partial class UpdateBarViewModel : ObservableObject
             try
             {
                 _updates.ApplyAndReopen(path);
+                applied = true;
             }
             catch
             {
@@ -163,6 +169,8 @@ public sealed partial class UpdateBarViewModel : ObservableObject
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or InvalidDataException
                                        or InvalidOperationException or System.ComponentModel.Win32Exception)
         {
+            // The other radio windows closed for an update that is not happening: open them again now.
+            if (!applied) handOff?.Undo();
             Detail = Loc.F("Update failed: {0}", ex.Message);
             _track?.Invoke("update_failed", new Dictionary<string, object> { ["stage"] = stage, ["install"] = _updates.InstallKind, ["channel"] = _updates.ChannelName });
         }
@@ -170,6 +178,23 @@ public sealed partial class UpdateBarViewModel : ObservableObject
         {
             Busy = false;
         }
+    }
+
+    /// <summary>
+    /// The other radio windows run from the same program files, which the update replaces, so they close first. False,
+    /// with the reason on the bar, when one stays open (on the air, or not answering); the update then waits.
+    /// </summary>
+    internal async Task<bool> HandOffAsync(UpdateHandOff? handOff)
+    {
+        if (handOff is null) return true;
+        Detail = Loc.T("Closing the other radio windows…");
+        if (await handOff.CloseOthersAsync() is { } blocked)
+        {
+            Detail = blocked;
+            return false;
+        }
+        handOff.SaveReopenList();
+        return true;
     }
 
     private void Track(string name, string kind) =>

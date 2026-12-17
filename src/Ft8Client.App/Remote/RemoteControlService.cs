@@ -14,6 +14,7 @@ using Ft8Client.Core.Remote;
 using Ft8Client.Core.Time;
 using Ft8Client.Data.Secrets;
 using Ft8Client.Data.Settings;
+using Ft8Client.App.Localization;
 using Serilog;
 
 namespace Ft8Client.App.Remote;
@@ -85,6 +86,15 @@ public sealed class RemoteControlService : IAsyncDisposable
     /// <summary>Why the page is not being served although it is on (port taken), or null.</summary>
     public string? Problem { get; private set; }
 
+    /// <summary>How many ports, from the one in Settings up, are tried before the page gives up.</summary>
+    public const int PortsTried = 10;
+
+    /// <summary>The port the page is served on while running; another than Settings' when that one was in use.</summary>
+    public int? ListeningPort { get; private set; }
+
+    /// <summary>Says the page moved to another port because the one in Settings was in use, or null.</summary>
+    public string? PortNote { get; private set; }
+
     /// <summary>Number of phones connected now.</summary>
     public int Connected => _server?.Connected ?? 0;
 
@@ -121,7 +131,7 @@ public sealed class RemoteControlService : IAsyncDisposable
 
     private List<string> Addresses(bool away)
     {
-        var port = _settings.Current.Remote.Port;
+        var port = ListeningPort ?? _settings.Current.Remote.Port;
         try
         {
             return [.. NetworkInterface.GetAllNetworkInterfaces()
@@ -148,6 +158,7 @@ public sealed class RemoteControlService : IAsyncDisposable
         await _switch.WaitAsync().ConfigureAwait(false);
         try
         {
+            // A moved page stays where it is until the port setting changes or Costas restarts, so phones stay connected.
             if (_running == (o.Enabled, o.Port) && (Running || !o.Enabled)) return;
             if (_server is not null)
             {
@@ -158,25 +169,41 @@ public sealed class RemoteControlService : IAsyncDisposable
             }
             _running = (o.Enabled, o.Port);
             Problem = null;
+            ListeningPort = null;
+            PortNote = null;
             if (o.Enabled && o.Port is < 1024 or > 65535)
             {
                 Problem = $"Port {o.Port} cannot be used. Choose a port from 1024 to 65535.";
             }
             else if (o.Enabled)
             {
-                var server = new RemoteServer(Control, StateFor,
-                    () => System.Net.IPAddress.TryParse(_settings.Current.Remote.TrustedProxy?.Trim(), out var a) ? a : null);
-                server.LoopbackNoticed += () => Changed?.Invoke();
-                server.Usage += (name, props) => Usage?.Invoke(name, props);
-                try
+                // A port taken by another program, or by another radio window, moves the page up to the next free one.
+                for (var i = 0; i < PortsTried && o.Port + i <= 65535; i++)
                 {
-                    await server.StartAsync(o.Port).ConfigureAwait(false);
-                    _server = server;
-                }
-                catch (IOException ex)
-                {
-                    Log.Warning(ex, "Remote page could not start");
-                    Problem = ex.Message;
+                    var port = o.Port + i;
+                    var server = NewServer();
+                    try
+                    {
+                        await server.StartAsync(port).ConfigureAwait(false);
+                        _server = server;
+                        ListeningPort = port;
+                        Problem = null;
+                        if (i > 0)
+                        {
+                            PortNote = Loc.F("Port {0} is in use by another program (perhaps another radio window), so the page is on port {1}.", o.Port, port);
+                            Log.Information("Remote page port {Wanted} is in use; using {Port}", o.Port, port);
+                        }
+                        break;
+                    }
+                    catch (IOException ex)
+                    {
+                        if (i == 0)
+                        {
+                            Log.Warning(ex, "Remote page could not start on port {Port}", port);
+                            Problem = ex.Message;
+                        }
+                        await server.DisposeAsync().ConfigureAwait(false);
+                    }
                 }
             }
         }
@@ -185,6 +212,15 @@ public sealed class RemoteControlService : IAsyncDisposable
             _switch.Release();
         }
         Changed?.Invoke();
+    }
+
+    private RemoteServer NewServer()
+    {
+        var server = new RemoteServer(Control, StateFor,
+            () => System.Net.IPAddress.TryParse(_settings.Current.Remote.TrustedProxy?.Trim(), out var a) ? a : null);
+        server.LoopbackNoticed += () => Changed?.Invoke();
+        server.Usage += (name, props) => Usage?.Invoke(name, props);
+        return server;
     }
 
     private RemoteState StateFor(string deviceId)
