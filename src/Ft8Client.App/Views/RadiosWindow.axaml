@@ -1,0 +1,45 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:l="using:Ft8Client.App.Localization"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Ft8Client.App.ViewModels"
+        x:Class="Ft8Client.App.Views.RadiosWindow"
+        Icon="/Assets/costas.ico"
+        x:DataType="vm:RadiosViewModel"
+        Title="{l:Tr 'Radios'}" Width="560" SizeToContent="Height" CanResize="False" WindowStartupLocation="CenterOwner">
+  <StackPanel Margin="22,18" Spacing="10">
+    <TextBlock Text="{l:Tr 'Radios'}" FontSize="20" FontWeight="SemiBold" />
+    <TextBlock Classes="secondary" TextWrapping="Wrap"
+               Text="{l:Tr 'Run a second radio, such as a VHF/UHF rig beside your HF one, in its own Costas window. Each radio has its own settings, log, sound devices and saved logins.'}" />
+    <Border BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" BorderThickness="1" CornerRadius="6" Padding="14,6">
+      <ItemsControl ItemsSource="{Binding Rows}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:RadioRow">
+            <Grid ColumnDefinitions="*,120,90" Margin="0,4">
+              <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="1" Text="{Binding State}" Classes="secondary" VerticalAlignment="Center" />
+              <Button Grid.Column="2" Content="{Binding Action}" IsVisible="{Binding HasAction}" HorizontalAlignment="Right"
+                      Command="{Binding $parent[ItemsControl].((vm:RadiosViewModel)DataContext).OpenRadioCommand}" CommandParameter="{Binding}"
+                      AutomationProperties.Name="{Binding Name}" />
+            </Grid>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </Border>
+    <TextBlock Text="{l:Tr 'Add a radio'}" FontWeight="SemiBold" Margin="0,8,0,0" />
+    <StackPanel Orientation="Horizontal" Spacing="8">
+      <TextBox x:Name="NameBox" Text="{Binding NewName}" Width="220" MaxLength="32" Watermark="{l:Tr 'Name, such as IC-9700'}"
+               AutomationProperties.Name="{l:Tr 'New radio name'}" />
+      <Button Content="{l:Tr 'Add and open'}" Classes="accent" Command="{Binding CreateCommand}" IsDefault="True" />
+    </StackPanel>
+    <CheckBox IsChecked="{Binding CopyFromThis}" Content="{l:Tr 'Start from this window: callsign, grid, logbooks and logins (the radio and sound devices start fresh)'}" />
+    <TextBlock Text="{Binding Done}" Foreground="{DynamicResource SuccessBrush}" TextWrapping="Wrap"
+               IsVisible="{Binding Done, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource CautionBrush}" TextWrapping="Wrap"
+               IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+    <TextBlock Classes="secondary" TextWrapping="Wrap"
+               Text="{l:Tr 'To start a radio from its own shortcut, add --radio and its name to the shortcut, for example --radio IC-9700. Updating Costas closes every radio window first and opens them again afterwards.'}" />
+    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,6,0,0">
+      <Button Content="{l:Tr 'Close'}" IsCancel="True" Click="OnClose" />
+    </StackPanel>
+  </StackPanel>
+</Window>

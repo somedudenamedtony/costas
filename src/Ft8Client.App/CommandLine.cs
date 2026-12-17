@@ -29,6 +29,12 @@ public sealed record CommandLine
     /// <summary>Use a different data folder (portable, testing).</summary>
     public string? Home { get; init; }
 
+    /// <summary>
+    /// The radio this window runs (<c>--radio 9700</c>, also <c>--profile 9700</c>), with its own data folder under
+    /// <c>radios</c> in the main one, or null for the main radio.
+    /// </summary>
+    public string? Radio { get; init; }
+
     /// <summary>Parses arguments. Unknown arguments are ignored.</summary>
     public static CommandLine Parse(string[] args)
     {
@@ -41,6 +47,7 @@ public sealed record CommandLine
                 case "--simulate": c = c with { SimulateFolder = Next() ?? "samples" }; break;
                 case "--simulate-partner": c = c with { SimulatePartner = true, PartnerFile = Next() }; break;
                 case "--home": c = c with { Home = Next() }; break;
+                case "--radio" or "--profile": c = c with { Radio = Next()?.Trim() }; break;
             }
         }
         return c;
