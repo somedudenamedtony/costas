@@ -136,6 +136,12 @@ jobs:
             third_party/hamlib47
             third_party/portaudio
           key: third-party-macos-${{ hashFiles('third_party/fetch-macos.sh') }}
+      - name: Require the Hamlib emulator tests
+        # The FT-710, FTX-1 and SmartSDR CAT emulator tests drive the Hamlib the Mac build carries over a pseudo-terminal,
+        # as it drives a radio's USB serial port; here they fail rather than skip if anything they need is missing.
+        run: |
+          echo "COSTAS_TEST_HAMLIB47_DIR=$GITHUB_WORKSPACE/third_party/hamlib47/bin" >> "$GITHUB_ENV"
+          echo "COSTAS_REQUIRE_HAMLIB47=1" >> "$GITHUB_ENV"
       - run: scripts/ci.sh
       - name: Build the Mac app
         env:
