@@ -15,4 +15,8 @@ namespace Ft8Client.App.Engine;
 /// <param name="ClockBlockSeconds">Block above this offset.</param>
 /// <param name="RigFault">A rig fault not yet cleared, if any.</param>
 /// <param name="AudioReady">An output device is open.</param>
-public sealed record TxGuardInput(string Band, long DialHz, double? ClockOffsetSeconds, double ClockBlockSeconds, string? RigFault, bool AudioReady);
+public sealed record TxGuardInput(string Band, long DialHz, double? ClockOffsetSeconds, double ClockBlockSeconds, string? RigFault, bool AudioReady)
+{
+    /// <summary>FT split mode.</summary>
+    public string SplitOperation { get; init; } = "None";
+}

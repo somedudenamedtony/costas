@@ -204,6 +204,17 @@
               </StackPanel>
             </Grid>
             <Grid Classes="field" ColumnDefinitions="210,*">
+              <TextBlock Classes="label" Text="{l:Tr 'Split operation'}" />
+              <StackPanel Grid.Column="1">
+                <ComboBox SelectedIndex="{Binding SplitIndex, Mode=TwoWay}" MinWidth="140">
+                  <ComboBoxItem Content="None" />
+                  <ComboBoxItem Content="Rig" />
+                  <ComboBoxItem Content="Fake It" />
+                </ComboBox>
+                <TextBlock Classes="help" TextWrapping="Wrap" Text="{l:Tr 'FT8 and FT4 only. Rig uses VFO B for transmit. Fake It temporarily retunes the dial. Both require CAT and keep transmit audio near 1500–2000 Hz. Leave radio split off.'}" />
+              </StackPanel>
+            </Grid>
+            <Grid Classes="field" ColumnDefinitions="210,*">
               <TextBlock Classes="label" Text="{l:Tr 'Clock limit'}" />
               <StackPanel Grid.Column="1">
                 <StackPanel Orientation="Horizontal" Spacing="8">

@@ -51,6 +51,29 @@ public class SessionTuneTests
             new NoAudio(), _tx, _clock, ReferenceData.LoadCountries(), freqs);
     }
 
+    [Theory]
+    [InlineData("None", 500, 14074000, false)]
+    [InlineData("Fake It", 500, 14073000, false)]
+    [InlineData("Fake It", 2799, 14075000, false)]
+    [InlineData("Rig", 500, 14074000, true)]
+    public async Task Split_WhenKeyed_RestoresOnHalt(string mode, int offset, long dial, bool split)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var guard = new TxGuardInput("20m", 14_074_000, 0, 2, null, true) { SplitOperation = mode };
+        var tx = _tx.Prepare(new(_clock.UtcNow, "CQ W7LIT DN40", null, null), Mode.Ft8, offset, guard, out var why);
+        why.Should().BeNull();
+        _tx.BeginLate(tx!, TimeSpan.Zero).Should().BeTrue();
+        var state = await _rig.GetStateAsync(ct);
+        state.Ptt.Should().BeTrue();
+        state.FrequencyHz.Should().Be(dial);
+        state.Split.Should().Be(split);
+        await _tx.HaltAsync();
+        state = await _rig.GetStateAsync(ct);
+        state.Ptt.Should().BeFalse();
+        state.FrequencyHz.Should().Be(14_074_000);
+        state.Split.Should().BeFalse();
+    }
+
     [Fact]
     public void SetTxOffset_ManualThenAutomatic_UpdatesSelectionWithoutKeying()
     {

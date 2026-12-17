@@ -799,7 +799,8 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
                 hold = new TxHold(txStart + _config.LateStartLimit - _config.PttLead, _config.PttLead);
             offset = plan.TxOffsetHz ?? _txOffset;
             guard = new TxGuardInput(_config.Band, _dialHz, ClockEstimate.Offset(_sntpOffset, _medianDt), _config.ClockBlockSeconds,
-                _services[ServiceNames.Radio].Health == ServiceHealth.Down ? _services[ServiceNames.Radio].Message : null, true);
+                _services[ServiceNames.Radio].Health == ServiceHealth.Down ? _services[ServiceNames.Radio].Message : null, true)
+                { SplitOperation = _config.SplitOperation };
         }
         // A Tune tone still on the air gives way to the message the operator just asked for.
         if (stopTune) _ = _tx.HaltForNextAsync(ref haltEpoch);
@@ -1436,6 +1437,7 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
         var moved = false;
         lock (_gate)
         {
+            if (_tx.IsTemporaryDial(hz)) return;
             // The dial moved while something is on the air: check it still fits inside the band.
             if (hz != _dialHz) outside = _tx.OnAirOutsideBand(_config.Band, hz);
             // A hop between slots tunes the radio itself: the dial arriving at the new band is not a move to stop for.

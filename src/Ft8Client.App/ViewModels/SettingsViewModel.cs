@@ -99,6 +99,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         LoadMacros(RttyMacros, SettingsMapper.StoredRttyMacros(s.Operating));
         SeparateRttyMacros = s.Operating.SeparateRttyMacros;
         CqParity = s.Operating.CqParity;
+        SplitIndex = s.Operating.SplitOperation switch { "Rig" => 1, "Fake It" => 2, _ => 0 };
         ClockBlock = s.Operating.ClockBlockSeconds.ToString("0.0", CultureInfo.InvariantCulture);
         CommandStartLimit = (Math.Clamp(s.Operating.CommandStartLimitMs, 0, SettingsMapper.MaxCommandStartLimitMs) / 1000.0)
             .ToString("0.0", CultureInfo.InvariantCulture);
@@ -817,6 +818,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>The class a <see cref="LicenceChoices"/> name stands for; Extra for anything else.</summary>
     public static UsLicenceClass LicenceOf(string? name) =>
         SettingsMapper.LicenceKeys.Select(k => k.Class).FirstOrDefault(c => LicenceName(c) == name, UsLicenceClass.AmateurExtra);
+
+    /// <summary>None, Rig or Fake It.</summary>
+    [ObservableProperty]
+    public partial int SplitIndex { get; set; }
 
     /// <summary>Clock block seconds.</summary>
     [ObservableProperty]
@@ -2088,6 +2093,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             // Kept while RTTY shares PSK's macros, so turning the switch back on brings them back.
             s.Operating.RttyMacros = Stored(RttyMacros);
             s.Operating.CqParity = CqParity;
+            s.Operating.SplitOperation = SplitIndex switch { 1 => "Rig", 2 => "Fake It", _ => "None" };
             s.Operating.ClockBlockSeconds = Dbl(ClockBlock, 0.5, 10, 2);
             s.Operating.CommandStartLimitMs = (int)Math.Round(Dbl(CommandStartLimit, 0, SettingsMapper.MaxCommandStartLimitMs / 1000.0, 3) * 1000);
             s.Operating.DoubleClickSwitches = DoubleClickSwitches;

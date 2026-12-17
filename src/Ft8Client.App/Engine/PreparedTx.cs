@@ -19,6 +19,8 @@ namespace Ft8Client.App.Engine;
 /// <param name="SampleRate">Output rate.</param>
 public sealed record PreparedTx(TxPlan Plan, Mode Mode, int OffsetHz, float[] Samples, int SampleRate)
 {
+    internal (long Dial, int Shift, bool Rig)? SplitPlan { get; init; }
+
     /// <summary>Audio duration.</summary>
     public TimeSpan Duration => TimeSpan.FromSeconds((double)Samples.Length / SampleRate);
 

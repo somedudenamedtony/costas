@@ -18,6 +18,9 @@ namespace Ft8Client.App.Engine;
 /// <summary>Operating configuration of a session, taken from settings.</summary>
 public sealed record SessionConfig
 {
+    /// <summary>FT split mode.</summary>
+    public string SplitOperation { get; init; } = "None";
+
     /// <summary>My call.</summary>
     public string MyCall { get; init; } = string.Empty;
 
