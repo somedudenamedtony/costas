@@ -54,9 +54,9 @@ public sealed partial class SettingsViewModel : ObservableObject
                 EqslSync = p.Eqsl.SyncEnabled, EqslUpload = p.Eqsl.UploadOnComplete, EqslQth = p.Eqsl.QthNickname,
                 CloudlogUrl = p.Cloudlog.Url, CloudlogStationId = p.Cloudlog.StationId, CloudlogUpload = p.Cloudlog.UploadOnComplete, CloudlogDownload = p.Cloudlog.DownloadForWorked,
                 CloudlogKey = host.Secrets.Get(SecretNames.CloudlogKey(p.Id)) ?? string.Empty,
-                ClubLogEmail = p.ClubLog.Email, ClubLogUpload = p.ClubLog.UploadOnComplete,
-                ClubLogPassword = host.Secrets.Get(SecretNames.ClubLogPassword(p.Id)) ?? string.Empty,
-                ClubLogPasswordSaved = host.Secrets.Get(SecretNames.ClubLogPassword(p.Id)) ?? string.Empty,
+                ClubLogUpload = p.ClubLog.UploadOnComplete,
+                ClubLogToken = host.Secrets.Get(SecretNames.ClubLogToken(p.Id)) ?? string.Empty,
+                ClubLogTokenSaved = host.Secrets.Get(SecretNames.ClubLogToken(p.Id)) ?? string.Empty,
                 ClubLogStop = p.ClubLog.Stop,
                 HrdLogUpload = p.HrdLog.UploadOnComplete,
                 HrdLogCode = host.Secrets.Get(SecretNames.HrdLogCode(p.Id)) ?? string.Empty,
@@ -383,8 +383,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _shownProfile.CloudlogStationId = CloudlogStationId;
         _shownProfile.CloudlogUpload = CloudlogUploadOnComplete;
         _shownProfile.CloudlogDownload = CloudlogDownloadForWorked;
-        _shownProfile.ClubLogEmail = ClubLogEmail;
-        _shownProfile.ClubLogPassword = ClubLogPassword;
+        _shownProfile.ClubLogToken = ClubLogToken;
         _shownProfile.ClubLogUpload = ClubLogUploadOnComplete;
         _shownProfile.HrdLogCode = HrdLogCode;
         _shownProfile.HrdLogUpload = HrdLogUploadOnComplete;
@@ -401,8 +400,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         (CloudlogUrl, CloudlogKey, CloudlogStationId, CloudlogUploadOnComplete, CloudlogDownloadForWorked) = (d.CloudlogUrl, d.CloudlogKey, d.CloudlogStationId, d.CloudlogUpload, d.CloudlogDownload);
         CloudlogStations.Clear();
         CloudlogStatus = string.Empty;
-        (ClubLogEmail, ClubLogPassword, ClubLogUploadOnComplete) = (d.ClubLogEmail, d.ClubLogPassword, d.ClubLogUpload);
+        (ClubLogToken, ClubLogUploadOnComplete) = (d.ClubLogToken, d.ClubLogUpload);
         ClubLogStopText = d.ClubLogStop is { } stop && !d.ClubLogResume ? Ft8Client.Integrations.ClubLog.ClubLogUploadService.Describe(stop) : string.Empty;
+        ClubLogCanResume = d.ClubLogStop is { RetryAfterUtc: null } && !d.ClubLogResume;
         (HrdLogCode, HrdLogUploadOnComplete) = (d.HrdLogCode, d.HrdLogUpload);
         (LotwEnabled, LotwUser, LotwPassword, StationLocation, LotwUploadOnComplete) = (d.LotwEnabled, d.LotwUser, d.LotwPassword, d.LotwStationLocation, d.LotwUpload);
         (OperatorName, Qth, RigDescription, Antenna) = (d.OperatorName, d.Qth, d.RigDescription, d.Antenna);
@@ -447,7 +447,6 @@ public sealed partial class SettingsViewModel : ObservableObject
             p.Cloudlog.UploadOnComplete = d.CloudlogUpload;
             p.Cloudlog.DownloadForWorked = d.CloudlogDownload;
             if (ClubLogStopEnds(p.ClubLog.Stop, d)) p.ClubLog.Stop = null;
-            p.ClubLog.Email = d.ClubLogEmail.Trim();
             p.ClubLog.UploadOnComplete = d.ClubLogUpload;
             p.HrdLog.UploadOnComplete = d.HrdLogUpload;
             p.Lotw.Enabled = d.LotwEnabled;
@@ -462,14 +461,15 @@ public sealed partial class SettingsViewModel : ObservableObject
     }
 
     /// <summary>
-    /// True when saving this draft ends a Club Log login stop: the operator resumed uploads, or changed the email,
-    /// Application Password or callsign Club Log refused. Club Log asks for no more requests until then.
+    /// True when saving this draft ends a Club Log login stop: the operator resumed uploads, or changed the
+    /// API token or callsign Club Log refused. Club Log asks for no more requests until then.
     /// </summary>
     public static bool ClubLogStopEnds(ClubLogStop? stop, ProfileDraft d) =>
         stop is not null
+        && stop.RetryAfterUtc is null
         && (d.ClubLogResume
-            || !string.Equals(d.ClubLogPassword.Trim(), d.ClubLogPasswordSaved.Trim(), StringComparison.Ordinal)
-            || !stop.Covers(d.ClubLogEmail, d.Callsign));
+            || !string.Equals(d.ClubLogToken.Trim(), d.ClubLogTokenSaved.Trim(), StringComparison.Ordinal)
+            || !stop.Covers(d.Callsign));
 
     /// <summary>Call.</summary>
     [ObservableProperty]
@@ -1194,13 +1194,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial string CloudlogStationId { get; set; } = string.Empty;
 
-    /// <summary>Club Log account email.</summary>
+    /// <summary>Club Log personal API token.</summary>
     [ObservableProperty]
-    public partial string ClubLogEmail { get; set; } = string.Empty;
-
-    /// <summary>Club Log Application Password.</summary>
-    [ObservableProperty]
-    public partial string ClubLogPassword { get; set; } = string.Empty;
+    public partial string ClubLogToken { get; set; } = string.Empty;
 
     /// <summary>Upload each new contact to Club Log.</summary>
     [ObservableProperty]
@@ -1210,6 +1206,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial string ClubLogStopText { get; set; } = string.Empty;
 
+    /// <summary>Only manual stops may be resumed; rate limits must expire naturally.</summary>
+    [ObservableProperty]
+    public partial bool ClubLogCanResume { get; set; }
+
     /// <summary>
     /// Resumes Club Log uploads after a refused login, once saved. Only for a login fixed on the Club Log site: Club Log
     /// firewalls an address that keeps sending a login it refused.
@@ -1217,9 +1217,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void ResumeClubLog()
     {
-        if (_shownProfile is null) return;
+        if (_shownProfile is null || _shownProfile.ClubLogStop?.RetryAfterUtc is not null) return;
         _shownProfile.ClubLogResume = true;
         ClubLogStopText = string.Empty;
+        ClubLogCanResume = false;
     }
 
     /// <summary>HRDLog.net upload code (credential store, per profile).</summary>
@@ -1229,11 +1230,6 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>Upload each new contact to HRDLog.net.</summary>
     [ObservableProperty]
     public partial bool HrdLogUploadOnComplete { get; set; }
-
-    /// <summary>Why Club Log uploads cannot run in this build, or blank.</summary>
-    public string ClubLogBuildNote => AppHost.ClubLogApiKey is null
-        ? Loc.T("This build of Costas has no Club Log application key, so it cannot upload to Club Log. Release builds have one.")
-        : string.Empty;
 
     /// <summary>Upload each new contact to Wavelog/Cloudlog.</summary>
     [ObservableProperty]
@@ -2159,7 +2155,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             Set(SecretNames.EqslUsername(d.Id), d.EqslUser.Trim());
             Set(SecretNames.EqslPassword(d.Id), d.EqslPassword);
             Set(SecretNames.CloudlogKey(d.Id), d.CloudlogKey.Trim());
-            Set(SecretNames.ClubLogPassword(d.Id), d.ClubLogPassword.Trim());
+            Set(SecretNames.ClubLogToken(d.Id), d.ClubLogToken.Trim());
             Set(SecretNames.HrdLogCode(d.Id), d.HrdLogCode.Trim());
             Set(SecretNames.LotwPassword(d.Id), d.LotwPassword);
         }
@@ -2180,6 +2176,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             _host.Secrets.Delete(SecretNames.EqslUsername(id));
             _host.Secrets.Delete(SecretNames.EqslPassword(id));
             _host.Secrets.Delete(SecretNames.CloudlogKey(id));
+            _host.Secrets.Delete(SecretNames.ClubLogToken(id));
             _host.Secrets.Delete(SecretNames.ClubLogPassword(id));
             _host.Secrets.Delete(SecretNames.HrdLogCode(id));
             _host.Secrets.Delete(SecretNames.LotwPassword(id));

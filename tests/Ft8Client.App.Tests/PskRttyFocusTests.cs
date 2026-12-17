@@ -224,7 +224,7 @@ public class PskRttyFocusTests
         w.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
 
     private static Grid CallsHeader(Window w) =>
-        w.GetVisualDescendants().OfType<Grid>().First(g => ResizableColumns.GetLayout(g) == "Calls" && ResizableColumns.GetIsHeader(g));
+        w.GetVisualDescendants().OfType<Grid>().First(g => ResizableColumns.GetLayout(g) == "Calls" && ResizableColumns.GetIsHeader(g) && g.IsEffectivelyVisible);
 
     private static void Settle(Window w)
     {

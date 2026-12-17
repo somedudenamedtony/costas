@@ -36,7 +36,7 @@ The top card becomes the contact panel, and the red **ON AIR** banner shows whil
 | **You sent** / **You received** | The signal reports, as they are exchanged |
 | **Resend** | Sends the current step again in your next slot. ++ctrl+r++ |
 | **Log now** | Logs the contact as it stands. Enabled once both reports are exchanged. ++ctrl+l++ |
-| **Abandon (Esc)** | Stops transmitting and ends the contact without logging it |
+| **Abandon (Esc)** | Stops transmitting and ends the contact without logging it. With no contact, it stops calling CQ |
 
 ### The conversation strip
 
@@ -100,7 +100,8 @@ time out. If Costas closes while a contact is held, it is sent on exit.
 ## Calling CQ
 
 Click **Call CQ** (or press ++ctrl+q++). Costas calls CQ in the parity set in **Settings › Contacts › Call CQ in**
-(even or odd slots) until you click **Stop CQ**. A contact that has just ended (*Logged*, *No reply* and so on) leaves
+(even or odd slots) until you click **Stop CQ** or the red **Abandon (Esc)**, which is lit while CQ runs and also
+stops the CQ that is on the air now. A contact that has just ended (*Logged*, *No reply* and so on) leaves
 the panel as soon as you click, so the boxes are clear for your CQ. A contact still in progress is kept and finished
 first.
 

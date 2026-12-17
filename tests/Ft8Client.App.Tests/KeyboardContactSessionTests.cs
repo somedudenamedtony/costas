@@ -424,6 +424,28 @@ public class KeyboardContactSessionTests : IDisposable
     }
 
     [Fact]
+    public async Task AbandonAsync_PressedWhileCqGoesOut_StopsCqAndListening()
+    {
+        _session.SetTxOffset(1600);
+        _session.ToggleCq();
+        SendPartOfOver();
+        _session.Snapshot.CallingCq.Should().BeTrue();
+
+        await _session.AbandonAsync();
+
+        WaitFor(() => !_rig.Ptt, "Abandon releases PTT");
+        _tx.Transmitting.Should().BeFalse();
+        var snap = _session.Snapshot;
+        snap.CallingCq.Should().BeFalse();
+        snap.CqListening.Should().BeFalse("an abandoned CQ is not waiting for answers");
+        snap.KeyboardTx.Active.Should().BeFalse();
+
+        Hear("W7LIT W7LIT DE KP4JRS KP4JRS K\n");
+        _session.Snapshot.Contact.Should().BeNull("nobody answers an abandoned CQ");
+        _rig.PttLog.Select(p => p.On).Should().Equal([true, false], "nothing is sent on its own");
+    }
+
+    [Fact]
     public void ToggleCq_StoppedCqThenAnswered_StartsNoContact()
     {
         _session.SetTxOffset(1600);

@@ -441,6 +441,13 @@ public sealed partial class OperateViewModel : ObservableObject
     [ObservableProperty]
     public partial string CqText { get; set; } = Loc.T("Call CQ");
 
+    /// <summary>
+    /// True while CQ is running and no contact is in progress: the card's red Abandon (Esc) is enabled then and stops the
+    /// CQ, as it ends a contact (owner request 2026-12-17).
+    /// </summary>
+    [ObservableProperty]
+    public partial bool AbandonStopsCq { get; set; }
+
 
     /// <summary>True while Auto-call is calling down Next in line.</summary>
     [ObservableProperty]
@@ -581,6 +588,7 @@ public sealed partial class OperateViewModel : ObservableObject
         _inContact = s.Contact is { Outcome: ContactOutcome.InProgress } c ? c.DxCall : null;
         var now = _now();
         CqText = s.CallingCq ? Loc.T("Stop CQ") : Loc.T("Call CQ");
+        AbandonStopsCq = s.CallingCq && _inContact is null;
         AutoCallOn = s.AutoCall;
         AutoCallText = s.AutoCall ? Loc.T("Stop auto-call") : Loc.T("Auto-call");
         Transmitting = s.Transmitting;
@@ -712,6 +720,7 @@ public sealed partial class OperateViewModel : ObservableObject
         var now = _now();
         foreach (var r in Line) r.Refresh(now);
         foreach (var r in Repeats) r.Refresh(now);
+        foreach (var r in Following) r.Refresh(now);
         UpdateSlot(now);
     }
 

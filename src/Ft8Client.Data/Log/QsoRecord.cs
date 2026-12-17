@@ -95,6 +95,9 @@ public sealed class QsoRecord
     /// <summary><c>local</c>, <c>qrz</c> or <c>adif</c>.</summary>
     public string Source { get; set; } = QsoSource.Local;
 
+    /// <summary>Club Log remote QSO id after a successful REST upload.</summary>
+    public long? ClubLogQsoId { get; set; }
+
     /// <summary>QRZ logbook id.</summary>
     public long? QrzLogid { get; set; }
 

@@ -55,7 +55,15 @@ public sealed class QsoRepository(SqliteDatabase db)
         return id;
     }
 
-    /// <summary>Updates every column of a contact.</summary>
+    /// <summary>Records a successful Club Log upload without touching other contact fields.</summary>
+    public void SetClubLogQsoId(long id, long qsoId)
+    {
+        using var c = db.Open();
+        c.Execute("UPDATE qso SET club_log_qso_id=@qsoId WHERE id=@id", new { id, qsoId });
+        Changed?.Invoke();
+    }
+
+    /// <summary>Updates every editable column of a contact.</summary>
     public void Update(QsoRecord q)
     {
         using var c = db.Open();
