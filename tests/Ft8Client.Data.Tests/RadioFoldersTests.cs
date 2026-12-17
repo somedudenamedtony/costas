@@ -38,7 +38,7 @@ public sealed class RadioFoldersTests : IDisposable
     [Fact]
     public void List_Folders_SortedWithBadNamesLeftOut()
     {
-        foreach (var n in new[] { "ic-9700", "FT-710", "bad name.", "IC-7300" }) Directory.CreateDirectory(Path.Combine(_base, RadioFolders.FolderName, n));
+        foreach (var n in new[] { "ic-9700", "FT-710", "bad~name", "IC-7300" }) Directory.CreateDirectory(Path.Combine(_base, RadioFolders.FolderName, n));
         File.WriteAllText(Path.Combine(_base, RadioFolders.FolderName, "notes.txt"), "a file, not a radio");
 
         new RadioFolders(_base).List().Should().Equal("FT-710", "IC-7300", "ic-9700");
