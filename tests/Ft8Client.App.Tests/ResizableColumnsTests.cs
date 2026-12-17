@@ -178,7 +178,7 @@ public class ResizableColumnsTests
             {
                 window.UpdateLayout();
                 var calls = window.GetVisualDescendants().OfType<Grid>().Where(g => ResizableColumns.GetLayout(g) == "Calls").ToList();
-                var header = calls.First(ResizableColumns.GetIsHeader);
+                var header = calls.First(g => ResizableColumns.GetIsHeader(g) && g.IsEffectivelyVisible); // Next in line (Pinned is hidden while empty)
                 var repeatsHeader = calls.Where(ResizableColumns.GetIsHeader).Last();
                 header.ColumnDefinitions[2].Width.Value.Should().Be(160, "Where starts at its default width");
 

@@ -69,7 +69,8 @@ button says **Stop CQ** while it goes out, and pressing it then stops the CQ at 
 CQ has gone, the radio is back on receive, the card says **CQ sent** and the button says **Call CQ** again, so press it
 (or F1) whenever you want to call once more. A station that answers with your call within two minutes of your CQ
 starts the contact, and the strip runs CQ, their call, your exchange (F3), their exchange, then your 73 (F4), which
-logs it. Esc during the CQ also stops it, but an answer from someone who heard it still counts.
+logs it. Esc during the CQ also stops it, but an answer from someone who heard it still counts. The red **Abandon**
+stops it too, and then answers to it no longer start a contact.
 
 **The conversation box** under the strip shows what each of you sent, with your own text dimmed. Their text appears
 as it is read, on a line marked "now", rather than waiting for the line to end. It keeps its size
