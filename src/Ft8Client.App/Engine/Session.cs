@@ -132,6 +132,8 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
         _txOffset = config.FixedTxOffsetHz ?? 1500;
         _engine = new ContactEngine(config.MyCall, config.MyGrid, config.Contact, clock.UtcNow);
         _engine.Logged += OnLogged;
+        _engine.AttemptStarted += OnAttemptStarted;
+        _engine.AttemptEnded += OnAttemptEnded;
         _engine.IsFox = call => _tracker.Find(call)?.RunsFox == true; // read under _gate, as every engine call is
         _engine.IsSuperFox = call => _tracker.Find(call)?.RunsSuperFox == true;
         // A station I was calling as an ordinary CQ turned out to be a Fox: my calls move up to where it listens. Under _gate.
@@ -159,6 +161,52 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
             _services[name] = ServiceStatus.Off(Loc.T("Not started"));
         lock (_gate) ReloadContestLog();
         Publish();
+    }
+
+    private string _attemptBand = "unknown";
+    private Mode _attemptMode;
+    private string _attemptRank = "unknown";
+    private HearsYouKind? _attemptHears;
+    private NeedTag? _attemptNeed;
+
+    /// <summary>A slotted contact attempt starts; only band, mode and workflow are reported.</summary>
+    public event Action<string, Mode, ContactAttemptSource>? ContactAttemptStarted;
+
+    /// <summary>A slotted contact attempt ends, with its coarse ranking context and result.</summary>
+    public event Action<ContactAttemptTelemetry>? ContactAttemptEnded;
+
+    // The engine invokes these under _gate, including on the slot thread. Only capture small immutable facts here;
+    // report them later on the session work queue, never wait for statistics or file I/O on the radio thread.
+    private void OnAttemptStarted(ContactAttemptSource source)
+    {
+        if (ContactAttemptStarted is null && ContactAttemptEnded is null) return;
+        _attemptBand = _config.Band;
+        _attemptMode = _config.Mode;
+        _attemptRank = "unknown";
+        _attemptHears = null;
+        _attemptNeed = null;
+        if (source is ContactAttemptSource.Ranked or ContactAttemptSource.AutoCall or ContactAttemptSource.CallWhenFree)
+        {
+            var rank = _snapshot.Rank.Line;
+            for (var i = 0; i < rank.Count; i++)
+            {
+                if (!Callsign.EqualsCall(rank[i].Station.Call, _engine.DxCall!)) continue;
+                _attemptRank = i == 0 ? "first" : i < 5 ? "2-5" : "6+";
+                _attemptHears = rank[i].Hears.Kind;
+                _attemptNeed = rank[i].Need.Tag;
+                break;
+            }
+        }
+        var band = _attemptBand;
+        var mode = _attemptMode;
+        Defer(() => Listeners.Raise(ContactAttemptStarted, band, mode, source, nameof(ContactAttemptStarted)));
+    }
+
+    private void OnAttemptEnded(ContactAttemptResult result)
+    {
+        if (ContactAttemptEnded is null) return;
+        var report = new ContactAttemptTelemetry(_attemptBand, _attemptMode, result, _attemptRank, _attemptHears, _attemptNeed);
+        Defer(() => Listeners.Raise(ContactAttemptEnded, report, nameof(ContactAttemptEnded)));
     }
 
     /// <summary>Raised after every change, on the thread that made it. Subscribers marshal to the UI thread.</summary>
@@ -812,7 +860,7 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
             {
                 _fault = refusal;
                 StopAutoCall(null); // the refusal says why; nothing more is called on its own
-                _engine.Abandon(_clock.UtcNow);
+                _engine.Abandon(_clock.UtcNow, ContactAttemptInterruption.GuardRefused);
             }
             Publish();
             return;
@@ -874,7 +922,7 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
             }
             else
             {
-                _engine.Abandon(_clock.UtcNow);
+                _engine.Abandon(_clock.UtcNow, ContactAttemptInterruption.TxFault);
             }
         }
         Publish();
@@ -947,6 +995,9 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
 
     // ---------------------------------------------------------------- commands
 
+    /// <summary>An operator interaction (desktop or remote); no input content is carried.</summary>
+    public event Action? OperatorInteraction;
+
     /// <summary>Operator input (key or click), for the Tx watchdog.</summary>
     public void Activity()
     {
@@ -955,13 +1006,14 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
             _engine.OperatorActivity(_clock.UtcNow);
             NotePresenceLocked();
         }
+        Listeners.Raise(OperatorInteraction, nameof(OperatorInteraction));
     }
 
     /// <summary>
     /// Calls a station. A contact in progress is replaced without being ended first; operator clicks use
     /// <see cref="CallStationAsync"/>, which ends it properly.
     /// </summary>
-    public bool CallStation(string call) => CallStation(call, afterHalt: false);
+    public bool CallStation(string call) => CallStation(call, afterHalt: false, ContactAttemptSource.Manual);
 
     /// <summary>
     /// Calls a station from an operator click (PR #150, owner sign-off 2026-11-14). In FT8 and FT4, a contact in progress with
@@ -970,7 +1022,10 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
     /// it is my slot for the new station and the click start limit has not passed, else in my next slot of that parity.
     /// False, with the contact left alone, when the station is not in the station list. PSK and RTTY are unchanged.
     /// </summary>
-    public async Task<bool> CallStationAsync(string call)
+    Task<bool> Ft8Client.App.Remote.IRemoteTarget.CallStationAsync(string call) => CallStationAsync(call, ContactAttemptSource.Remote);
+
+    /// <summary>Calls a station from the given operator workflow.</summary>
+    public async Task<bool> CallStationAsync(string call, ContactAttemptSource source = ContactAttemptSource.Manual)
     {
         if (RefuseWspr()) return false;
         if (ModeInfo.IsKeyboard(Config.Mode)) return CallStation(call);
@@ -986,9 +1041,9 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
                 else _engine.Abandon(now);
             }
         }
-        if (!switching) return CallStation(call);
+        if (!switching) return CallStation(call, afterHalt: false, source);
         await _tx.HaltAsync().ConfigureAwait(false);
-        return CallStation(call, afterHalt: true);
+        return CallStation(call, afterHalt: true, source);
     }
 
     // A station that can be called now: one waiting for me, or one in the station list heard in a known slot.
@@ -996,7 +1051,7 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
         _engine.Waiting.Any(w => Callsign.EqualsCall(w.Call, call)) || _tracker.Find(call)?.Parity is not null;
 
     // afterHalt: my transmission in this slot was just cut off for this call, so the slot may be used again.
-    private bool CallStation(string call, bool afterHalt)
+    private bool CallStation(string call, bool afterHalt, ContactAttemptSource source)
     {
         if (RefuseWspr()) return false;
         if (ModeInfo.IsKeyboard(Config.Mode)) return CallKeyboardStation(call);
@@ -1007,7 +1062,7 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
             if (refused is not null) _fault = refused;
             else if (_engine.Waiting.Any(w => Callsign.EqualsCall(w.Call, call)))
             {
-                _engine.AnswerCaller(call, now);
+                _engine.AnswerCaller(call, now, source == ContactAttemptSource.Remote ? source : ContactAttemptSource.Answer);
             }
             else
             {
@@ -1019,7 +1074,12 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
                 var busyWith = s is { State: StationState.InContact, Partner: { } p } && !Callsign.EqualsCall(p, _config.MyCall) ? p : null;
                 // A Fox (Fox/Hound DXpedition) is worked as a Hound: my calls at 1000 Hz or above, where it listens.
                 if (s.RunsFox) HoundCallOffset(SlotMath.Opposite(parity));
-                _engine.CallStation(s.Call, s.Grid, s.LastSnr, parity, s.OffsetHz, now, busyWith, fox: s.RunsFox);
+                if (source == ContactAttemptSource.Manual)
+                {
+                    if (_snapshot.Rank.Line.Any(r => Callsign.EqualsCall(r.Station.Call, call))) source = ContactAttemptSource.Ranked;
+                    else if (_snapshot.Rank.Worked.Any(r => Callsign.EqualsCall(r.Station.Call, call))) source = ContactAttemptSource.Repeat;
+                }
+                _engine.CallStation(s.Call, s.Grid, s.LastSnr, parity, s.OffsetHz, now, busyWith, fox: s.RunsFox, source: source);
             }
             if (refused is null) _fault = null;
         }
@@ -1092,7 +1152,7 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
         if (s?.Parity is not { } parity) return;
         _callWhenFree.Remove(s.Call);
         if (s.RunsFox) HoundCallOffset(SlotMath.Opposite(parity));
-        _engine.CallStation(s.Call, s.Grid, s.LastSnr, parity, s.OffsetHz, now, fox: s.RunsFox, byOperator: false);
+        _engine.CallStation(s.Call, s.Grid, s.LastSnr, parity, s.OffsetHz, now, fox: s.RunsFox, byOperator: false, source: ContactAttemptSource.CallWhenFree);
         _fault = null;
     }
 
@@ -1567,6 +1627,13 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
         Publish();
         if (changed) Listeners.Raise(ServiceHealthChanged, name, status.Health, nameof(ServiceHealthChanged));
     }
+
+    /// <summary>Outcome of an actual integration transaction; all three values are bounded categories.</summary>
+    public event Action<string, string, string>? IntegrationOperationFinished;
+
+    /// <summary>Reports a transaction result, without request/response text or identifiers.</summary>
+    public void ReportIntegrationOperation(string service, string operation, string result) =>
+        Listeners.Raise(IntegrationOperationFinished, service, operation, result, nameof(IntegrationOperationFinished));
 
     /// <summary>Raised after <see cref="SetService"/> changes a service's health (for the usage statistics).</summary>
     public event Action<string, ServiceHealth>? ServiceHealthChanged;

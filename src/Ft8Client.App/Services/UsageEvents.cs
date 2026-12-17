@@ -7,6 +7,10 @@
 // see the GNU General Public License in LICENSE for details.
 using System.Globalization;
 using Ft8Client.Data.Settings;
+using Ft8Client.Core;
+using Ft8Client.Core.Contacts;
+using Ft8Client.Core.Logbook;
+using Ft8Client.App.Engine;
 
 namespace Ft8Client.App.Services;
 
@@ -22,6 +26,7 @@ public static class UsageEvents
         var rig = s.Profile.Rig;
         var p = new Dictionary<string, object>
         {
+            ["telemetry_schema"] = 2,
             ["rig"] = rig.Mode,
             ["ptt"] = rig.Mode == RigModes.Hamlib ? rig.Ptt : "none",
             ["decoder"] = decoderFound ? "found" : "missing",
@@ -94,6 +99,79 @@ public static class UsageEvents
         if (Has("iPhone") || Has("Mobile") || Has("Android")) return "phone";
         return "computer";
     }
+
+    /// <summary>Normalize ADIF parent modes to the actual operating mode (FT4, PSK31, PSK63).</summary>
+    public static string LoggedMode(string mode, string? submode = null) =>
+        ModeInfo.TryParse(submode, out var sub) ? ModeInfo.Name(sub) :
+        ModeInfo.TryParse(mode, out var main) ? ModeInfo.Name(main) : "other";
+
+    /// <summary>Only supported mode and band categories reach the new outcome statistics.</summary>
+    public static string SafeBand(string band) => band is
+        "2190m" or "630m" or "560m" or "160m" or "80m" or "60m" or "40m" or "30m" or "20m" or "17m" or
+        "15m" or "12m" or "10m" or "8m" or "6m" or "5m" or "4m" or "2m" or "1.25m" or "70cm" or "33cm" or "23cm"
+        ? band : "other";
+
+    /// <summary>Only a workflow, mode and band, never the target station or its messages.</summary>
+    public static Dictionary<string, object> AttemptStarted(string band, Mode mode, ContactAttemptSource source) => new()
+    {
+        ["band"] = SafeBand(band),
+        ["mode"] = ModeInfo.Name(mode),
+        ["source"] = source.ToString().ToLowerInvariant(),
+    };
+
+    /// <summary>Terminal exchange outcome; "logged" means the engine requested a log write, not database persistence.</summary>
+    public static Dictionary<string, object> AttemptEnded(ContactAttemptTelemetry attempt)
+    {
+        var p = AttemptStarted(attempt.Band, attempt.Mode, attempt.Result.Source);
+        var r = attempt.Result;
+        p["outcome"] = r.Logged ? "log_requested" :
+            r.Interruption == ContactAttemptInterruption.GuardRefused ? "guard_refused" :
+            r.Interruption == ContactAttemptInterruption.TxFault ? "tx_fault" : r.Outcome switch
+        {
+            ContactOutcome.Logged => "complete_unlogged",
+            ContactOutcome.NoReply => "no_reply",
+            ContactOutcome.AnsweredOther => "answered_other",
+            ContactOutcome.Watchdog => "watchdog",
+            ContactOutcome.Abandoned => "abandoned",
+            _ => "other",
+        };
+        p["sent"] = r.Transmitted ? "yes" : "no";
+        p["duration"] = r.Elapsed.TotalMinutes switch { < 1 => "<1m", < 3 => "1-3m", _ => "3m+" };
+        return p;
+    }
+
+    /// <summary>Coarse, bounded ranking context; not receiver names, grades, reports or an exact rank.</summary>
+    public static Dictionary<string, object> Recommendation(ContactAttemptTelemetry attempt) => new()
+    {
+        ["mode"] = ModeInfo.Name(attempt.Mode),
+        ["source"] = attempt.Result.Source.ToString().ToLowerInvariant(),
+        ["rank"] = attempt.Rank is "first" or "2-5" or "6+" ? attempt.Rank : "unknown",
+        ["hears"] = attempt.Hears?.ToString().ToLowerInvariant() ?? "unknown",
+        ["need"] = attempt.Need switch { null => "unknown", NeedTag.Worked => "worked", _ => "needed" },
+        ["log_requested"] = attempt.Result.Logged ? "yes" : "no",
+    };
+
+    /// <summary>Duration bucket for short operation and setup measurements.</summary>
+    public static string ShortDuration(TimeSpan elapsed) => elapsed.TotalSeconds switch
+    {
+        < 5 => "<5s",
+        < 30 => "5-30s",
+        < 60 => "30-60s",
+        < 180 => "1-3m",
+        < 600 => "3-10m",
+        _ => "10m+",
+    };
+
+    /// <summary>Number of records in a transferred ADIF file, in coarse buckets rather than exact log sizes.</summary>
+    public static string RecordCount(int n) => n switch
+    {
+        <= 0 => "0",
+        <= 10 => "1-10",
+        <= 100 => "11-100",
+        <= 1000 => "101-1000",
+        <= 10000 => "1001-10000",
+        _ => "10000+",
+    };
 
     private static string OnOff(bool on) => on ? "on" : "off";
 }

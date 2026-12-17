@@ -12,7 +12,8 @@ you turn it on.
    station**. It starts at once; there is no need to save first.
 2. If Windows asks whether Costas may use the network, choose **Allow** for private networks. Phones cannot connect
    until you do.
-3. Settings shows the address to open on the phone, for example `http://192.168.1.20:8073/`.
+3. Settings shows the address to open on the phone, for example `http://192.168.1.20:8073/`. With
+   [two radio windows](radios.md) open, each has its own page on its own port.
 4. On the phone, open the address. There is no code to type: the page connects straight away.
 
 Any phone or tablet on your home network can open the page and operate the station, so turn it off when you are not

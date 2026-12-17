@@ -21,6 +21,28 @@
         <!-- 1 Station -->
         <StackPanel Spacing="8" IsVisible="{Binding Step, Converter={x:Static v:Converters.IntEquals}, ConverterParameter=0}">
           <TextBlock Text="{l:Tr 'Your station'}" FontSize="20" FontWeight="SemiBold" />
+          <Border IsVisible="{Binding HasWsjtxChoices}" BorderBrush="{DynamicResource AccentTextBrush}" BorderThickness="1"
+                  CornerRadius="6" Padding="12,10">
+            <StackPanel Spacing="8">
+              <TextBlock Text="{l:Tr 'Copy your settings from WSJT-X'}" FontWeight="SemiBold" />
+              <TextBlock Classes="secondary" TextWrapping="Wrap"
+                         Text="{l:Tr 'Fills in your callsign, grid, radio, port, keying and sound cards from WSJT-X. Nothing in WSJT-X is changed. Its log and decodes can be brought in later from the Log page.'}" />
+              <ItemsControl ItemsSource="{Binding WsjtxChoices}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:WsjtxChoice">
+                    <Grid ColumnDefinitions="*,Auto" Margin="0,2">
+                      <TextBlock Text="{Binding Label}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                      <Button Grid.Column="1" Content="{l:Tr 'Copy'}" Classes="accent" Margin="12,0,0,0"
+                              Command="{Binding $parent[Window].((vm:SetupViewModel)DataContext).CopyFromWsjtxCommand}"
+                              CommandParameter="{Binding}" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Text="{Binding WsjtxNote}" IsVisible="{Binding WsjtxNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                         TextWrapping="Wrap" Classes="secondary" />
+            </StackPanel>
+          </Border>
           <TextBlock Text="{l:Tr 'Callsign'}" /><TextBox Text="{Binding Callsign}" Width="200" HorizontalAlignment="Left" />
           <TextBlock Text="{l:Tr 'Grid (4 or 6 characters)'}" /><TextBox Text="{Binding Grid}" Width="200" HorizontalAlignment="Left" />
           <CheckBox Content="{l:Tr 'Show distances in kilometres (miles otherwise)'}" IsChecked="{Binding UnitsKm}" />

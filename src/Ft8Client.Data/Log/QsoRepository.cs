@@ -186,13 +186,16 @@ public sealed class QsoRepository(SqliteDatabase db)
         Changed?.Invoke();
     }
 
-    /// <summary>Contacts of a station callsign not yet uploaded to LoTW, oldest first.</summary>
+    /// <summary>
+    /// Contacts of a station callsign not yet uploaded to LoTW, oldest first. Contacts moved in from WSJT-X
+    /// (<see cref="QsoSource.Wsjtx"/>) are never included.
+    /// </summary>
     public IReadOnlyList<QsoRecord> PendingLotw(string stationCallsign)
     {
         using var c = db.Open();
         return c.Query<QsoRecord>(
-            "SELECT * FROM qso WHERE station_callsign = @s COLLATE NOCASE AND lotw_upload_state <> @uploaded AND lotw_confirmed = 0 ORDER BY qso_date_on",
-            new { s = stationCallsign, uploaded = Log.UploadState.Uploaded }).ToList();
+            "SELECT * FROM qso WHERE station_callsign = @s COLLATE NOCASE AND lotw_upload_state <> @uploaded AND lotw_confirmed = 0 AND source <> @wsjtx ORDER BY qso_date_on",
+            new { s = stationCallsign, uploaded = Log.UploadState.Uploaded, wsjtx = QsoSource.Wsjtx }).ToList();
     }
 
     /// <summary>Sets the LoTW upload state of contacts.</summary>
@@ -323,8 +326,9 @@ public sealed class QsoRepository(SqliteDatabase db)
 
     private static (long Id, bool Inserted) Upsert(SqliteConnection c, SqliteTransaction tx, QsoRecord q)
     {
-        // A contact the operator deleted is not brought back by a sync (an ADIF import or a new local contact still adds it).
-        if (q.Source is QsoSource.Qrz or QsoSource.Lotw or QsoSource.Wavelog && Deleted(c, tx, q)) return (0, false);
+        // A contact the operator deleted is not brought back by a sync or by moving in from WSJT-X again (an ADIF import or a
+        // new local contact still adds it).
+        if (q.Source is QsoSource.Qrz or QsoSource.Lotw or QsoSource.Wavelog or QsoSource.Wsjtx && Deleted(c, tx, q)) return (0, false);
         QsoRecord? existing = null;
         if (q.QrzLogid is not null)
             existing = c.QuerySingleOrDefault<QsoRecord>("SELECT * FROM qso WHERE qrz_logid=@QrzLogid", q, tx);

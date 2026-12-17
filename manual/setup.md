@@ -18,6 +18,9 @@ Before you start, have the radio on, connected to the PC by USB, and tuned to an
 
 The step passes when both the callsign and grid are valid.
 
+With WSJT-X on the same computer, a **Copy your settings from WSJT-X** card at the top fills in this step and the
+radio and audio steps from WSJT-X's settings. See [Moving from WSJT-X](wsjtx.md).
+
 ## 2. Radio (CAT and PTT)
 
 ![Setup step 2: Radio](images/setup-2-radio.png)

@@ -35,6 +35,20 @@ public sealed class UsageHistory
     [JsonPropertyName("featuresUsed")]
     public List<string> FeaturesUsed { get; set; } = [];
 
+    /// <summary>One-time activation milestones seen on this computer while statistics are enabled.</summary>
+    [JsonPropertyName("milestones")]
+    public List<string> Milestones { get; set; } = [];
+
+    /// <summary>True the first time an allowed activation milestone is seen.</summary>
+    public bool FirstMilestone(string milestone)
+    {
+        if (milestone is not ("first_run" or "setup_completed" or "rig_ready" or "receive_ready" or "first_decode" or
+            "first_tx" or "first_qso" or "active_week_2" or "active_month_2")) return false;
+        if (Milestones.Contains(milestone, StringComparer.Ordinal)) return false;
+        Milestones.Add(milestone);
+        return true;
+    }
+
     /// <summary>Marks <paramref name="utcNow"/>'s day as active. Returns true when that changed anything.</summary>
     public bool Touch(DateTime utcNow)
     {

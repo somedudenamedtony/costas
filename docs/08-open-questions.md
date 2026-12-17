@@ -342,3 +342,34 @@ Sources: Yaesu "FTX-1 Series CAT Operation Reference Manual" 2508-C (yaesu.com),
   (`HamlibModels.NeedsNewerHamlib`).
 - Not yet tried on a real FTX-1: the field head's real PO and SWR meter scales, the Optima tuner, and whether
   DATA-U takes its audio from USB with the radio's default menu settings.
+
+### WSJT-X settings, log and ALL.TXT (read 2026-12-17)
+
+Sources: WSJT-X source, tag wsjtx-2.7.0 (`Configuration.cpp`, `MultiSettings.cpp`, `Transceiver/TransceiverFactory.hpp`,
+`qt_helpers.hpp`, `widgets/mainwindow.cpp` `write_all`, `logbook/WorkedBefore.cpp`, `main.cpp`), and a settings file
+and `ALL.TXT` written by WSJT-X 2.7.0-rc3 on Linux (`samples/wsjtx/`).
+
+- Settings go to Qt's configuration folder as `<application name>.ini`: `%LOCALAPPDATA%\WSJT-X.ini` on Windows,
+  `~/.config/WSJT-X.ini` on Linux. `--rig-name X` changes the application name to `WSJT-X - X` for both the settings
+  file and the data folder (confirmed on Linux by running it).
+- The open configuration's settings are in the `[Configuration]` group; `MultiSettings/CurrentName` names it
+  (`Default`). Each other configuration is copied under `[MultiSettings]` as `<name>\Configuration\<key>`.
+- Keys used: `MyCall`, `MyGrid`, `Rig` (Hamlib "manufacturer model", or `None`, `DX Lab Suite Commander`,
+  `Ham Radio Deluxe`, `OmniRig Rig 1/2`), `CATSerialPort`, `CATSerialRate` (default 4800), `CATNetworkPort`,
+  `CATHandshake`, `CATDataBits`, `CATStopBits`, `CATForceDTR`+`DTR`, `CATForceRTS`+`RTS`, `PTTMethod`, `PTTport`
+  (`CAT` means the CAT port's own lines), `SoundInName`, `SoundOutName`.
+- Enumerations are stored through registered stream operators that write the enumerator's name, so the file holds
+  `PTTMethod=@Variant(\0\0\0\x7f\0\0\0\x1eTransceiverFactory::PTTMethod\0\0\0\0\xfPTT_method_DTR\0)`. Qt escapes a
+  character after a `\x` escape when it is a hex digit (`\x64\x65\x66\x61ult_data_bits`), so values must be unescaped
+  before the name is looked for. Costas matches the name, not the bytes around it, so a Qt 6 build's different type
+  number does not matter. Not yet checked against a settings file from WSJT-X 3.x or from Windows.
+- The log (`wsjtx_log.adi`) and `ALL.TXT` are in Qt's application data folder: `%LOCALAPPDATA%\WSJT-X\` on Windows,
+  `~/.local/share/WSJT-X/` on Linux. With the split options `ALL.TXT` becomes `yyyy-ALL.TXT` or `yyyy-MM-ALL.TXT`;
+  WSPR goes to `ALL_WSPR.TXT`.
+- `ALL.TXT` lines since WSJT-X 2.1 have the same layout as Costas's decode journal
+  (`181201_180245    14.074 Rx FT8     12  0.1  600 KV4ZY NX8G 539 OH`); the mode field is padded to six characters and
+  can be `FT8_SH`/`FT8_SF` for SuperFox. Older versions wrote a date header line and short decode lines; those are
+  left out as unsupported.
+- Qt 5 on Windows lists sound cards through the WinMM API, whose names hold at most 31 characters, so a saved
+  `SoundInName` can be the start of the full name Costas sees. Costas accepts a unique prefix match. Not yet checked
+  on Windows.

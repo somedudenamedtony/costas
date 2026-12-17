@@ -81,6 +81,26 @@ public static class LegacyMigration
         return copied;
     }
 
+    /// <summary>
+    /// Moves a Club Log token saved under <see cref="SecretNames.MisnamedClubLogToken"/> (one name shared by every
+    /// profile) to a profile's own name, then deletes the shared one. Settings saved each profile's token in turn under
+    /// that name, so what is left is the last profile's: it goes to the last of <paramref name="profileIds"/>, in
+    /// settings order, unless that profile already has a token of its own. Returns true when a token was moved.
+    /// </summary>
+    public static bool MoveMisnamedClubLogToken(ISecretStore store, IReadOnlyList<string> profileIds)
+    {
+        var token = store.Get(SecretNames.MisnamedClubLogToken);
+        if (token is null) return false;
+        var moved = false;
+        if (profileIds.Count > 0 && store.Get(SecretNames.ClubLogToken(profileIds[^1])) is null)
+        {
+            store.Set(SecretNames.ClubLogToken(profileIds[^1]), token);
+            moved = true;
+        }
+        store.Delete(SecretNames.MisnamedClubLogToken);
+        return moved;
+    }
+
     private static bool RenameDatabase(string root)
     {
         var legacy = Path.Combine(root, AppPaths.LegacyDatabaseFileName);

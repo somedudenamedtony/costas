@@ -1,0 +1,53 @@
+# Usage telemetry schema 2
+
+### Usage schema 2: activation and actual operating outcomes
+
+- The startup event carries numeric `telemetry_schema=2`. `contact_logged.mode` now uses the operating submode where
+  appropriate (e.g. FT4 instead of MFSK). This is a semantic change; historical MFSK rows cannot be retrospectively
+  split. Reported counts remain approximate because offline/opt-out/exit loss and the existing tally cap still apply.
+- `activation_milestone` records the first **observed with statistics enabled** occurrence of first_run (new history),
+  setup_completed, rig_ready, receive_ready (first successful full FT8/FT4 slot, including an empty one), first_decode
+  (first nonempty full slot), first_tx (slotted or keyboard stream), first_qso (local log stored), active_week_2 (age
+  days 7–13) and active_month_2 (30–36). Local history remembers a bounded list of milestone names. Properties:
+  milestone, install_age (existing age bucket), since_launch (duration bucket for the current app run, not total time
+  since install). Existing histories start observing newly instrumented milestones at upgrade; no backfill or
+  persistent identifiers. Age milestones are positive activity signals, not exact cohort retention.
+- `setup_step_outcome` counts advanced/back/skipped/completed/abandoned/blocked, step name, first_time, coarse
+  duration and fixed validation category (invalid_callsign/grid/address/config, radio_not_found, secret_store, etc.).
+  Never report the validation text. Only the first close of a wizard instance records abandonment.
+- `station_readiness` (once per distinct combination per run) reports only observed radio service readiness,
+  opened input/output and whether jt9 was found. This is component availability, not proof of TX safety or audio signal.
+  `receive_startup` reports the first finished full FT8/FT4 slot per mode (failed/empty/decoded); first_signal_decoded
+  records first nonempty full slot per mode. Both carry a current-run elapsed bucket. Existing hourly decode health
+  remains; no additional per-slot events. Radio connection results now also include link category and duration bucket
+  for explicit opens; automatic reconnect still reports recovered when it succeeds.
+- `qso_attempt_started` and `qso_attempt_outcome` are counted at the **FT8/FT4 contact sequencer**, not button
+  clicks. Band, operating mode and source are reported at attempt start; terminal outcome adds whether transmission
+  actually began, and elapsed attempt duration (<1m, 1–3m, 3m+). Sources: manual, ranked, repeat, raw, remote,
+  autocall, callwhenfree, cq, answer, answerafter, resumed. Manual calls are classified by membership in the current
+  station-list snapshot; this is not necessarily the originating UI view (Raw Decodes and remote are explicit).
+  Terminal outcomes: log_requested (engine asked the log to save), complete_unlogged (automatic logging off),
+  no_reply, answered_other, watchdog, abandoned, guard_refused, tx_fault. Actual successful database writes are
+  still measured by contact_logged. A resumed contact is a new attempt segment; a replaced attempt ends even though
+  the engine does not run its normal Abandon command. Late signoffs and manual logging after a terminal outcome can
+  still create a log entry; no second terminal event is created. In-progress attempts lost to crash/exit may have no
+  outcome. Do not divide unrelated click counts or database writes by attempts and label that a conversion rate.
+- `recommendation_outcome` counts ranked/auto-call/call-when-free attempt completions with source, mode, a coarse
+  position in the most recently published Next in line snapshot (first, 2–5, 6+, unknown), hears category, needed/worked
+  category and log_requested yes/no. Unknown when the station was not in that snapshot. Observational comparison does
+  not prove ranking causality. No calls, exact rank, SNR, grid, frequency or reception reports are included.
+- `operating_summary` reports nonoverlapping windows (roughly every six hours, midnight rollover or clean close),
+  distinct UTC minutes with observed operator activity (not continuous active time), bucketed successful FT8/FT4
+  slot time (not necessarily time a person listened), capped transmission starts (slotted/keyboard, not Tune) and
+  local logged contacts. No per-slot or per-minute reports. The existing long-run app_running event now carries
+  install_age and active_days_30. Opting out resets unsent summary counters.
+- `log_workflow` counts explicit ADIF import/export outcomes, coarse record-count buckets (including duplicates
+  merged and skipped on import), and elapsed bucket; never file name/path, contact, or exception. The
+  `integration_operation` event counts actual QRZ lookup/sync, eQSL and Wavelog sync, and LoTW sync/upload results
+  when a request completes, or its handled failure. Does not count idle polling or imply coverage of all integration
+  transactions. More service-specific uploads, keyboard exchange outcomes, Reach subviews, and detailed remote
+  reliability are follow-ups.
+
+All new events use the existing privacy switch and reporter; local milestone dates/names do not become a tracking ID.
+Frequently repeated results use the same six-hour aggregate counters, with the existing bounded tally/overflow policy.
+The Sentry mirror receives the same sanitized categories. No new traces or telemetry SDKs are enabled.

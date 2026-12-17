@@ -17,6 +17,7 @@ using Ft8Client.Core.Decoding;
 using Ft8Client.Core.Messages;
 using Ft8Client.Data.Secrets;
 using Ft8Client.Data.Settings;
+using Ft8Client.Data.Wsjtx;
 using Ft8Client.Rig;
 using Ft8Client.Rig.Flex;
 using Ft8Client.App.Localization;
@@ -39,6 +40,8 @@ public sealed partial class SetupViewModel : ObservableObject
     {
         _host = host;
         var s = host.Settings.Current;
+        _firstTime = !s.SetupComplete;
+        _stepStarted = System.Diagnostics.Stopwatch.GetTimestamp();
         Callsign = s.Profile.Callsign;
         Grid = s.Profile.Grid;
         UnitsKm = s.Appearance.Units == "km";
@@ -74,6 +77,7 @@ public sealed partial class SetupViewModel : ObservableObject
         _ = LoadModelsAsync(s.Profile.Rig.Model);
         Track("setup_opened", "first_time", s.SetupComplete ? "no" : "yes");
         if (!host.Simulating) _ = SearchFlexAsync();
+        FindWsjtxConfigurations();
     }
 
     // FlexRadio ---------------------------------------------------------------
@@ -163,6 +167,169 @@ public sealed partial class SetupViewModel : ObservableObject
         return true;
     }
 
+    // WSJT-X ------------------------------------------------------------------
+
+    /// <summary>The WSJT-X configurations on this computer, each offered with a "Copy" button. Empty hides the card.</summary>
+    public ObservableCollection<WsjtxChoice> WsjtxChoices { get; } = [];
+
+    /// <summary>WSJT-X settings were found.</summary>
+    public bool HasWsjtxChoices => WsjtxChoices.Count > 0;
+
+    /// <summary>What copying from WSJT-X did, and what it could not.</summary>
+    [ObservableProperty]
+    public partial string WsjtxNote { get; set; } = string.Empty;
+
+    // Reads WSJT-X's settings files (only reads them). A file that cannot be read is left out of the list.
+    private void FindWsjtxConfigurations()
+    {
+        try
+        {
+            foreach (var install in _host.FindWsjtx())
+            {
+                if (install.SettingsFile is null) continue;
+                try
+                {
+                    foreach (var c in WsjtxSettingsReader.Read(install.SettingsFile)) WsjtxChoices.Add(new WsjtxChoice(install, c));
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    Serilog.Log.Warning(e, "Could not read the WSJT-X settings file {File}", install.SettingsFile);
+                }
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Serilog.Log.Warning(e, "Could not look for WSJT-X");
+        }
+        OnPropertyChanged(nameof(HasWsjtxChoices));
+    }
+
+    /// <summary>
+    /// Fills in Setup from a WSJT-X configuration: callsign, grid, radio, port, speed, keying and sound cards. Nothing is
+    /// saved until the operator finishes Setup, and nothing in WSJT-X is changed.
+    /// </summary>
+    [RelayCommand]
+    private void CopyFromWsjtx(WsjtxChoice? choice)
+    {
+        if (choice is null || Busy) return;
+        WsjtxNote = ApplyWsjtx(choice.Configuration);
+        Track("setup_wsjtx_copy", "radio", AudioOnly ? "vox" : Model is null ? "none" : IsNetwork ? "network" : "serial");
+    }
+
+    /// <summary>Fills in what <paramref name="c"/> has and returns the note saying what was copied and what was not.</summary>
+    internal string ApplyWsjtx(WsjtxConfiguration c)
+    {
+        var copied = new List<string>();
+        var notes = new List<string>();
+        if (c.Callsign is { } call)
+        {
+            Callsign = call;
+            copied.Add(Loc.T("callsign"));
+        }
+        if (c.Grid is { } grid)
+        {
+            Grid = grid;
+            copied.Add(Loc.T("grid"));
+        }
+        if (ApplyWsjtxRadio(c, notes) is { } radio) copied.Add(radio);
+        RefreshAudioDevices();
+        var missing = new List<string>();
+        var sound = 0;
+        if (c.AudioIn is { } inName)
+        {
+            if (AudioDeviceMatch.FindByName(Inputs, inName) is { } d)
+            {
+                Input = d;
+                sound++;
+            }
+            else missing.Add(inName);
+        }
+        if (c.AudioOut is { } outName)
+        {
+            if (AudioDeviceMatch.FindByName(Outputs, outName) is { } d)
+            {
+                Output = d;
+                sound++;
+            }
+            else missing.Add(outName);
+        }
+        if (sound > 0) copied.Add(sound == 1 ? Loc.T("sound card") : Loc.T("sound cards"));
+        if (missing.Count > 0)
+            notes.Add(Loc.F("Not found on this computer, so choose it on the Audio step: {0}.", string.Join(", ", missing)));
+        var text = copied.Count == 0
+            ? Loc.T("Nothing could be copied from this WSJT-X configuration.")
+            : Loc.F("Copied from WSJT-X: {0}. Check each step before you go on.", string.Join(", ", copied));
+        return string.Join(" ", notes.Prepend(text));
+    }
+
+    // The radio part of ApplyWsjtx: a description for the note, or null when no radio was copied (with the reason in notes).
+    private string? ApplyWsjtxRadio(WsjtxConfiguration c, List<string> notes)
+    {
+        if (c.Rig is null) return null;
+        var windows = OperatingSystem.IsWindows();
+        if (c.Rig == "None")
+        {
+            if (c.Ptt is null or "vox")
+            {
+                AudioOnly = true;
+                return Loc.T("no CAT control, keyed by VOX");
+            }
+            notes.Add(Loc.F("WSJT-X keys this radio with the {0} line and no CAT control, which Costas cannot do: choose your radio on the Radio step, or VOX.", c.Ptt.ToUpperInvariant()));
+            return null;
+        }
+        var model = c.Rig == "DX Lab Suite Commander"
+            ? _allModels.FirstOrDefault(m => HamlibModel.IsDxLabCommander(m.Number))
+            : _allModels.FirstOrDefault(m => string.Equals(m.Display, c.Rig, StringComparison.OrdinalIgnoreCase));
+        if (model is null)
+        {
+            notes.Add(_allModels.Count == 0
+                ? Loc.F("The radio ({0}) was not copied because the radio list could not be loaded.", c.Rig)
+                : Loc.F("Costas cannot use WSJT-X's radio choice {0}, so choose your radio on the Radio step.", c.Rig));
+            return null;
+        }
+        AudioOnly = false;
+        Manufacturer = model.Manufacturer;
+        Model = model;
+        string where;
+        if (model.IsNetwork)
+        {
+            if (c.NetworkAddress is { Length: > 0 } address) NetworkAddress = address;
+            where = NetworkAddress;
+        }
+        else
+        {
+            if (RigctldRig.CleanSerialPort(c.SerialPort, windows) is { Length: > 0 } port)
+            {
+                if (!Ports.Contains(port)) Ports.Add(port);
+                Port = port;
+            }
+            var baud = c.Baud?.ToString(CultureInfo.InvariantCulture);
+            if (baud is not null && BaudChoices.Contains(baud)) Baud = baud;
+            else if (baud is not null) notes.Add(Loc.F("WSJT-X's speed of {0} baud is not one Costas offers, so Costas finds the speed itself.", baud));
+            where = Port;
+        }
+        var pttPort = RigctldRig.CleanSerialPort(c.PttPort, windows) ?? string.Empty;
+        if (pttPort.Length > 0 && !Ports.Contains(pttPort)) Ports.Add(pttPort);
+        RefreshPttPortChoices();
+        PttPort = pttPort;
+        if (c.Ptt is { } ptt) Ptt = ptt;
+        if (c.HamlibConfig is { } extra) HamlibConfig = MergeHamlibConfig(HamlibConfig, extra);
+        return where.Length == 0 ? Loc.F("radio ({0})", model.Display) : Loc.F("radio ({0} on {1})", model.Display, where);
+    }
+
+    /// <summary>
+    /// Adds the <c>name=value</c> settings in <paramref name="extra"/> to <paramref name="current"/>, leaving out any whose
+    /// name is already there (the operator's own value is kept).
+    /// </summary>
+    internal static string MergeHamlibConfig(string? current, string extra)
+    {
+        var parts = (current ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+        var names = parts.Select(p => p.Split('=')[0].Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var p in extra.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            if (names.Add(p.Split('=')[0].Trim())) parts.Add(p);
+        return string.Join(',', parts);
+    }
+
     /// <summary>Replaces the radio list Hamlib gave, for tests.</summary>
     internal void UseModelsForTests(IReadOnlyList<HamlibModel> models)
     {
@@ -192,10 +359,34 @@ public sealed partial class SetupViewModel : ObservableObject
     private int _furthest;
     private bool _skipping;
     private bool _finished;
+    private bool _closed;
+    private bool _firstTime;
+    private long _stepStarted;
 
     private void Track(string name, string key, string value) => _host.Usage?.Track(name, key, value);
 
     private void Track(string name, Dictionary<string, object> props) => _host.Usage?.Track(name, props);
+
+    private void TrackStep(string outcome, string reason = "none")
+    {
+        _host.Usage?.Count("setup_step_outcome", new Dictionary<string, object>
+        {
+            ["step"] = StepNames[Math.Clamp(Step, 0, StepNames.Count - 1)],
+            ["outcome"] = outcome,
+            ["reason"] = reason,
+            ["first_time"] = _firstTime ? "yes" : "no",
+            ["duration"] = UsageEvents.ShortDuration(System.Diagnostics.Stopwatch.GetElapsedTime(_stepStarted)),
+        });
+    }
+
+    private string ValidationReason() => Step switch
+    {
+        0 when !Ft8Client.Core.Messages.Callsign.IsValid(Callsign.Trim().ToUpperInvariant()) => "invalid_callsign",
+        0 => "invalid_grid",
+        1 when IsNetwork && !IsNetworkAddress(NetworkAddress) => "invalid_address",
+        1 => "invalid_config",
+        _ => "invalid",
+    };
 
     private string RadioKind => AudioOnly ? "vox" : Model is null ? "none" : IsNetwork ? "network" : "serial";
 
@@ -329,10 +520,19 @@ public sealed partial class SetupViewModel : ObservableObject
         _refreshingPttPorts = true;
         try
         {
-            PttPortChoices.Clear();
-            PttPortChoices.Add(SameAsCatPort);
-            foreach (var p in Ports) PttPortChoices.Add(p);
-            if (!PttPortChoices.Contains(chosen)) PttPortChoices.Add(chosen);
+            // Brought into line item by item rather than cleared and refilled: clearing drops the drop-down's selection,
+            // and one that is hidden at the time (keying by CAT) does not take it back, so it would show blank.
+            List<string> wanted = [SameAsCatPort, .. Ports];
+            if (!wanted.Contains(chosen)) wanted.Add(chosen);
+            for (var i = PttPortChoices.Count - 1; i >= 0; i--)
+                if (!wanted.Contains(PttPortChoices[i])) PttPortChoices.RemoveAt(i);
+            for (var i = 0; i < wanted.Count; i++)
+            {
+                var at = PttPortChoices.IndexOf(wanted[i]);
+                if (at == i) continue;
+                if (at >= 0) PttPortChoices.Move(at, i);
+                else PttPortChoices.Insert(i, wanted[i]);
+            }
         }
         finally
         {
@@ -622,6 +822,7 @@ public sealed partial class SetupViewModel : ObservableObject
 
     partial void OnStepChanged(int value)
     {
+        _stepStarted = System.Diagnostics.Stopwatch.GetTimestamp();
         if (value > _furthest && value < StepNames.Count)
         {
             _furthest = value;
@@ -641,6 +842,7 @@ public sealed partial class SetupViewModel : ObservableObject
         if (Busy) return; // a connection test is running; Stop it first
         if (!Validate(out var why))
         {
+            TrackStep("blocked", ValidationReason());
             Message = why;
             return;
         }
@@ -657,12 +859,14 @@ public sealed partial class SetupViewModel : ObservableObject
             await ScanAsync();
             if (string.IsNullOrEmpty(Port))
             {
+                TrackStep("blocked", "radio_not_found");
                 Message = Loc.T("Costas could not find the radio. Fix what is listed above and press Test connection, or press Next to set up the radio later.");
                 return;
             }
         }
         // The transmit test must go through the radio and output chosen here, not the ones the app started with.
         if (Step is 1 or 2) await ApplyDevicesAsync();
+        TrackStep("advanced");
         Step++;
     }
 
@@ -677,7 +881,11 @@ public sealed partial class SetupViewModel : ObservableObject
     private void Back()
     {
         if (Busy) return;
-        if (Step > 0) Step--;
+        if (Step > 0)
+        {
+            TrackStep("back");
+            Step--;
+        }
     }
 
     /// <summary>Skip a skippable step.</summary>
@@ -687,9 +895,11 @@ public sealed partial class SetupViewModel : ObservableObject
         if (Busy) return;
         if (Step == 5)
         {
+            TrackStep("skipped");
             await FinishAsync();
             return;
         }
+        TrackStep("skipped");
         _skipping = true;
         Step++;
         _skipping = false;
@@ -1074,6 +1284,7 @@ public sealed partial class SetupViewModel : ObservableObject
         if (_secretProblem is { } why)
         {
             _secretProblem = null;
+            TrackStep("blocked", "secret_store");
             Message = SecretStoreProblem.Describe(why);
             return;
         }
@@ -1084,6 +1295,8 @@ public sealed partial class SetupViewModel : ObservableObject
             Message = await _host.Qrz.SyncNowAsync(CancellationToken.None);
         }
         _finished = true;
+        TrackStep("completed");
+        _host.TrackActivation("setup_completed");
         Track("setup_finished", new Dictionary<string, object>
         {
             ["radio"] = RadioKind,
@@ -1099,7 +1312,13 @@ public sealed partial class SetupViewModel : ObservableObject
     public void Closed()
     {
         StopMonitor();
-        if (!_finished) Track("setup_closed", "step", StepNames[Math.Clamp(Step, 0, StepNames.Count - 1)]);
+        if (_closed) return;
+        _closed = true;
+        if (!_finished)
+        {
+            TrackStep("abandoned");
+            Track("setup_closed", "step", StepNames[Math.Clamp(Step, 0, StepNames.Count - 1)]);
+        }
     }
 
     /// <summary>

@@ -62,6 +62,50 @@ public class ContactEngineTests
     }
 
     [Fact]
+    public void Attempt_CompletedAndCourtesySent_ReportsOneTerminalOutcome()
+    {
+        var s = new Sim();
+        var started = new List<ContactAttemptSource>();
+        var ended = new List<ContactAttemptResult>();
+        s.E.AttemptStarted += started.Add;
+        s.E.AttemptEnded += ended.Add;
+        s.E.CallStation("ZL2RPA", "RF70", -19, SlotParity.Odd, 1500, Sim.T0, source: ContactAttemptSource.AutoCall);
+        s.Step();
+        s.Step("W7LIT ZL2RPA -22");
+        s.Step();
+        s.Step("W7LIT ZL2RPA RR73");
+        s.Step();
+        s.Steps(4);
+        started.Should().Equal(ContactAttemptSource.AutoCall);
+        var result = ended.Should().ContainSingle().Which;
+        result.Source.Should().Be(ContactAttemptSource.AutoCall);
+        result.Outcome.Should().Be(ContactOutcome.Logged);
+        result.Logged.Should().BeTrue();
+        result.Transmitted.Should().BeTrue();
+        s.Logs.Should().ContainSingle();
+    }
+
+    [Fact]
+    public void Attempt_TimeoutAndReplacement_ReportEachOnce()
+    {
+        var s = new Sim(new ContactSettings { RetryLimit = 1 });
+        var ended = new List<ContactAttemptResult>();
+        s.E.AttemptEnded += ended.Add;
+        s.E.CallStation("ZL2RPA", "RF70", -19, SlotParity.Odd, 1500, Sim.T0, source: ContactAttemptSource.CallWhenFree);
+        s.Steps(8);
+        ended.Should().ContainSingle().Which.Outcome.Should().Be(ContactOutcome.NoReply);
+        s.E.CallStation("ZL2RPA", "RF70", -19, SlotParity.Odd, 1500, s.Now);
+        s.E.CallStation("K1ABC", "FN31", -12, SlotParity.Odd, 1500, s.Now, source: ContactAttemptSource.Raw);
+        s.E.Abandon(s.Now, ContactAttemptInterruption.GuardRefused);
+        ended.Should().HaveCount(3);
+        ended[0].Source.Should().Be(ContactAttemptSource.CallWhenFree);
+        ended[1].Outcome.Should().Be(ContactOutcome.Abandoned);
+        ended[2].Interruption.Should().Be(ContactAttemptInterruption.GuardRefused);
+        ended[2].Source.Should().Be(ContactAttemptSource.Raw);
+        ended[2].Transmitted.Should().BeFalse();
+    }
+
+    [Fact]
     public void FlowA_Normal_FiveStepsLoggedOnRr73And73SentOnce()
     {
         var s = new Sim();

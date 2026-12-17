@@ -40,6 +40,7 @@ The search text is kept. The list shows the newest 5,000 matching contacts; the 
 | **Edit** | Opens the selected contact to correct it (call, grid, reports, name, power, comment). Your corrections stay: a later QRZ sync adds confirmations but does not change what you edited. The change is not sent to QRZ; correct it there too if you want both to match |
 | **Delete** | Removes the selected contact from the local log. Press it twice to confirm. It is **not** deleted from QRZ, but QRZ syncs and LoTW downloads will not bring it back. Importing an ADIF file that holds it does |
 | **Import ADIF** | Reads an `.adi` file (from WSJT-X, another logger, or a QRZ export). Duplicates are merged, not added twice; Costas reports how many were imported, merged and skipped |
+| **From WSJT-X…** | Brings in WSJT-X's log and its decodes (`ALL.TXT`) from this computer, in the background. Contacts brought in this way are never uploaded. See [Moving from WSJT-X](wsjtx.md) |
 | **Export ADIF ▾** | **Export the contacts shown…** writes the contacts the list shows to an `.adi` file: the station, band, mode, date and confirmed filters and the search box all apply (see [Exporting part of the log](#export-part)). Each contact carries its LoTW, eQSL and QRZ sent and received state (and the paper QSL and Club Log fields of contacts you imported). An export with more than one station callsign is written as one file per callsign, named after the one you chose (`log-W7LIT.adi`, `log-VE3_W7LIT.adi`), so each can be uploaded to that callsign's logbook. The two ticks in the menu shape the file for another logger (see [Exporting for DXKeeper](#export-dxkeeper)) |
 | **Sync with QRZ now** | Reads your QRZ logbook and uploads anything waiting |
 | **LoTW ▾** | Downloads new LoTW confirmations, or signs and uploads new contacts with TQSL (see [LoTW](#lotw)) |
@@ -120,7 +121,7 @@ ARRL's Logbook of the World is where DXCC and WAS credit comes from. Set it up i
   in full next time, so no confirmation is skipped.
 - **Uploads.** Costas signs and uploads contacts through TQSL, ARRL's signing program, which holds your callsign
   certificate. Choose **LoTW ▾ › Upload new contacts with TQSL**, or turn on uploading each contact as it is logged.
-  TQSL skips contacts LoTW already has. Install TQSL first and set up your Station Location in it. With uploading as
+  TQSL skips contacts LoTW already has. Contacts brought in with **From WSJT-X…** are never sent to LoTW. Install TQSL first and set up your Station Location in it. With uploading as
   each contact is logged, a contact logged while TQSL is still busy is sent straight after, and an upload that failed
   (LoTW unreachable, for example) is tried again after 2, 4, 8 and so on up to 60 minutes.
 - **Who uses LoTW.** Costas downloads ARRL's list of LoTW users once a week. Station details then say *LoTW (last

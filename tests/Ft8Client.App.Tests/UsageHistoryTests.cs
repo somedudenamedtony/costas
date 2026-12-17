@@ -54,6 +54,16 @@ public class UsageHistoryTests
         h.FirstUse("view:Log").Should().BeTrue();
     }
 
+    [Fact]
+    public void FirstMilestone_OnlyKnownValuesAndOnce()
+    {
+        var h = new UsageHistory();
+        h.FirstMilestone("first_qso").Should().BeTrue();
+        h.FirstMilestone("first_qso").Should().BeFalse();
+        h.FirstMilestone("W7LIT").Should().BeFalse();
+        h.Milestones.Should().Equal("first_qso");
+    }
+
     [Theory]
     [InlineData(0, "0d")]
     [InlineData(5, "1-7d")]
@@ -72,10 +82,12 @@ public class UsageHistoryTests
             var h = new UsageHistory();
             h.Touch(Day1);
             h.FirstUse("tune");
+            h.FirstMilestone("first_decode");
             h.Save(path);
             var back = UsageHistory.Load(path);
             back.FirstDay.Should().Be("2026-11-01");
             back.FeaturesUsed.Should().Equal("tune");
+            back.FirstMilestone("first_decode").Should().BeFalse();
         }
         finally
         {

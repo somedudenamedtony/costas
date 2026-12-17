@@ -35,7 +35,8 @@ appears at the top of the main window:
   While that happens a small **Updating Costas** window stays where Costas was, saying what it is doing (closing,
   installing the new version, opening it), and goes away once the new Costas is on screen. If the update cannot be
   applied, Costas opens again as it was.
-  It is refused while you are transmitting or in a contact: finish or halt first.
+  It is refused while you are transmitting or in a contact: finish or halt first. With [more than one radio
+  window](radios.md#updates-with-two-radios-open) open, the others close first and open again after the update.
 - **Release notes** opens the release on GitHub.
 - **Skip this version** hides the bar until a newer build comes out.
 
@@ -70,6 +71,7 @@ upgraded too, and its data is moved to the Costas data folder on first start.
 | What | Where |
 | --- | --- |
 | Log, settings, decode journal, saved audio | `%LOCALAPPDATA%\Costas\` (for example `C:\Users\you\AppData\Local\Costas\`) |
+| [Other radios](radios.md) | `%LOCALAPPDATA%\Costas\radios\<name>\`, one folder per radio |
 | QRZ API key and password | Windows Credential Manager, never in a file |
 | The program | `%LOCALAPPDATA%\CostasApp\` (`%LOCALAPPDATA%\Programs\Costas\` or `C:\Program Files\Costas\` for installs from before October 2026) |
 
