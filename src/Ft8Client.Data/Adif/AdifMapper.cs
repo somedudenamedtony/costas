@@ -137,7 +137,7 @@ public static class AdifMapper
     [
         "qsl_sent", "qsl_rcvd", "qslsdate", "qslrdate", "qsl_sent_via", "qsl_rcvd_via", "qsl_via", "qslmsg",
         "lotw_qslsdate", "lotw_qslrdate", "eqsl_qslsdate", "eqsl_qslrdate",
-        "clublog_qso_upload_status", "clublog_qso_upload_date", "qrzcom_qso_upload_date", "app_qrzlog_status",
+        "clublog_qso_upload_status", "clublog_qso_upload_date", "app_clublog_qsoid", "qrzcom_qso_upload_date", "app_qrzlog_status",
     ];
 
     /// <summary>
@@ -149,6 +149,7 @@ public static class AdifMapper
     public static AdifRecord ToFileAdif(QsoRecord q)
     {
         var r = ToAdif(q);
+        if (q.ClubLogQsoId is { } clubLogId) r["app_clublog_qsoid"] = clubLogId.ToString(CultureInfo.InvariantCulture);
         if (q.EqslUploadState == UploadState.Uploaded) r["eqsl_qsl_sent"] = "Y";
         if (q.UploadState == UploadState.Uploaded) r["qrzcom_qso_upload_status"] = "Y";
         var raw = string.IsNullOrEmpty(q.RawAdif) ? null : AdifReader.Read(q.RawAdif).FirstOrDefault();

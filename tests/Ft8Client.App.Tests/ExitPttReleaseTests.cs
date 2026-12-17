@@ -58,14 +58,16 @@ public sealed class ExitPttReleaseTests
     }
 
     [Fact]
-    public void Run_ReleaseNeverFinishes_TimedOutAndItsTokenIsCancelled()
+    public async Task Run_ReleaseNeverFinishes_TimedOutAndItsTokenIsCancelled()
     {
-        CancellationToken seen = default;
+        // Under load the worker can start after Run has already timed out.
+        var started = new TaskCompletionSource<CancellationToken>(TaskCreationOptions.RunContinuationsAsynchronously);
         var never = new TaskCompletionSource();
 
-        var result = ExitPttRelease.Run(ct => { seen = ct; return never.Task; }, TimeSpan.FromMilliseconds(100));
+        var result = ExitPttRelease.Run(ct => { started.SetResult(ct); return never.Task; }, TimeSpan.FromMilliseconds(100));
 
         result.Outcome.Should().Be(ExitPttReleaseOutcome.TimedOut);
+        var seen = await started.Task.WaitAsync(Long, TestContext.Current.CancellationToken);
         seen.IsCancellationRequested.Should().BeTrue("a release still running is told to stop");
     }
 

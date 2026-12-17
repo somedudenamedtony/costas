@@ -363,19 +363,21 @@ settings.
 
 ### Club Log {#club-log}
 
-Costas can send each contact to [Club Log](https://clublog.org) as soon as it is logged, so a DXpedition's online
-log shows it at once. In **Settings › Logbooks › Club Log**:
+Costas sends newly logged contacts to [Club Log](https://clublog.org) using the current REST API.
+In **Settings › Logbooks › Club Log**:
 
-1. Enter the **Account email** you sign in to Club Log with (not your callsign).
-2. In Club Log, open Settings › API and make an **Application Password**. It is shown once: paste it into
-   **Application Password**. It stays in the system credential store, not in the settings file.
-3. Tick **Upload each new contact as soon as it is logged** and save.
+1. Log in at Club Log and open [Settings › API](https://clublog.org/edituser.php?tab=api).
+2. Give the token a label such as Costas, leave Test mode unticked, and click **Create token**.
+3. Copy the token (Club Log shows it only once), paste it into **API token** in Costas, tick
+   **Upload each new contact as soon as it is logged**, and save.
 
-The profile's callsign must be one of the callsigns on that Club Log account. Contacts queue locally and retry when
-Club Log is down. A contact Club Log already has counts as sent; one it rejects (a bad date, say) is dropped from the
-queue and the **Club Log** light says why. If Club Log refuses the login, uploads stop until you change the email
-or password, because Club Log blocks programs that keep trying. Each station profile has its own settings. Off by
-default. Simulation never contacts Club Log.
+The token stays in the system credential store. The profile's callsign must belong to the Club Log account.
+Older releases used an email and application password: those credentials cannot be reused as a REST token.
+Already queued contacts remain in Costas and are sent after you configure the new token, in batches of up
+to 100. Duplicate contacts count as uploaded; a rejected upload does not delete the local QSO.
+Authentication errors pause uploads across restarts until you fix the token or callsign. Rate limits are
+honored before resuming. Test-mode tokens validate requests but do not store contacts or empty the queue.
+Each profile has its own token and upload setting (off by default); simulation never uploads.
 
 ### HRDLog.net {#hrdlog}
 

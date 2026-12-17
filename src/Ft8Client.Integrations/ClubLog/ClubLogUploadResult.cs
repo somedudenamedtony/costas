@@ -10,4 +10,4 @@
 namespace Ft8Client.Integrations.ClubLog;
 
 /// <summary>A real-time upload's outcome and Club Log's message, for the status line. Never holds a credential.</summary>
-public sealed record ClubLogUploadResult(ClubLogOutcome Outcome, string Message);
+public sealed record ClubLogUploadResult(ClubLogOutcome Outcome, string Message, long? QsoId = null, TimeSpan? RetryAfter = null);

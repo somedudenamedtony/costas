@@ -152,11 +152,10 @@ With the address left at `127.0.0.1`, only programs on this computer can do this
 ## Club Log
 
 To send each contact to [Club Log](https://clublog.org) as you make it, open [Settings › Logbooks › Club Log](settings.md#club-log),
-enter the email your Club Log account uses and an **Application Password** (make one in Club Log under Settings ›
-API; it is not your Club Log password), and tick **Upload each new contact**. The Club Log light in the top bar
-shows how uploads are going. If Club Log refuses the login, Costas stops sending until you change the email or
-password, because Club Log blocks programs that keep trying. Real-time upload is for new contacts only: to send an
-older log, upload an ADIF export on the Club Log site.
+paste a personal API token created under Club Log Settings › API, and tick **Upload each new contact**.
+The Club Log light shows upload status. A refused token stops uploads until the problem is fixed. Queued contacts
+are sent in batches after a connection returns; existing local QSOs are never deleted by a failed upload.
+To upload an older log that was not queued, use an ADIF export on the Club Log site.
 
 ## HRDLog.net
 
