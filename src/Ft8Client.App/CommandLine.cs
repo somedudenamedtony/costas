@@ -26,6 +26,12 @@ public sealed record CommandLine
     /// </summary>
     public Data.Secrets.ISecretStore? Secrets { get; init; }
 
+    /// <summary>
+    /// The folders to look for WSJT-X's settings file and data folders in instead of this computer's (tests, so they
+    /// never read the operator's own WSJT-X). Not settable from the command line.
+    /// </summary>
+    public (string Settings, string Data)? WsjtxRoots { get; init; }
+
     /// <summary>Use a different data folder (portable, testing).</summary>
     public string? Home { get; init; }
 

@@ -68,6 +68,7 @@ nav:
       - Introduction: introduction.md
       - Install: install.md
       - First-run setup: setup.md
+      - Moving from WSJT-X: wsjtx.md
   - Operating:
       - The Operate screen: operate.md
       - Making contacts: contacts.md

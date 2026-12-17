@@ -16,6 +16,35 @@ public class AudioDeviceMatchTests
     private static readonly AudioDevice Codec = new("{b}", "Speakers (USB Audio CODEC)");
 
     [Fact]
+    public void FindByName_SameNameAnyCase_FindsIt() =>
+        AudioDeviceMatch.FindByName([Speakers, Codec], "speakers (usb audio codec)").Should().Be(Codec);
+
+    [Fact]
+    public void FindByName_NameCutTo31Characters_FindsTheOnlyOneStartingWithIt() =>
+        AudioDeviceMatch.FindByName([Speakers, Codec], "Speakers (USB Audio CODEC)"[..20]).Should().Be(Codec);
+
+    [Fact]
+    public void FindByName_PulseAudioName_FoundById() =>
+        AudioDeviceMatch.FindByName([new("alsa_input.usb-codec.analog-stereo", "USB Audio CODEC Analog Stereo")], "alsa_input.usb-codec.analog-stereo")
+            .Should().NotBeNull();
+
+    [Fact]
+    public void FindByName_StartFitsTwo_Null() =>
+        AudioDeviceMatch.FindByName([Speakers, Codec], "Speakers (").Should().BeNull();
+
+    [Fact]
+    public void FindByName_SameNameTwice_Null() =>
+        AudioDeviceMatch.FindByName([Codec, Codec with { Id = "{c}" }], Codec.Name).Should().BeNull();
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("  ")]
+    [InlineData("Line In")]
+    public void FindByName_NothingFits_Null(string? name) =>
+        AudioDeviceMatch.FindByName([Speakers, Codec], name).Should().BeNull();
+
+    [Fact]
     public void Find_SameId_FindsIt() =>
         AudioDeviceMatch.Find([Speakers, Codec], "{b}", "something else").Should().Be(Codec);
 

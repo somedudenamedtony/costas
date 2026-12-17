@@ -14,6 +14,8 @@
                 ToolTip.Tip="{l:Tr 'Sends the selected contact again over UDP, as when it was logged, for a logger (Log4OM, WLGate, JTAlert and others) that was not running then. Settings › Other programs sets where it goes.'}" />
         <Button Content="{Binding ConfirmingDelete, Converter={x:Static v:LogView.DeleteText}}" Command="{Binding DeleteCommand}" />
         <Button Content="{l:Tr 'Import ADIF'}" Click="OnImport" IsEnabled="{Binding !Syncing}" />
+        <Button Content="{l:Tr 'From WSJT-X…'}" Click="OnMoveIn" IsVisible="{Binding CanMoveIn}"
+                ToolTip.Tip="{l:Tr 'Brings in WSJT-X\'s log and decodes (ALL.TXT). WSJT-X\'s files are only read, and nothing brought in is uploaded.'}" />
         <Button Content="{l:Tr 'Export ADIF ▾'}" IsEnabled="{Binding !Syncing}" AutomationProperties.Name="{l:Tr 'Export ADIF'}"
                 ToolTip.Tip="{l:Tr 'Writes the contacts the list shows (station, band, mode, date and confirmed filters and the search) to an ADIF file'}">
           <Button.Flyout>

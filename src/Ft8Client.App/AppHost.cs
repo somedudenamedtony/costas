@@ -210,6 +210,10 @@ public sealed class AppHost : IAsyncDisposable
     /// <summary>True when running without a radio (no radio configured, or --simulate).</summary>
     public bool Simulating { get; private set; }
 
+    /// <summary>The WSJT-X set-ups on this computer (or in the test folders given on the command line).</summary>
+    public IReadOnlyList<Data.Wsjtx.WsjtxInstall> FindWsjtx() =>
+        Args.WsjtxRoots is { } roots ? Data.Wsjtx.WsjtxLocator.Find(roots.Settings, roots.Data) : Data.Wsjtx.WsjtxLocator.Find();
+
     /// <summary>What the app runs against (decided at start-up).</summary>
     public StartupPlan Plan { get; private set; } = null!;
 

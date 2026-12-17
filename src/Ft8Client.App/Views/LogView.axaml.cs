@@ -33,6 +33,12 @@ public partial class LogView : UserControl
         if (files.Count > 0 && files[0].TryGetLocalPath() is { } path) await vm.ImportAsync(path);
     }
 
+    private void OnMoveIn(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not LogViewModel { WsjtxMoveIn: { } make } || TopLevel.GetTopLevel(this) is not Window owner) return;
+        new WsjtxMoveInWindow { DataContext = make() }.ShowDialog(owner);
+    }
+
     private async void OnExport(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not LogViewModel vm || TopLevel.GetTopLevel(this)?.StorageProvider is not { } sp) return;

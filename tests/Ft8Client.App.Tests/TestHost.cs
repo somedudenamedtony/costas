@@ -23,5 +23,6 @@ internal static class TestHost
         Home = home,
         SimulateFolder = Path.Combine(TestPaths.Samples, "ft8"),
         Secrets = secrets ?? new InMemorySecretStore(),
+        WsjtxRoots = (Path.Combine(home, "wsjtx-settings"), Path.Combine(home, "wsjtx-data")),
     };
 }
