@@ -56,6 +56,13 @@
     <Style Selector="Border#ContactCard.idle StackPanel.report, Border#ContactCard.idle StackPanel#CallRow, Border#ContactCard.idle StackPanel#ContactButtons">
       <Setter Property="IsVisible" Value="False" />
     </Style>
+    <!-- CQ running with no contact: the folded line shows Abandon so it can stop the CQ (Resend hides by its binding). -->
+    <Style Selector="Border#ContactCard.idle.cqstop StackPanel#ContactButtons">
+      <Setter Property="IsVisible" Value="True" />
+    </Style>
+    <Style Selector="Border#ContactCard.idle.cqstop Button#LogNowButton">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
     <!-- The Radio row: a divider above it under the contact's buttons; on the folded idle line, a divider to its left. -->
     <Style Selector="Border#RadioRow">
       <Setter Property="BorderBrush" Value="{DynamicResource RowDividerBrush}" />
@@ -215,7 +222,7 @@
       <StackPanel x:Name="PinnedStack" Spacing="12" Margin="0,0,12,12">
 
         <!-- Top slot: the contact card, always shown. With no contact it is idle: no call, empty reports, the countdown and Call CQ. -->
-        <Border x:Name="ContactCard" Classes="card" Classes.idle="{Binding FoldIdleCard}">
+        <Border x:Name="ContactCard" Classes="card" Classes.idle="{Binding FoldIdleCard}" Classes.cqstop="{Binding AbandonStopsCq}">
           <StackPanel DataContext="{Binding Panel}" x:DataType="vm:ContactPanelViewModel" Spacing="4">
             <DockPanel>
               <!-- On-air panel: the reports, the slot countdown and every control that acts on this contact or the next transmission, together. -->
@@ -285,14 +292,28 @@
                     <!-- The contact's own buttons. Idle there is no contact to act on, so they go and the card stays one line. -->
                     <StackPanel x:Name="ContactButtons" Orientation="Horizontal" Spacing="8">
                     <!-- PSK and RTTY resend with the macro keys, so Resend is an FT8 and FT4 control. -->
-                    <Button Content="{l:Tr 'Resend'}" Command="{Binding $parent[UserControl].((vm:OperateViewModel)DataContext).ResendCommand}" IsEnabled="{Binding Active}"
-                            IsVisible="{Binding !$parent[UserControl].((vm:OperateViewModel)DataContext).Keyboard.Visible}" />
+                    <Button Content="{l:Tr 'Resend'}" Command="{Binding $parent[UserControl].((vm:OperateViewModel)DataContext).ResendCommand}" IsEnabled="{Binding Active}">
+                      <Button.IsVisible>
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                          <Binding Path="!$parent[UserControl].((vm:OperateViewModel)DataContext).Keyboard.Visible" />
+                          <Binding Path="!$parent[UserControl].((vm:OperateViewModel)DataContext).FoldIdleCard" />
+                        </MultiBinding>
+                      </Button.IsVisible>
+                    </Button>
                     <!-- Hound, still calling the Fox: start the 2-minute calling limit again before it runs out. -->
                     <Button Content="{l:Tr 'Keep calling'}" Command="{Binding $parent[UserControl].((vm:OperateViewModel)DataContext).RestartHoundCallCommand}"
                             IsVisible="{Binding CanRestartHoundCall}"
                             ToolTip.Tip="{l:Tr 'Keeps calling the Fox for another 2 minutes from now, instead of stopping when the time left runs out.'}" />
-                    <Button Content="{l:Tr 'Log now'}" Command="{Binding $parent[UserControl].((vm:OperateViewModel)DataContext).LogNowCommand}" IsEnabled="{Binding CanLogNow}" />
-                    <Button Content="{l:Tr 'Abandon (Esc)'}" Classes="critical" Command="{Binding $parent[UserControl].((vm:OperateViewModel)DataContext).AbandonCommand}" IsEnabled="{Binding Active}" />
+                    <Button x:Name="LogNowButton" Content="{l:Tr 'Log now'}" Command="{Binding $parent[UserControl].((vm:OperateViewModel)DataContext).LogNowCommand}" IsEnabled="{Binding CanLogNow}" />
+                    <!-- Ends the contact, or a CQ run with no contact, as it does for a contact (owner request 2026-12-17). -->
+                    <Button Content="{l:Tr 'Abandon (Esc)'}" Classes="critical" Command="{Binding $parent[UserControl].((vm:OperateViewModel)DataContext).AbandonCommand}">
+                      <Button.IsEnabled>
+                        <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                          <Binding Path="Active" />
+                          <Binding Path="$parent[UserControl].((vm:OperateViewModel)DataContext).AbandonStopsCq" />
+                        </MultiBinding>
+                      </Button.IsEnabled>
+                    </Button>
                     </StackPanel>
                   </StackPanel>
                   <!-- The radio's row (owner pick 2026-11-26): power, amp and tuner, Tune, transmit offset and Auto-select under the

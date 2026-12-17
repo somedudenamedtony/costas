@@ -156,7 +156,9 @@ public sealed class FlexAccessoryServiceTests : IAsyncDisposable
         var (service, _, _) = Create(model: 2014, port: "COM5", flexAddress: "192.168.1.20");
         await using var _ = service;
 
-        await WaitUntil(() => service.Current.Amplifier is not null);
+        // The radio's status lines can arrive before its reply to the subscription, so the amp can be known while the
+        // status still says Connecting: wait for both.
+        await WaitUntil(() => service.Current.Amplifier is not null && service.Status.Health == ServiceHealth.Ok);
 
         FlexStatusText.For(service.Status, service.Current).Should().Be(("Connected. Found PowerGenius XL; switch them from the bottom bar.", TextKind.Success));
     }

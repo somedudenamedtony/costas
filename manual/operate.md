@@ -109,7 +109,7 @@ To keep one layout whatever the window size, pick **Roomy** or **Compact** in
 
 On a big window, the idle card has the same shape as the contact panel: **Not in a contact**, the empty reports, the
 slot countdown, **Call CQ**, the CQ picker, **Auto-call**, and **Resend**, **Log now** and **Abandon** (greyed out
-until a contact starts). Under it is the **band summary**, the same numbers as the side column's **Band** tab
+until a contact starts; **Abandon** also lights up while you call CQ, and stops the CQ). Under it is the **band summary**, the same numbers as the side column's **Band** tab
 described [below](#side-column), laid out across the width. If the window is too short for both, the band summary
 moves to the top of the call list and scrolls with it, so the card is never cut off.
 
@@ -120,7 +120,7 @@ the room.
 
 The first line says **Not in a contact** (or *Calling CQ*, or *Auto-call on*) with the slot countdown, **Call CQ**,
 the CQ picker and **Auto-call**. **Resend**, **Log now** and **Abandon** come back with the full card when a contact
-starts.
+starts. While you call CQ, the red **Abandon** shows on the first line too, so you can stop the CQ there.
 
 The second line is the **band strip**: **20 m now** (named after the current band), stations heard in the last 5
 minutes, countries, how many are calling CQ, and **You need** (stations that are new to you in some way). Next to the
