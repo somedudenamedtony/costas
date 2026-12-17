@@ -211,7 +211,7 @@
                   <ComboBoxItem Content="{l:Tr 'Rig'}" />
                   <ComboBoxItem Content="{l:Tr 'Fake It'}" />
                 </ComboBox>
-                <TextBlock Classes="help" TextWrapping="Wrap" Text="{l:Tr 'FT8 and FT4 only. Rig uses VFO B for transmit. Fake It temporarily retunes the dial. Both require CAT and keep transmit audio near 1500–2000 Hz. Leave radio split off.'}" />
+                <TextBlock Classes="help" TextWrapping="Wrap" Text="{l:Tr 'FT8 and FT4 only. Rig sends on the radio\'s second VFO, set to the same mode as the first; Fake It moves the dial for each transmission and puts it back. Either way the audio stays between 1500 and 2000 Hz and the signal goes out where you put it. Both need CAT. Leave split off on the radio: Costas turns it on itself.'}" />
               </StackPanel>
             </Grid>
             <Grid Classes="field" ColumnDefinitions="210,*">

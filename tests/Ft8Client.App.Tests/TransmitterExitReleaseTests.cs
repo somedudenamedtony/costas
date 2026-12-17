@@ -168,6 +168,8 @@ public sealed class TransmitterExitReleaseTests
         public Task<IReadOnlyList<RigControlValue>> ReadControlsAsync(CancellationToken ct) => inner.ReadControlsAsync(ct);
         public Task<bool> SetControlAsync(RigControl control, int value, CancellationToken ct) => inner.SetControlAsync(control, value, ct);
         public Task SetSplitAsync(bool on, long txHz, CancellationToken ct) => inner.SetSplitAsync(on, txHz, ct);
+
+        public Task SetSplitModeAsync(string mode, CancellationToken ct) => inner.SetSplitModeAsync(mode, ct);
         public ValueTask DisposeAsync() => inner.DisposeAsync();
     }
 

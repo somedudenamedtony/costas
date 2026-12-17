@@ -15,6 +15,7 @@ using Ft8Client.Core.Encoding;
 using Ft8Client.Core.Time;
 using Ft8Client.Core.Transmit;
 using Ft8Client.Core.Wspr;
+using Ft8Client.Data.Settings;
 using Ft8Client.Rig;
 using Ft8Client.App.Localization;
 
@@ -64,6 +65,8 @@ public sealed class Transmitter
     private Mode _streamMode;
     private int _streamOffsetHz;
     private int? _streamWidthHz;
+    private readonly SplitController _split;
+    private string? _splitFault; // the split failure last reported, so the same one is not reported again at once
 
     /// <summary>Creates a transmitter.</summary>
     public Transmitter(IRig rig, IAudioOutput? output, IClock clock, FrequencyTable frequencies)
@@ -72,6 +75,7 @@ public sealed class Transmitter
         _output = output;
         _clock = clock;
         _frequencies = frequencies;
+        _split = new SplitController(clock);
         _rig.Faulted += OnRigFault;
         if (_output is not null) _output.Faulted += OnAudioFault;
     }
@@ -292,28 +296,31 @@ public sealed class Transmitter
             refusal = Refuse("message", Loc.F("Not sent: \"{0}\". {1}", plan.Message, enc.Error));
             return null;
         }
-        var split = (mode is Mode.Ft8 or Mode.Ft4) && (guard.SplitOperation is "Rig" or "Fake It");
+        var operation = SplitOperations.Normalize(guard.SplitOperation);
+        var split = (mode is Mode.Ft8 or Mode.Ft4) && operation != SplitOperations.None;
         if (split && _rig is VoxRig)
         {
             refusal = Refuse("split", Loc.T("Split operation requires CAT. Select None for VOX."));
             return null;
         }
-        int shift = split ? offsetHz / 500 * 500 - 1500 : 0;
-        var samples = GfskSynth.Render(enc.Tones, mode, offsetHz - shift, _output.SampleRate, Math.Pow(10, GainDb / 20));
-        var tx = new PreparedTx(plan, mode, offsetHz, samples, _output.SampleRate)
+        if (split && operation == SplitOperations.Rig && _rig is Ft8Client.Rig.DxLab.DxLabCommanderRig)
         {
-            HaltEpoch = epoch,
-            SplitPlan = split ? (guard.DialHz, shift, guard.SplitOperation == "Rig") : null,
-        };
+            refusal = Refuse("split", Loc.T("DXLab Commander cannot set the transmit VFO's mode, so Costas does not use Rig split with it. Choose Fake It in Settings > Operating."));
+            return null;
+        }
+        SplitPlan? splitPlan = split ? new SplitPlan(guard.DialHz, SplitPlan.ShiftFor(offsetHz), operation == SplitOperations.Rig) : null;
+        var samples = GfskSynth.Render(enc.Tones, mode, offsetHz - (splitPlan?.ShiftHz ?? 0), _output.SampleRate, Math.Pow(10, GainDb / 20));
+        var tx = new PreparedTx(plan, mode, offsetHz, samples, _output.SampleRate) { HaltEpoch = epoch, SplitPlan = splitPlan };
         bool changedSplit;
+        bool idle;
         lock (_gate)
         {
             // Halted while this was being checked and rendered: the Halt wins.
             if (_haltEpoch != epoch) return null;
-            // A late decode can replace the message between PTT and audio. Its tones must
-            // match the dial shift already being applied, or we would transmit off frequency.
-            changedSplit = _ptt && _current is null && _stream is null && _next is { } pending
-                && pending.SplitPlan != tx.SplitPlan;
+            // A late decode can replace the message between PTT and audio. Its tones must match the dial shift the radio
+            // was keyed with, or it would go out on the wrong frequency.
+            changedSplit = _ptt && _current is null && _stream is null && _next is { } pending && pending.SplitPlan != tx.SplitPlan;
+            idle = !_ptt && _current is null && _stream is null;
             if (changedSplit) DropEverything();
             else
             {
@@ -327,6 +334,10 @@ public sealed class Transmitter
             refusal = Refuse("split", Loc.T("Split frequency changed after keying. Transmission cancelled."));
             return null;
         }
+        // The slow part of split happens now, while the slot is still ahead, so PTT is not held up by it. Never while
+        // the radio is keyed: the VFOs do not change during a transmission.
+        if (idle && splitPlan is { } sp) _ = _split.Warm(_rig, sp);
+        else if (idle && _split.Applied) RestoreSplitInBackground();
         Committed?.Invoke();
         return tx;
     }
@@ -397,6 +408,7 @@ public sealed class Transmitter
     /// <summary>Drops a prepared transmission that has not started, releasing PTT if it was asserted for it.</summary>
     public void CancelPending()
     {
+        bool idle;
         lock (_gate)
         {
             _next = null;
@@ -405,7 +417,10 @@ public sealed class Transmitter
             _lateAlignUtc = null;
             _answerWaitMarkUtc = null;
             if (_current is null && _ptt) _pttOffDueUtc = _clock.UtcNow;
+            idle = !_ptt && _current is null && _stream is null;
         }
+        // Split set up for the dropped message comes off the radio now. A keyed radio has it undone once PTT is released.
+        if (idle && _split.Applied) RestoreSplitInBackground();
     }
 
     /// <summary>Slot clock events. Called on the slot thread; never waits on I/O.</summary>
@@ -654,7 +669,8 @@ public sealed class Transmitter
             // The release matters, the audio does not: the process ends anyway.
         }
         await release.ConfigureAwait(false);
-        await RestoreSplitAsync(ct).ConfigureAwait(false);
+        // Split comes off only once PTT is released; a radio that cannot be reached is past helping here.
+        await _split.Restore(_rig, ct).ConfigureAwait(false);
     }
 
     // Under _gate: a Halt. Everything planned, playing or held is dropped and keying planned before is refused.
@@ -754,7 +770,7 @@ public sealed class Transmitter
             if (_haltEpoch != epoch) return Task.FromResult<string?>(HaltedText);
             _pttOnAtUtc = _clock.UtcNow;
         }
-        var command = SetPttSafe(true, tx);
+        var command = SetPttSafe(true, tx, epoch);
         lock (_gate)
         {
             if (_haltEpoch == epoch) _pttOn = command;
@@ -786,88 +802,61 @@ public sealed class Transmitter
 
     private static string HaltedText => Loc.T("Transmission halted.");
 
-    private volatile PreparedTx? _splitTx;
-    private IRig? _splitRadio;
-    private Task _splitSetup = Task.CompletedTask;
+    /// <summary>
+    /// True when <paramref name="hz"/> is the dial Fake It split moved the radio to for a transmission, so reading it is
+    /// not the operator moving the dial.
+    /// </summary>
+    internal bool IsTemporaryDial(long hz) => _split.IsTemporaryDial(hz);
 
-    internal bool IsTemporaryDial(long hz) =>
-        _splitTx?.SplitPlan is { Rig: false } p && hz == p.Dial + p.Shift;
+    // Undoes split on the radio without waiting, reporting a failure as a fault. Only while PTT is released.
+    private void RestoreSplitInBackground() => _ = RestoreSplitAsync(_rig);
 
-    private async Task ConfigureSplitAsync(PreparedTx tx, IRig radio)
+    private async Task RestoreSplitAsync(IRig radio)
     {
-        var plan = tx.SplitPlan!.Value;
-        using var timeout = new CancellationTokenSource(PttConfirmLimit);
-        var ct = timeout.Token;
-        var state = await radio.GetStateAsync(ct).ConfigureAwait(false);
-        if (state.Ptt || state.Split || state.FrequencyHz != plan.Dial)
-            throw new InvalidOperationException(Loc.T("Check the dial and turn off PTT and split before transmitting."));
-        if (tx.HaltEpoch != HaltEpoch) return;
-        long target = plan.Dial + plan.Shift;
-        _splitRadio = radio;
-        _splitTx = tx;
-        if (plan.Rig)
-        {
-            await radio.SetSplitAsync(true, target, ct).ConfigureAwait(false);
-            if (!(await radio.GetStateAsync(ct).ConfigureAwait(false)).Split)
-                throw new InvalidOperationException(Loc.T("Radio did not confirm split."));
-        }
-        else if (plan.Shift != 0)
-        {
-            await radio.SetFrequencyAsync(target, ct).ConfigureAwait(false);
-            if (await radio.GetFrequencyAsync(ct).ConfigureAwait(false) != target)
-                throw new InvalidOperationException(Loc.T("Radio did not confirm the transmit dial."));
-        }
+        var why = await _split.Restore(radio).ConfigureAwait(false);
+        // The same failure again (the undo after a refused setup, say) is not reported twice.
+        if (why is not null && Interlocked.Exchange(ref _splitFault, why) != why) Fault?.Invoke(why);
+        if (why is null) Interlocked.Exchange(ref _splitFault, null);
     }
 
-    private async Task RestoreSplitAsync(CancellationToken ct)
+    /// <summary>
+    /// Sets PTT. When asserting fails, halts and returns why (also raised as <see cref="Fault"/>). Before PTT goes on the
+    /// radio is readied for split, or cleared of it for a transmission without (<see cref="SplitController"/>); nothing is
+    /// keyed when that fails or a Halt has come since <paramref name="epoch"/>. Once PTT is released, split is undone.
+    /// </summary>
+    private async Task<string?> SetPttSafe(bool on, PreparedTx? tx = null, long? epoch = null)
     {
-        Task setup;
-        lock (_gate) setup = _splitSetup;
-        try { await setup.WaitAsync(ct).ConfigureAwait(false); }
-        catch (Exception) when (setup.IsFaulted || setup.IsCanceled)
-        {
-            // KeyOn reports setup failures. A failed command may still have changed the radio.
-        }
-        var radio = Interlocked.Exchange(ref _splitRadio, null);
-        if (radio is null || _splitTx?.SplitPlan is not { } p) return;
-        try
-        {
-            if (p.Rig) await radio.SetSplitAsync(false, 0, ct).ConfigureAwait(false);
-            else if (p.Shift != 0 && await radio.GetFrequencyAsync(ct).ConfigureAwait(false) == p.Dial + p.Shift)
-                await radio.SetFrequencyAsync(p.Dial, ct).ConfigureAwait(false);
-            _splitTx = null;
-        }
-        catch
-        {
-            _splitRadio = radio;
-            throw;
-        }
-    }
-
-    /// <summary>Sets PTT. When asserting fails, halts and returns why (also raised as <see cref="Fault"/>).</summary>
-    private async Task<string?> SetPttSafe(bool on, PreparedTx? tx = null)
-    {
+        var radio = _rig;
         try
         {
             if (on)
             {
-                Task setup;
-                var radio = _rig;
-                lock (_gate)
+                var ready = await _split.ReadyForKeyAsync(radio, tx?.SplitPlan, () => epoch is not { } e || e == HaltEpoch).ConfigureAwait(false);
+                if ((epoch is { } halted && halted != HaltEpoch) || !ReferenceEquals(radio, _rig))
                 {
-                    if (_splitTx is not null || !_splitSetup.IsCompleted)
-                        throw new InvalidOperationException(Loc.T("Previous split operation has not finished."));
-                    if (tx?.SplitPlan is not null && tx.HaltEpoch != _haltEpoch) return HaltedText;
-                    setup = _splitSetup = tx?.SplitPlan is null ? Task.CompletedTask : ConfigureSplitAsync(tx, radio);
+                    // Halted, or the radio replaced, while the radio was being readied: the Halt has released PTT and
+                    // undoes split after what was queued; this undoes anything readied after it. Nothing is keyed.
+                    await RestoreSplitAsync(radio).ConfigureAwait(false);
+                    return HaltedText;
                 }
-                await setup.ConfigureAwait(false);
-                if (tx?.SplitPlan is not null && (tx.HaltEpoch != HaltEpoch || radio != _rig))
-                    throw new InvalidOperationException(HaltedText);
+                if (ready is not null)
+                {
+                    Interlocked.Exchange(ref _splitFault, ready);
+                    await AbortAsync(ready).ConfigureAwait(false);
+                    return ready;
+                }
+                PttChanged?.Invoke(true); // before keying: RF follows
+                await radio.SetPttAsync(true, CancellationToken.None).ConfigureAwait(false);
+                return null;
             }
-            if (on) PttChanged?.Invoke(true); // before keying: RF follows
-            await _rig.SetPttAsync(on, CancellationToken.None).ConfigureAwait(false);
-            if (!on) await RestoreSplitAsync(CancellationToken.None).ConfigureAwait(false);
-            if (!on) PttChanged?.Invoke(false); // only once the radio has released
+            await radio.SetPttAsync(false, CancellationToken.None).ConfigureAwait(false);
+            PttChanged?.Invoke(false); // only once the radio has released
+            // Only now that the radio is no longer keyed: turn split off, or put Fake It's dial back.
+            await RestoreSplitAsync(radio).ConfigureAwait(false);
+            // A split message prepared while this one was on the air gets its slow setup now, ahead of its slot.
+            PreparedTx? next;
+            lock (_gate) next = !_ptt && _current is null && _stream is null ? _next : null;
+            if (next?.SplitPlan is { } waiting) _ = _split.Warm(radio, waiting);
             return null;
         }
         catch (Exception ex)

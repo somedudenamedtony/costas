@@ -122,8 +122,18 @@ public interface IRig : IAsyncDisposable
     /// </summary>
     Task<bool> SetControlAsync(RigControl control, int value, CancellationToken ct);
 
-    /// <summary>Turns split on or off with a transmit frequency.</summary>
+    /// <summary>
+    /// Turns split on with the second VFO as the transmit VFO at <paramref name="txHz"/>, or turns it off. Throws
+    /// <see cref="RigException"/> when the radio refuses. Never keys the radio.
+    /// </summary>
     Task SetSplitAsync(bool on, long txHz, CancellationToken ct);
+
+    /// <summary>
+    /// Sets the transmit VFO's mode while split is on (Hamlib <c>X</c>), so the radio does not transmit in whatever mode
+    /// the second VFO was last left in. Throws <see cref="RigException"/> when the radio or its driver cannot, and
+    /// <see cref="NotSupportedException"/> for a link that has no such command. Never keys the radio.
+    /// </summary>
+    Task SetSplitModeAsync(string mode, CancellationToken ct);
 
     /// <summary>Raised on any fault. Transmitting code must release PTT first.</summary>
     event EventHandler<RigFault>? Faulted;

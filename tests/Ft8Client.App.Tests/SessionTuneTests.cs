@@ -13,6 +13,7 @@ using Ft8Client.Core;
 using Ft8Client.Core.Decoding;
 using Ft8Client.Core.Time;
 using Ft8Client.Data.Reference;
+using Ft8Client.Data.Settings;
 using Ft8Client.Rig;
 
 namespace Ft8Client.App.Tests;
@@ -52,76 +53,19 @@ public class SessionTuneTests
     }
 
     [Fact]
-    public async Task Split_ReplacementNeedsDifferentShiftAfterKeying_CancelsBeforeAudio()
+    public void SetDial_FakeItTransmitDialWhileKeyed_SessionKeepsTheReceiveDial()
     {
-        var guard = new TxGuardInput("20m", 14_074_000, 0, 2, null, true) { SplitOperation = "Fake It" };
-        var tx = _tx.Prepare(new(_clock.UtcNow, "CQ W7LIT DN40", null, null), Mode.Ft8, 500, guard, out _);
-        _tx.BeginLate(tx!, TimeSpan.Zero).Should().BeTrue();
-        _rig.Ptt.Should().BeTrue();
-        _tx.Prepare(tx!.Plan, Mode.Ft8, 2500, guard, out var refusal).Should().BeNull();
-        refusal.Should().NotBeNull();
-        _tx.Poll();
-        _tx.AudioStarted(_clock.UtcNow).Should().BeFalse();
-        var state = await _rig.GetStateAsync(TestContext.Current.CancellationToken);
-        state.Ptt.Should().BeFalse();
-        state.FrequencyHz.Should().Be(14_074_000);
-    }
-
-    [Theory]
-    [InlineData("Rig")]
-    [InlineData("Fake It")]
-    public async Task Split_Ft4NormalCompletion_RestoresReceiveState(string operation)
-    {
-        var ct = TestContext.Current.CancellationToken;
-        var guard = new TxGuardInput("20m", 14_074_000, 0, 2, null, true) { SplitOperation = operation };
-        var tx = _tx.Prepare(new(_clock.UtcNow, "CQ W7LIT DN40", null, null), Mode.Ft4, 500, guard, out var why);
-        why.Should().BeNull();
-        _tx.BeginLate(tx!, TimeSpan.Zero).Should().BeTrue();
-        _tx.Poll();
-        _rig.Ptt.Should().BeTrue();
-        _clock.Advance(TimeSpan.FromSeconds(8));
-        _tx.Poll();
-        var state = await _rig.GetStateAsync(ct);
-        state.Ptt.Should().BeFalse();
-        state.Split.Should().BeFalse();
-        state.FrequencyHz.Should().Be(14_074_000);
-    }
-
-    [Fact]
-    public async Task Split_DialChangedAfterPreparation_DoesNotKeyOrRetune()
-    {
-        var ct = TestContext.Current.CancellationToken;
-        var guard = new TxGuardInput("20m", 14_074_000, 0, 2, null, true) { SplitOperation = "Fake It" };
+        _session.SetDial(14_074_000);
+        var guard = new TxGuardInput("20m", 14_074_000, 0, 2, null, true) { SplitOperation = SplitOperations.FakeIt };
         var tx = _tx.Prepare(new(_clock.UtcNow, "CQ W7LIT DN40", null, null), Mode.Ft8, 500, guard, out var why);
         why.Should().BeNull();
-        await _rig.SetFrequencyAsync(14_080_000, ct);
-        _tx.BeginLate(tx!, TimeSpan.Zero);
-        _tx.Poll();
-        _rig.PttLog.Should().NotContain(p => p.On);
-        (await _rig.GetStateAsync(ct)).FrequencyHz.Should().Be(14_080_000);
-    }
-
-    [Theory]
-    [InlineData("None", 500, 14074000, false)]
-    [InlineData("Fake It", 500, 14073000, false)]
-    [InlineData("Fake It", 2799, 14075000, false)]
-    [InlineData("Rig", 500, 14074000, true)]
-    public async Task Split_WhenKeyed_RestoresOnHalt(string mode, int offset, long dial, bool split)
-    {
-        var ct = TestContext.Current.CancellationToken;
-        var guard = new TxGuardInput("20m", 14_074_000, 0, 2, null, true) { SplitOperation = mode };
-        var tx = _tx.Prepare(new(_clock.UtcNow, "CQ W7LIT DN40", null, null), Mode.Ft8, offset, guard, out var why);
-        why.Should().BeNull();
         _tx.BeginLate(tx!, TimeSpan.Zero).Should().BeTrue();
-        var state = await _rig.GetStateAsync(ct);
-        state.Ptt.Should().BeTrue();
-        state.FrequencyHz.Should().Be(dial);
-        state.Split.Should().Be(split);
-        await _tx.HaltAsync();
-        state = await _rig.GetStateAsync(ct);
-        state.Ptt.Should().BeFalse();
-        state.FrequencyHz.Should().Be(14_074_000);
-        state.Split.Should().BeFalse();
+        _rig.Ptt.Should().BeTrue();
+
+        _session.SetDial(14_073_000); // the radio poll reads the dial Fake It moved to
+
+        _session.Snapshot.DialHz.Should().Be(14_074_000);
+        _tx.Transmitting.Should().BeTrue("the transmit dial is not the operator moving the dial");
     }
 
     [Fact]

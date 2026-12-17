@@ -12,8 +12,9 @@
 # made to answer late, and so can the N frequency reads after the start-up read (as Hamlib retrying a garbled reply).
 # Settings come in -C as comma-separated key=value: log=<file> (each run appends "start" and every command),
 # badreads=<N>, slowreads=<N>, slowalc=1, refusepower=1 (set_powerstat answers RPRT -11, as a driver without it),
-# holdfreq=1 (set_freq never answers, as a radio that has stopped replying mid-command), connlog=1 (each logged command
-# ends " @<n>", n counting connections from 1).
+# refusesplitmode=1 (set_split_mode answers RPRT -11, as a driver without it), holdfreq=1 (set_freq never answers, as
+# a radio that has stopped replying mid-command), connlog=1 (each logged command ends " @<n>", n counting connections
+# from 1).
 # Hamlib's own auto_power_on=<n> is logged after "start" as "auto_power_on=<n>".
 import socket, sys, threading, time
 
@@ -25,6 +26,7 @@ bad = int(conf.get("badreads", "0"))
 slow = int(conf.get("slowreads", "0"))
 slow_alc = conf.get("slowalc") == "1"
 refuse_power = conf.get("refusepower") == "1"
+refuse_split_mode = conf.get("refusesplitmode") == "1"
 hold_freq = conf.get("holdfreq") == "1"
 conn_log = conf.get("connlog") == "1"
 lock = threading.Lock()
@@ -65,6 +67,8 @@ def serve(conn, n_conn):
                 if cmd == "l ALC" and slow_alc:
                     time.sleep(3)
                 buf.write("get_level: %s\n0.1\nRPRT 0\n" % cmd[2:])
+            elif cmd.startswith("X ") and refuse_split_mode:
+                buf.write("set_split_mode:\nRPRT -11\n")
             elif cmd.startswith("\\set_powerstat") and refuse_power:
                 buf.write("set_powerstat:\nRPRT -11\n")
             else:

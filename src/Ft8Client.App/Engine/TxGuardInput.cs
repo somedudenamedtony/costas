@@ -17,6 +17,6 @@ namespace Ft8Client.App.Engine;
 /// <param name="AudioReady">An output device is open.</param>
 public sealed record TxGuardInput(string Band, long DialHz, double? ClockOffsetSeconds, double ClockBlockSeconds, string? RigFault, bool AudioReady)
 {
-    /// <summary>FT split mode.</summary>
-    public string SplitOperation { get; init; } = "None";
+    /// <summary>How an FT8 or FT4 message goes out split: <see cref="Ft8Client.Data.Settings.SplitOperations"/> None, Rig or Fake It.</summary>
+    public string SplitOperation { get; init; } = Ft8Client.Data.Settings.SplitOperations.None;
 }

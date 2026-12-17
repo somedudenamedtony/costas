@@ -19,6 +19,8 @@ public sealed class SimulatedRig(IClock clock, long frequencyHz = 14_074_000) : 
     private string _mode = "PKTUSB";
     private bool _ptt;
     private bool _split;
+    private long _txFreq;
+    private string? _txMode;
 
     /// <inheritdoc />
     public string Name => "Simulated radio";
@@ -28,6 +30,42 @@ public sealed class SimulatedRig(IClock clock, long frequencyHz = 14_074_000) : 
 
     /// <summary>When set, the next command throws and <see cref="Faulted"/> is raised.</summary>
     public string? FailNext { get; set; }
+
+    /// <summary>
+    /// While set, every command with this name (GetState, SetFrequency, SetSplit, SetSplitMode, SetPtt) throws
+    /// <see cref="RigException"/>, as a radio that refuses a command does, until it is set back to null.
+    /// </summary>
+    public string? FailCommand { get; set; }
+
+    /// <summary>False for a radio whose driver cannot set the transmit VFO's mode (<see cref="SetSplitModeAsync"/> throws).</summary>
+    public bool SplitModeSupported { get; set; } = true;
+
+    /// <summary>Every command sent, by name, in order (GetState, SetFrequency, SetSplit, SetSplitMode, SetPtt).</summary>
+    public List<string> Commands { get; } = [];
+
+    /// <summary>The transmit VFO's frequency, last set by <see cref="SetSplitAsync"/>.</summary>
+    public long TxFrequencyHz
+    {
+        get { lock (_gate) return _txFreq; }
+    }
+
+    /// <summary>The transmit VFO's mode, last set by <see cref="SetSplitModeAsync"/>; null until then.</summary>
+    public string? TxMode
+    {
+        get { lock (_gate) return _txMode; }
+    }
+
+    /// <summary>
+    /// Stands for split commands waiting behind a slow radio: while set, <see cref="SetSplitAsync"/> and
+    /// <see cref="SetSplitModeAsync"/> take effect only once this task completes. Null (the default) acts at once.
+    /// </summary>
+    public Task? SplitGate { get; set; }
+
+    /// <summary>Sets the radio's split state as an operator would on the front panel.</summary>
+    public void SetSplitByHand(bool on)
+    {
+        lock (_gate) _split = on;
+    }
 
     /// <summary>What the transmit meters read while PTT is asserted; nothing is read with PTT off.</summary>
     public TxMeterReading TxMeters { get; set; } = TxMeterReading.None;
@@ -50,14 +88,14 @@ public sealed class SimulatedRig(IClock clock, long frequencyHz = 14_074_000) : 
     /// <inheritdoc />
     public Task<RigState> GetStateAsync(CancellationToken ct)
     {
-        Check();
+        Check("GetState");
         lock (_gate) return Task.FromResult(new RigState(_freq, _mode, _ptt, _split));
     }
 
     /// <inheritdoc />
     public Task SetFrequencyAsync(long hz, CancellationToken ct)
     {
-        Check();
+        Check("SetFrequency");
         lock (_gate) _freq = hz;
         return Task.CompletedTask;
     }
@@ -91,6 +129,7 @@ public sealed class SimulatedRig(IClock clock, long frequencyHz = 14_074_000) : 
     public async Task SetPttAsync(bool on, CancellationToken ct)
     {
         // Releasing PTT always succeeds, even while faulted.
+        Log("SetPtt");
         if (on) Check();
         if (on && PttOnGate is { } gate) await gate.ConfigureAwait(false);
         lock (_gate)
@@ -238,11 +277,24 @@ public sealed class SimulatedRig(IClock clock, long frequencyHz = 14_074_000) : 
     }
 
     /// <inheritdoc />
-    public Task SetSplitAsync(bool on, long txHz, CancellationToken ct)
+    public async Task SetSplitAsync(bool on, long txHz, CancellationToken ct)
     {
-        Check();
-        lock (_gate) _split = on;
-        return Task.CompletedTask;
+        Check("SetSplit");
+        if (SplitGate is { } gate) await gate.ConfigureAwait(false);
+        lock (_gate)
+        {
+            _split = on;
+            if (on) _txFreq = txHz;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task SetSplitModeAsync(string mode, CancellationToken ct)
+    {
+        Check("SetSplitMode");
+        if (!SplitModeSupported) throw new RigException("Feature not available (set_split_mode)");
+        if (SplitGate is { } gate) await gate.ConfigureAwait(false);
+        lock (_gate) _txMode = mode;
     }
 
     /// <inheritdoc />
@@ -250,6 +302,22 @@ public sealed class SimulatedRig(IClock clock, long frequencyHz = 14_074_000) : 
     {
         lock (_gate) _ptt = false;
         return ValueTask.CompletedTask;
+    }
+
+    private void Log(string command)
+    {
+        lock (_gate) Commands.Add(command);
+    }
+
+    // Logs the command, then fails it if FailCommand names it, or as Check does.
+    private void Check(string command)
+    {
+        Log(command);
+        if (FailCommand == command)
+        {
+            throw new RigException($"The radio refused {command}");
+        }
+        Check();
     }
 
     private void Check()

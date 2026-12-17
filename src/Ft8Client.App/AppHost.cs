@@ -1597,6 +1597,8 @@ public sealed class AppHost : IAsyncDisposable
                 var st = await _rig.GetStateAsync(_cts.Token).ConfigureAwait(false);
                 // Costas retuned while this poll was out: what it read may be the old frequency.
                 if (Volatile.Read(ref _retunesRunning) > 0 || Volatile.Read(ref _retunesDone) != retunes) continue;
+                // Fake It split's transmit dial, read just as it was being put back: not the operator changing band.
+                if (Transmitter.IsTemporaryDial(st.FrequencyHz)) continue;
                 if (BandPlan.BandChange(Session.Config.Band, st.FrequencyHz) is { } band) await FollowRadioBandAsync(band, st.FrequencyHz).ConfigureAwait(false);
                 else if (st.FrequencyHz != Session.Snapshot.DialHz) Session.SetDial(st.FrequencyHz);
                 Session.SetPassband(st.PassbandHz);
