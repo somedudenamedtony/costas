@@ -109,8 +109,9 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - name: Cache jt9, Hamlib and PortAudio for macOS
-        uses: actions/cache@v4
+      - name: Restore jt9, Hamlib and PortAudio for macOS
+        id: macos-third-party
+        uses: actions/cache/restore@v4
         with:
           path: |
             third_party/.download
@@ -121,6 +122,18 @@ jobs:
           key: third-party-macos-${{ hashFiles('third_party/fetch-macos.sh') }}
       - name: Fetch jt9, build Hamlib and PortAudio
         run: third_party/fetch-macos.sh
+      # Saved as soon as they are built, so a later step that fails does not make the next run build them again.
+      - name: Save jt9, Hamlib and PortAudio for macOS
+        if: steps.macos-third-party.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            third_party/.download
+            third_party/wsjtx
+            third_party/hamlib
+            third_party/hamlib47
+            third_party/portaudio
+          key: third-party-macos-${{ hashFiles('third_party/fetch-macos.sh') }}
       - run: scripts/ci.sh
       - name: Build the Mac app
         env:

@@ -18,8 +18,11 @@ namespace Ft8Client.Decoding;
 /// </summary>
 public sealed record SampleFile(string Path, SlotAudio Audio, DecodeContext? GoldenContext, IReadOnlyList<string>? GoldenLines)
 {
-    /// <summary>Loads a sample WAV and its golden file.</summary>
-    public static SampleFile Load(string path, Mode? mode = null)
+    /// <summary>
+    /// Loads a sample WAV and its golden file: <c>.golden-&lt;series&gt;.txt</c> when <paramref name="goldenSeries"/>
+    /// names a WSJT-X series (such as 3.0) that has its own, else <c>.golden.txt</c>.
+    /// </summary>
+    public static SampleFile Load(string path, Mode? mode = null, string? goldenSeries = null)
     {
         var (samples, rate) = WavFile.Read(path);
         if (rate != ModeInfo.DecoderSampleRate)
@@ -28,6 +31,8 @@ public sealed record SampleFile(string Path, SlotAudio Audio, DecodeContext? Gol
         var slot = SlotTimeFromName(System.IO.Path.GetFileNameWithoutExtension(path));
 
         var goldenPath = System.IO.Path.ChangeExtension(path, ".golden.txt");
+        if (goldenSeries is not null && System.IO.Path.ChangeExtension(path, $".golden-{goldenSeries}.txt") is var own && File.Exists(own))
+            goldenPath = own;
         DecodeContext? ctx = null;
         List<string>? lines = null;
         if (File.Exists(goldenPath))
