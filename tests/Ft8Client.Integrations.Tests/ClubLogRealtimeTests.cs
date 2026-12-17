@@ -209,13 +209,19 @@ public class ClubLogRealtimeTests
         r.Worker.Status.Message.Should().NotContain("cl_example");
     }
 
-    [Fact]
-    public async Task ProcessDueAsync_MalformedBatch_KeepsEveryContact()
+    [Theory]
+    [InlineData("""{"results":[{"status":"created","qsoid":1}]}""", false)]
+    [InlineData("""{"results":[{"status":"created","qsoid":1},{}]}""", false)]
+    [InlineData("""{"test_mode":true,"results":[{"status":"created","qsoid":1},{"status":"created","qsoid":2}]}""", true)]
+    [InlineData("""{"results":[{"status":"created","qsoid":1},{"test_mode":true}]}""", true)]
+    public async Task ProcessDueAsync_UnconfirmedBatch_KeepsEveryContact(string reply, bool stopped)
     {
-        using var r = new Rig { Code = HttpStatusCode.OK, Reply = """{"results":[{"status":"created","qsoid":1}]}""" };
-        r.Contact("K1ABC");
+        using var r = new Rig { Code = HttpStatusCode.OK, Reply = reply };
+        var first = r.Contact("K1ABC");
         r.Contact("K2ABC");
         (await r.Run()).Should().Be(0);
+        r.Worker.Stopped.Should().Be(stopped);
+        r.Qsos.Get(first)!.ClubLogQsoId.Should().BeNull();
         r.Queue.All().Should().HaveCount(2);
     }
 

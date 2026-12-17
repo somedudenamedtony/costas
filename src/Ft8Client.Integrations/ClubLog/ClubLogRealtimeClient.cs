@@ -79,13 +79,18 @@ public sealed class ClubLogRealtimeClient
             if (code is not (HttpStatusCode.OK or HttpStatusCode.Created))
                 return All(new(ClubLogOutcome.Retry, $"Club Log answered {(int)code}; waiting to retry"));
 
-            if (!batch) return [ReadResult(root, token)];
+            if (!batch || IsTestMode(root)) return All(ReadResult(root, token));
 
             // Never acknowledge a partial/malformed batch response: the server may have accepted it already.
             if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("results", out var results)
                 || results.ValueKind != JsonValueKind.Array || results.GetArrayLength() != records.Count)
                 return All(new(ClubLogOutcome.Retry, "Club Log returned an unexpected batch response; waiting to retry"));
-            return results.EnumerateArray().Select(result => ReadResult(result, token)).ToArray();
+            var parsed = results.EnumerateArray().Select(result => ReadResult(result, token)).ToArray();
+            var stop = parsed.FirstOrDefault(result => result.Outcome == ClubLogOutcome.Stop);
+            if (stop is not null) return All(stop);
+            return parsed.Any(result => result.Outcome == ClubLogOutcome.Retry)
+                ? All(new(ClubLogOutcome.Retry, "Club Log returned an unexpected batch response; waiting to retry"))
+                : parsed;
         }
         catch (Exception ex) when ((ex is HttpRequestException or TaskCanceledException) && !ct.IsCancellationRequested)
         {
@@ -93,11 +98,14 @@ public sealed class ClubLogRealtimeClient
         }
     }
 
+    private static bool IsTestMode(JsonElement result) =>
+        result.ValueKind == JsonValueKind.Object && result.TryGetProperty("test_mode", out var test) && test.ValueKind == JsonValueKind.True;
+
     private static ClubLogUploadResult ReadResult(JsonElement result, string token)
     {
         var message = SafeMessage(result, token);
         var status = Text(result, "status");
-        if (result.ValueKind == JsonValueKind.Object && result.TryGetProperty("test_mode", out var test) && test.ValueKind == JsonValueKind.True)
+        if (IsTestMode(result))
             return new(ClubLogOutcome.Stop, "Club Log test token validated the request but stored nothing. Create a normal token to upload contacts.");
         if (status == "rejected" || message.Contains("dropped", StringComparison.OrdinalIgnoreCase))
             return new(ClubLogOutcome.Rejected, $"Club Log rejected the contact: {message}");
