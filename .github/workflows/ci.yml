@@ -98,6 +98,28 @@ jobs:
           name: Costas-Velopack-linux-dev
           path: artifacts/velopack-linux-dev/
           if-no-files-found: error
+  macos:
+    # Apple Silicon. Builds and runs every test against jt9 from the WSJT-X arm64 installer and Hamlib and PortAudio
+    # built from source (third_party/fetch-macos.sh), the same programs a Mac build of Costas carries.
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Cache jt9, Hamlib and PortAudio for macOS
+        uses: actions/cache@v4
+        with:
+          path: |
+            third_party/.download
+            third_party/wsjtx
+            third_party/hamlib
+            third_party/hamlib47
+            third_party/portaudio
+          key: third-party-macos-${{ hashFiles('third_party/fetch-macos.sh') }}
+      - name: Fetch jt9, build Hamlib and PortAudio
+        run: third_party/fetch-macos.sh
+      - run: scripts/ci.sh
   windows:
     runs-on: windows-latest
     steps:
