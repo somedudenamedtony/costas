@@ -76,11 +76,23 @@ public sealed class CatShareServiceTests
     }
 
     [Fact]
-    public async Task ApplyAsync_PortInUse_StatusSaysSoAndTurningOffClearsIt()
+    public async Task ApplyAsync_PortInUse_MovesUpAndSaysWhereToPointTheLogger()
     {
-        using var other = new TcpListener(IPAddress.Loopback, 0);
-        other.Start();
-        var taken = ((IPEndPoint)other.LocalEndpoint).Port;
+        var (taken, others) = Occupy(1);
+        await using var share = new CatShareService(null, () => NoHamlib);
+
+        await share.ApplyAsync(On(taken));
+
+        share.Running.Should().BeTrue("another radio window on the same port moves this one up");
+        share.Port.Should().Be(taken + 1);
+        share.Status.Should().Contain($"Port {taken} was in use").And.Contain($"port {taken + 1}");
+        foreach (var o in others) o.Stop();
+    }
+
+    [Fact]
+    public async Task ApplyAsync_EveryPortTried_InUse_StatusSaysSoAndTurningOffClearsIt()
+    {
+        var (taken, others) = Occupy(CatShareService.PortsTried);
         await using var share = new CatShareService(null, () => NoHamlib);
 
         await share.ApplyAsync(On(taken));
@@ -89,23 +101,61 @@ public sealed class CatShareServiceTests
         share.Status.Should().Contain($"Port {taken} is already in use");
         await share.ApplyAsync(new CatShareOptions());
         share.Status.Should().Be("Off.");
-        other.Stop();
+        foreach (var o in others) o.Stop();
     }
 
     [Fact]
-    public async Task ApplyAsync_PortInUseThenFreed_SameSettingsTryAgain()
+    public async Task ApplyAsync_MovedUp_AnotherSettingsSave_StaysPut()
     {
-        var other = new TcpListener(IPAddress.Loopback, 0);
-        other.Start();
-        var taken = ((IPEndPoint)other.LocalEndpoint).Port;
+        var (taken, others) = Occupy(1);
         await using var share = new CatShareService(null, () => NoHamlib);
         await share.ApplyAsync(On(taken));
-        other.Stop();
+        foreach (var o in others) o.Stop();
 
         await share.ApplyAsync(On(taken));
 
-        share.Running.Should().BeTrue("saving again after closing the other program opens the port");
-        share.Port.Should().Be(taken);
+        share.Port.Should().Be(taken + 1, "a connected logger is not cut off by an unrelated settings change");
+    }
+
+    [Fact]
+    public async Task ApplyAsync_MovedUp_PortChangedToAFreeOne_NoteGone()
+    {
+        var (taken, others) = Occupy(1);
+        await using var share = new CatShareService(null, () => NoHamlib);
+        await share.ApplyAsync(On(taken));
+
+        await share.ApplyAsync(On(0));
+
+        share.Status.Should().NotContain("was in use");
+        foreach (var o in others) o.Stop();
+    }
+
+    // Holds count ports in a row on loopback, with the one after them free, and returns the first.
+    private static (int First, List<TcpListener> Held) Occupy(int count)
+    {
+        for (var attempt = 0; attempt < 200; attempt++)
+        {
+            var start = Random.Shared.Next(20000, 60000);
+            var held = new List<TcpListener>();
+            try
+            {
+                for (var p = start; p < start + count; p++)
+                {
+                    var l = new TcpListener(IPAddress.Loopback, p);
+                    l.Start();
+                    held.Add(l);
+                }
+                using var probe = new TcpListener(IPAddress.Loopback, start + count);
+                probe.Start();
+                probe.Stop();
+                return (start, held);
+            }
+            catch (SocketException)
+            {
+                foreach (var l in held) l.Stop();
+            }
+        }
+        throw new InvalidOperationException("No free run of ports found.");
     }
 
     [Fact]

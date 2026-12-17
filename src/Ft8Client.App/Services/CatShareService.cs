@@ -29,6 +29,10 @@ public sealed class CatShareService : IAsyncDisposable
     private CatShareServer? _server;
     private (int Port, bool Lan)? _running;
     private string? _problem;
+    private int? _movedFrom;
+
+    /// <summary>How many ports, from the one in Settings up, are tried before sharing gives up.</summary>
+    public const int PortsTried = 10;
     private bool _disposed;
     private Task _last = Task.CompletedTask;
 
@@ -66,11 +70,12 @@ public sealed class CatShareService : IAsyncDisposable
             if (_problem is not null) return _problem;
             if (_server is not { } server || _running is not { } r) return Loc.T("Off.");
             var where = r.Lan ? Loc.T("this computer and your local network") : Loc.T("this computer only");
+            var moved = _movedFrom is { } wanted ? " " + Loc.F("Port {0} was in use (perhaps by another radio window), so point your logger at port {1}.", wanted, server.Port) : string.Empty;
             if ((_rig() as RigctldRig)?.ListenPort is null)
-                return Loc.F("Port {0} is open ({1}), but there is nothing to share yet: Costas is not controlling a radio through Hamlib right now.", server.Port, where);
+                return Loc.F("Port {0} is open ({1}), but there is nothing to share yet: Costas is not controlling a radio through Hamlib right now.", server.Port, where) + moved;
             var n = server.Clients;
             var who = n switch { 0 => Loc.T("No programs connected."), 1 => Loc.T("1 program connected."), _ => Loc.F("{0} programs connected.", n) };
-            return Loc.F("Sharing on port {0} ({1}). {2}", server.Port, where, who);
+            return Loc.F("Sharing on port {0} ({1}). {2}", server.Port, where, who) + moved;
         }
     }
 
@@ -96,28 +101,41 @@ public sealed class CatShareService : IAsyncDisposable
         try
         {
             if (_disposed) return;
+            // A moved port stays where it is until the settings change it or Costas restarts: any other settings change
+            // would otherwise cut off the connected logger.
             if (enabled && _server is not null && _running == (port, lan)) return;
             if (!enabled && _server is null && _problem is null) return;
             await StopServerAsync().ConfigureAwait(false);
             _problem = null;
-            if (enabled)
+            _movedFrom = null;
+            // A port taken by another program, or by another radio window, moves sharing up to the next free one; the
+            // status line names the port in use, which the logger must be pointed at.
+            for (var i = 0; enabled && i < (port == 0 ? 1 : PortsTried) && port + i <= 65535; i++)
             {
                 var server = new CatShareServer(() => (_rig() as RigctldRig)?.ListenPort, () => (_rig() as RigctldRig)?.Trace);
                 try
                 {
-                    server.Start(lan, port);
+                    server.Start(lan, port + i);
                     server.ClientsChanged += OnClientsChanged;
                     _server = server;
                     _running = (port, lan);
+                    _problem = null;
+                    if (i > 0) _movedFrom = port;
                     Log.Information("Sharing the radio read-only on port {Port} ({Where})", server.Port, lan ? "local network" : "this computer");
+                    break;
                 }
                 catch (SocketException ex)
                 {
                     await server.DisposeAsync().ConfigureAwait(false);
-                    _problem = ex.SocketErrorCode is SocketError.AddressAlreadyInUse or SocketError.AccessDenied
-                        ? Loc.F("Port {0} is already in use by another program (another rigctld, or a second copy of Costas). Choose another port, or close that program.", port)
-                        : Loc.F("Could not open port {0}: {1}", port, ex.Message);
-                    Log.Warning("Radio sharing could not open port {Port}: {Error}", port, ex.Message);
+                    var taken = ex.SocketErrorCode is SocketError.AddressAlreadyInUse or SocketError.AccessDenied;
+                    if (i == 0)
+                    {
+                        _problem = taken
+                            ? Loc.F("Port {0} is already in use by another program (another rigctld, or a second copy of Costas). Choose another port, or close that program.", port)
+                            : Loc.F("Could not open port {0}: {1}", port, ex.Message);
+                        Log.Warning("Radio sharing could not open port {Port}: {Error}", port, ex.Message);
+                    }
+                    if (!taken) break;
                 }
             }
         }
