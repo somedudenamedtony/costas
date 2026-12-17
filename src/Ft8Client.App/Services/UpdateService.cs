@@ -408,6 +408,9 @@ public sealed class UpdateService : IDisposable
         return await new UpdateDownloader(http, verifier).DownloadAsync(release, _downloadFolder, progress, ct).ConfigureAwait(false);
     }
 
+    /// <summary>The arguments Costas reopens with after an update, so a radio window reopens as the same radio.</summary>
+    public string[] RestartArgs { get; set; } = [];
+
     /// <summary>True once <see cref="ApplyAndReopen"/> has started: Costas is closing to update and will reopen at once.</summary>
     public bool Applying { get; private set; }
 
@@ -425,7 +428,7 @@ public sealed class UpdateService : IDisposable
             var target = _delta?.TargetFullRelease ?? throw new InvalidOperationException("No update has been downloaded.");
             Log.Information("Updating to {Version} with Velopack once Costas has closed", target.Version);
             // Velopack's updater waits for this process to exit (jt9 and rigctld stop with it), swaps the files and restarts.
-            (_checkedWith ?? _velopack).WaitExitThenApplyUpdates(target, silent: true, restart: true);
+            (_checkedWith ?? _velopack).WaitExitThenApplyUpdates(target, silent: true, restart: true, RestartArgs);
             return;
         }
         var path = installerPath ?? throw new InvalidOperationException("No installer has been downloaded.");
