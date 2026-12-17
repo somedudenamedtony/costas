@@ -7,6 +7,10 @@
 // see the GNU General Public License in LICENSE for details.
 using System.Text.Json;
 using Ft8Client.App.Services;
+using Ft8Client.App.Engine;
+using Ft8Client.Core;
+using Ft8Client.Core.Contacts;
+using Ft8Client.Core.Ranking;
 using Ft8Client.Data.Settings;
 
 namespace Ft8Client.App.Tests;
@@ -51,6 +55,32 @@ public class UsageEventsTests
     [InlineData(2000, "24h+")]
     public void RunLength_Minutes_GivesRange(int minutes, string expected) =>
         UsageEvents.RunLength(TimeSpan.FromMinutes(minutes)).Should().Be(expected);
+
+    [Theory]
+    [InlineData("MFSK", "FT4", "FT4")]
+    [InlineData("PSK", "PSK31", "PSK31")]
+    [InlineData("PSK", "PSK63", "PSK63")]
+    [InlineData("FT8", null, "FT8")]
+    [InlineData("W7LIT", "DN40", "other")]
+    public void LoggedMode_AdifModeAndSubmode_GivesOperatingMode(string mode, string? submode, string expected) =>
+        UsageEvents.LoggedMode(mode, submode).Should().Be(expected);
+
+    [Fact]
+    public void AttemptEnded_OnlyBoundedCategoriesAndNoStationData()
+    {
+        var result = new ContactAttemptResult(ContactAttemptSource.Ranked, ContactFlow.AnswerCq,
+            ContactOutcome.Abandoned, false, true, TimeSpan.FromSeconds(42), ContactAttemptInterruption.TxFault);
+        var attempt = new ContactAttemptTelemetry("W7LIT", Mode.Ft4, result, "DN40", HearsYouKind.Direct);
+        var p = UsageEvents.AttemptEnded(attempt);
+        p["band"].Should().Be("other");
+        p["mode"].Should().Be("FT4");
+        p["outcome"].Should().Be("tx_fault");
+        p.Keys.Should().BeEquivalentTo(new[] { "band", "mode", "source", "outcome", "sent", "duration" });
+        var rank = UsageEvents.Recommendation(attempt);
+        rank["rank"].Should().Be("unknown");
+        rank["hears"].Should().Be("direct");
+        JsonSerializer.Serialize(new[] { p, rank }).Should().NotContain("W7LIT").And.NotContain("DN40");
+    }
 
     [Fact]
     public void Capped_LargeCount_IsCapped() => UsageEvents.Capped(250).Should().Be(100);

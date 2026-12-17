@@ -7,6 +7,7 @@
 // see the GNU General Public License in LICENSE for details.
 
 using Ft8Client.Core;
+using Ft8Client.Core.Contacts;
 using Ft8Client.Core.Messages;
 using Ft8Client.Core.Ranking;
 using Ft8Client.Core.Time;
@@ -84,7 +85,7 @@ public sealed partial class Session
         _autoTried.Add(s.Call);
         _callWhenFree.RemoveAll(c => Callsign.EqualsCall(c, s.Call));
         if (s.RunsFox) HoundCallOffset(SlotMath.Opposite(parity));
-        _engine.CallStation(s.Call, s.Grid, s.LastSnr, parity, s.OffsetHz, now, fox: s.RunsFox, byOperator: false);
+        _engine.CallStation(s.Call, s.Grid, s.LastSnr, parity, s.OffsetHz, now, fox: s.RunsFox, byOperator: false, source: ContactAttemptSource.AutoCall);
         _fault = null;
     }
 }

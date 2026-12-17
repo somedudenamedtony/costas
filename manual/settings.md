@@ -615,13 +615,29 @@ What is sent:
 - roughly how long ago Costas was first used with statistics on (such as "8-30 days"), on how many of the last 30
   days it was used, and the first time each feature is used on this computer.
 
+Additional anonymous counts help understand whether getting started and operating succeeds:
+
+- first observed setup completion, radio readiness, successful FT8/FT4 decoding, transmit, local log entry and return
+  in the second week or month; first observes them with statistics enabled, including after an upgrade;
+- which setup step was advanced, skipped, blocked, revisited or abandoned, with a rough duration and fixed reason
+  (not the entered station information or error text);
+- availability of input, output, radio and decoder; whether the first full decode worked, whether it decoded any
+  stations, and rough time since starting Costas;
+- counts of FT8/FT4 exchange starts and how they ended, by band, mode and workflow (manual, ranked, auto-call,
+  Call When Free, CQ, etc.), whether transmit started, and approximate duration. For ranked calls only coarse
+  position, needed/worked category and whether reports were direct, regional, missing or unavailable are counted;
+- approximate time in received slots and minutes in which an operator interacted, plus transmission-start and
+  contact counts, summarized periodically, not one event per slot;
+- ADIF import/export success or failure and rough record-count/elapsed buckets; selected actual logbook sync,
+  lookup and upload outcomes (not credentials, paths, file contents or requests).
+
 What is never sent: your callsign, grid, name, frequencies, serial ports or network addresses, the stations you hear or
 work, or anything from your log. There is no account and no tracking id; each run of Costas is a separate anonymous
 session.
 
 To work out the install age, the active days and "first time a feature is used", Costas keeps a small file,
 `usage-history.json`, next to your log. It holds only dates (the first day and the days Costas ran in the last 60)
-and the names of the features used; it is never sent as it is, and it is only updated while statistics are on.
+and the names of the features used and first-observed milestones; it is never sent as it is, and it is only updated while statistics are on.
 
 Nothing is sent while your computer is offline. Counts wait in memory and go out when the network is
 back; anything still waiting when you close Costas is dropped. Statistics are never sent in simulation, and builds you
