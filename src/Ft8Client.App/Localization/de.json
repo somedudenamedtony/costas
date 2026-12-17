@@ -2571,5 +2571,11 @@
  "Not removed: the password prompt was cancelled.": "Nicht entfernt: Die Passwortabfrage wurde abgebrochen.",
  "Removes the costas package (dpkg -r). Linux asks for your password. Your log and settings are kept.": "Entfernt das Paket costas (dpkg -r). Linux fragt nach Ihrem Passwort. Ihr Log und Ihre Einstellungen bleiben erhalten.",
  "Removing; Linux asks for your password…": "Entferne; Linux fragt nach Ihrem Passwort…",
- "The old copy is still installed. Remove it in a terminal: {0}": "Die alte Kopie ist noch installiert. Entfernen Sie sie in einem Terminal: {0}"
+ "The old copy is still installed. Remove it in a terminal: {0}": "Die alte Kopie ist noch installiert. Entfernen Sie sie in einem Terminal: {0}",
+ "Download the Mac build from the release page, quit Costas and drag the new Costas into Applications over this one; your log and settings stay.": "Laden Sie die Mac-Version von der Release-Seite, beenden Sie Costas und ziehen Sie das neue Costas in „Programme“ über dieses; Logbuch und Einstellungen bleiben erhalten.",
+ "Its audio devices were not found: turn on DAX in your Mac's SmartSDR client, then pick its DAX receive and transmit devices on the Audio step.": "Seine Audiogeräte wurden nicht gefunden: Schalten Sie DAX im SmartSDR-Client Ihres Macs ein und wählen Sie dann im Schritt Audio dessen DAX-Empfangs- und Sendegeräte.",
+ "macOS does not let Costas use audio inputs. Open System Settings › Privacy & Security › Microphone, turn Costas on, then quit and reopen Costas.": "macOS erlaubt Costas keine Audioeingänge. Öffnen Sie Systemeinstellungen › Datenschutz & Sicherheit › Mikrofon, schalten Sie Costas ein, beenden Sie Costas und öffnen Sie es erneut.",
+ "System Settings › General › Date & Time › Set time and date automatically": "Systemeinstellungen › Allgemein › Datum & Uhrzeit › Datum und Uhrzeit automatisch einstellen",
+ "the Mac's Date & Time settings": "den Datum-&-Uhrzeit-Einstellungen des Macs",
+ "This Mac does not allow apps to use audio inputs (Privacy & Security › Microphone is managed), so Costas cannot hear the radio.": "Dieser Mac erlaubt Apps keine Audioeingänge (Datenschutz & Sicherheit › Mikrofon wird verwaltet), daher kann Costas das Funkgerät nicht hören."
 }

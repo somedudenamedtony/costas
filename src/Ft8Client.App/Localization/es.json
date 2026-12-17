@@ -2571,5 +2571,11 @@
  "Not removed: the password prompt was cancelled.": "No se eliminó: se canceló la petición de contraseña.",
  "Removes the costas package (dpkg -r). Linux asks for your password. Your log and settings are kept.": "Elimina el paquete costas (dpkg -r). Linux pide su contraseña. Su registro y sus ajustes se conservan.",
  "Removing; Linux asks for your password…": "Eliminando; Linux pide su contraseña…",
- "The old copy is still installed. Remove it in a terminal: {0}": "La copia antigua sigue instalada. Elimínela en una terminal: {0}"
+ "The old copy is still installed. Remove it in a terminal: {0}": "La copia antigua sigue instalada. Elimínela en una terminal: {0}",
+ "Download the Mac build from the release page, quit Costas and drag the new Costas into Applications over this one; your log and settings stay.": "Descargue la versión para Mac desde la página de la versión, cierre Costas y arrastre el nuevo Costas a Aplicaciones sobre este; su registro y sus ajustes se conservan.",
+ "Its audio devices were not found: turn on DAX in your Mac's SmartSDR client, then pick its DAX receive and transmit devices on the Audio step.": "No se encontraron sus dispositivos de audio: active DAX en el cliente SmartSDR de su Mac y luego elija sus dispositivos DAX de recepción y transmisión en el paso Audio.",
+ "macOS does not let Costas use audio inputs. Open System Settings › Privacy & Security › Microphone, turn Costas on, then quit and reopen Costas.": "macOS no permite que Costas use entradas de audio. Abra Ajustes del Sistema › Privacidad y seguridad › Micrófono, active Costas y luego cierre y vuelva a abrir Costas.",
+ "System Settings › General › Date & Time › Set time and date automatically": "Ajustes del Sistema › General › Fecha y hora › Ajustar fecha y hora automáticamente",
+ "the Mac's Date & Time settings": "los ajustes de Fecha y hora del Mac",
+ "This Mac does not allow apps to use audio inputs (Privacy & Security › Microphone is managed), so Costas cannot hear the radio.": "Este Mac no permite que las apps usen entradas de audio (Privacidad y seguridad › Micrófono está gestionado), así que Costas no puede oír la radio."
 }
