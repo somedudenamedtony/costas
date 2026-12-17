@@ -79,6 +79,7 @@ nav:
       - Contests: contests.md
       - Operating from a phone: phone.md
       - MQTT and Home Assistant: mqtt.md
+      - Two radios at once: radios.md
   - Your log:
       - Log, QRZ, LoTW and ADIF: log.md
       - Awards and when to look: awards.md
