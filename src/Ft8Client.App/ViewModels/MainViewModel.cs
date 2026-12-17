@@ -76,6 +76,9 @@ public sealed partial class MainViewModel : ObservableObject, IOperateCommands, 
         LogView = new LogViewModel(host.Qsos, host.Countries, () => (host.Settings.Current.Profile.Id, host.Settings.Current.Profile.Callsign),
             host.Qrz.SyncNowAsync, () => host.Qrz.LastSyncUtc, host.RebuildLogIndex)
         {
+            WsjtxMoveIn = () => new WsjtxMoveInViewModel(host.FindWsjtx, host.Qsos, host.Countries,
+                () => (host.Settings.Current.Profile.Id, host.Settings.Current.Profile.Callsign), host.Paths.Journal,
+                () => LogView?.LogChangedElsewhere()),
             LotwDownload = host.Lotw.DownloadNowAsync,
             LotwUpload = host.Lotw.UploadNowAsync,
             WavelogDownload = host.Cloudlog.DownloadNowAsync,
