@@ -8,61 +8,120 @@
 
 
 using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
 using Ft8Client.Data.Adif;
 
 namespace Ft8Client.Integrations.ClubLog;
 
-/// <summary>
-/// Club Log's real-time upload (docs/05-integrations.md): one contact per <c>POST https://clublog.org/realtime.php</c>,
-/// form-encoded <c>email</c>, <c>password</c> (an Application Password), <c>callsign</c>, <c>adif</c> (one record) and
-/// <c>api</c> (the application's key). 200 is stored (OK, Duplicate or Modified), 400 is a rejected record, 403 means
-/// stop: the credentials or key are wrong and retrying gets the address firewalled, 500 is a fault to retry later.
-/// </summary>
+/// <summary>Club Log REST v1 uploads, authenticated with the operator's personal bearer token.</summary>
 public sealed class ClubLogRealtimeClient
 {
-    /// <summary>The upload address.</summary>
-    public const string Url = "https://clublog.org/realtime.php";
+    public const string Url = "https://clublog.org/api/v1/qso";
+    public const int BatchLimit = 100;
 
     private readonly HttpClient _http;
     private readonly Uri _url;
 
-    /// <summary>Creates a client on an <see cref="HttpClient"/> that identifies the app.</summary>
     public ClubLogRealtimeClient(HttpClient http, Uri? url = null)
     {
         _http = http;
         _url = url ?? new Uri(Url);
     }
 
-    /// <summary>Uploads one contact. Never throws for network or service faults; never puts a credential in the result.</summary>
-    public async Task<ClubLogUploadResult> UploadAsync(string email, string password, string callsign, AdifRecord record, string apiKey, CancellationToken ct)
+    /// <summary>Uploads a single new contact or a batch of queued contacts. Results correspond to request order.</summary>
+    public async Task<IReadOnlyList<ClubLogUploadResult>> UploadAsync(string token, string callsign,
+        IReadOnlyList<AdifRecord> records, CancellationToken ct)
     {
-        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        if (records.Count is < 1 or > BatchLimit)
+            throw new ArgumentOutOfRangeException(nameof(records));
+
+        var batch = records.Count > 1;
+        var entries = records.Select(record => new { call = callsign, adif = AdifWriter.Record(record) }).ToArray();
+        using var request = new HttpRequestMessage(HttpMethod.Post, batch ? new Uri(_url.AbsoluteUri.TrimEnd('/') + "/batch") : _url)
         {
-            ["email"] = email, ["password"] = password, ["callsign"] = callsign, ["adif"] = AdifWriter.Record(record), ["api"] = apiKey,
-        });
+            Content = batch ? JsonContent.Create(new { qsos = entries }) : JsonContent.Create(entries[0]),
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        IReadOnlyList<ClubLogUploadResult> All(ClubLogUploadResult result) =>
+            Enumerable.Repeat(result, records.Count).ToArray();
         try
         {
-            using var resp = await _http.PostAsync(_url, form, ct).ConfigureAwait(false);
-            var body = Short(await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false));
-            return resp.StatusCode switch
+            using var response = await _http.SendAsync(request, ct).ConfigureAwait(false);
+            var body = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+            using var json = Parse(body);
+            var root = json?.RootElement ?? default;
+            var error = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("error", out var detail) ? detail : root;
+            var message = SafeMessage(error, token);
+            var code = response.StatusCode;
+
+            if (code is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.NotFound or HttpStatusCode.Conflict
+                || (int)code == 444)
+                return All(new(ClubLogOutcome.Stop, $"Club Log refused the request ({(int)code}): {message}"));
+
+            if (code == HttpStatusCode.TooManyRequests)
             {
-                HttpStatusCode.OK => new ClubLogUploadResult(ClubLogOutcome.Stored, body),
-                HttpStatusCode.BadRequest => new ClubLogUploadResult(ClubLogOutcome.Rejected, $"Club Log rejected the contact: {body}"),
-                HttpStatusCode.Forbidden => new ClubLogUploadResult(ClubLogOutcome.Stop,
-                    $"Club Log refused the login ({body}). Uploads are stopped until you change the email or app password in Settings."),
-                _ => new ClubLogUploadResult(ClubLogOutcome.Retry, $"Club Log answered {(int)resp.StatusCode}; waiting to retry"),
-            };
+                var header = response.Headers.RetryAfter;
+                TimeSpan? wait = header?.Delta;
+                if (wait is null && header?.Date is { } date) wait = date - DateTimeOffset.UtcNow;
+                if (error.ValueKind == JsonValueKind.Object && error.TryGetProperty("details", out var details)
+                    && details.ValueKind == JsonValueKind.Object && details.TryGetProperty("retry_after", out var seconds)
+                    && seconds.ValueKind == JsonValueKind.Number && seconds.TryGetInt32(out var n) && n >= 0)
+                    wait = TimeSpan.FromSeconds(Math.Max(n, wait?.TotalSeconds ?? 0));
+                return All(new(ClubLogOutcome.Retry, "Club Log rate limit; waiting to retry", RetryAfter: wait is { } w && w > TimeSpan.Zero ? w : TimeSpan.FromMinutes(1)));
+            }
+
+            if (code == HttpStatusCode.UnprocessableEntity)
+                return All(new(batch ? ClubLogOutcome.Stop : ClubLogOutcome.Rejected, $"Club Log rejected the request: {message}"));
+
+            if (code is not (HttpStatusCode.OK or HttpStatusCode.Created))
+                return All(new(ClubLogOutcome.Retry, $"Club Log answered {(int)code}; waiting to retry"));
+
+            if (!batch) return [ReadResult(root, token)];
+
+            // Never acknowledge a partial/malformed batch response: the server may have accepted it already.
+            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("results", out var results)
+                || results.ValueKind != JsonValueKind.Array || results.GetArrayLength() != records.Count)
+                return All(new(ClubLogOutcome.Retry, "Club Log returned an unexpected batch response; waiting to retry"));
+            return results.EnumerateArray().Select(result => ReadResult(result, token)).ToArray();
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+        catch (Exception ex) when ((ex is HttpRequestException or TaskCanceledException) && !ct.IsCancellationRequested)
         {
-            return new ClubLogUploadResult(ClubLogOutcome.Retry, "Club Log could not be reached; waiting to retry");
+            return All(new(ClubLogOutcome.Retry, "Club Log could not be reached; waiting to retry"));
         }
     }
 
-    // The message is for the operator; keep it to one short line.
-    private static string Short(string body)
+    private static ClubLogUploadResult ReadResult(JsonElement result, string token)
     {
-        var line = body.ReplaceLineEndings(" ").Trim();
-        return line.Length > 160 ? line[..160] + "…" : line;
+        var message = SafeMessage(result, token);
+        var status = Text(result, "status");
+        if (result.ValueKind == JsonValueKind.Object && result.TryGetProperty("test_mode", out var test) && test.ValueKind == JsonValueKind.True)
+            return new(ClubLogOutcome.Stop, "Club Log test token validated the request but stored nothing. Create a normal token to upload contacts.");
+        if (status == "rejected" || message.Contains("dropped", StringComparison.OrdinalIgnoreCase))
+            return new(ClubLogOutcome.Rejected, $"Club Log rejected the contact: {message}");
+        if ((status is "created" or "duplicate" or "updated")
+            && result.TryGetProperty("qsoid", out var id) && id.ValueKind == JsonValueKind.Number && id.TryGetInt64(out var qsoId) && qsoId > 0)
+            return new(ClubLogOutcome.Stored, message, qsoId);
+        return new(ClubLogOutcome.Retry, "Club Log did not confirm that the contact was stored; waiting to retry");
+    }
+
+    private static JsonDocument? Parse(string body)
+    {
+        try { return JsonDocument.Parse(body); }
+        catch (JsonException) { return null; }
+    }
+
+    private static string? Text(JsonElement value, string name) =>
+        value.ValueKind == JsonValueKind.Object && value.TryGetProperty(name, out var property) && property.ValueKind == JsonValueKind.String
+            ? property.GetString() : null;
+
+    // Never include a raw response or authentication credential in diagnostics.
+    private static string SafeMessage(JsonElement result, string token)
+    {
+        var message = (Text(result, "message") ?? "No details").Replace(token, "[redacted]", StringComparison.Ordinal)
+            .ReplaceLineEndings(" ").Trim();
+        return message.Length > 160 ? message[..160] + "…" : message;
     }
 }

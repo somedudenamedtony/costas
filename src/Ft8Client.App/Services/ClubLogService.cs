@@ -20,7 +20,7 @@ namespace Ft8Client.App.Services;
 
 /// <summary>Runs Club Log real-time uploads for the active profile and keeps the Club Log indicator current.</summary>
 public sealed class ClubLogService(Session session, AppSettingsAccessor settings, ISecretStore secrets,
-    QsoRepository qsos, UploadQueueRepository queue, IClock clock, string? apiKey, bool uploadsAllowed) : IAsyncDisposable
+    QsoRepository qsos, UploadQueueRepository queue, IClock clock, bool uploadsAllowed) : IAsyncDisposable
 {
     private readonly CancellationTokenSource _cts = new();
     private Task? _loop;
@@ -39,13 +39,14 @@ public sealed class ClubLogService(Session session, AppSettingsAccessor settings
             {
                 var profile = settings.Current.Profile;
                 var options = profile.ClubLog;
-                var password = secrets.Get(SecretNames.ClubLogPassword(profile.Id));
+                var token = secrets.Get(SecretNames.ClubLogToken(profile.Id));
                 if (!uploadsAllowed || !options.UploadOnComplete)
                     session.SetService(ServiceNames.ClubLog, ServiceStatus.Off(uploadsAllowed ? Loc.T("Club Log off") : Loc.T("Club Log off in simulation")));
-                else if (apiKey is null)
-                    session.SetService(ServiceNames.ClubLog, new(ServiceHealth.Down, Loc.T("This build has no Club Log application key"), clock.UtcNow));
-                else if (string.IsNullOrWhiteSpace(options.Email) || string.IsNullOrWhiteSpace(password))
-                    session.SetService(ServiceNames.ClubLog, new(ServiceHealth.Down, Loc.T("Set the Club Log email and Application Password in Settings"), clock.UtcNow));
+                else if (string.IsNullOrWhiteSpace(token) || !token.Trim().StartsWith("cl_", StringComparison.Ordinal) || token.Trim().Any(char.IsWhiteSpace))
+                    session.SetService(ServiceNames.ClubLog, new(ServiceHealth.Down, Loc.T("Create a Club Log API token in Settings › API on clublog.org, then paste it into Costas Settings › Logbooks › Club Log"), clock.UtcNow));
+                else if (settings.Current.Profiles.Select(p => p.ClubLog.Stop)
+                             .FirstOrDefault(stop => stop?.RetryAfterUtc is { } until && until > clock.UtcNow) is { } cooldown)
+                    session.SetService(ServiceNames.ClubLog, new(ServiceHealth.Degraded, ClubLogUploadService.Describe(cooldown), clock.UtcNow));
                 else
                 {
                     try
@@ -59,7 +60,7 @@ public sealed class ClubLogService(Session session, AppSettingsAccessor settings
                             _httpCall = profile.Callsign;
                             _worker = new ClubLogUploadService(new ClubLogRealtimeClient(_http), qsos, queue, clock, stops: new SettingsClubLogStopStore(settings));
                         }
-                        await _worker!.ProcessDueAsync(profile.Id, profile.Callsign, options.Email.Trim(), password.Trim(), apiKey, ct).ConfigureAwait(false);
+                        await _worker!.ProcessDueAsync(profile.Id, profile.Callsign, token.Trim(), ct).ConfigureAwait(false);
                         var waiting = queue.All().Any(i => i.Target == ClubLogUploadService.Target && qsos.Get(i.QsoId)?.ProfileId == profile.Id);
                         session.SetService(ServiceNames.ClubLog, _worker.Stopped || _worker.Status.Health is ServiceHealth.Down or ServiceHealth.Degraded
                             ? _worker.Status
@@ -68,7 +69,7 @@ public sealed class ClubLogService(Session session, AppSettingsAccessor settings
                     catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
                     catch (Exception)
                     {
-                        // Never log the exception: a request carries the password.
+                        // Never log the exception: a request carries the token.
                         session.SetService(ServiceNames.ClubLog, new(ServiceHealth.Degraded, Loc.T("Club Log upload failed; waiting to retry"), clock.UtcNow));
                     }
                 }

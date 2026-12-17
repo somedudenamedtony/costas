@@ -12,13 +12,13 @@ namespace Ft8Client.Integrations.ClubLog;
 /// <summary>What one real-time upload came to.</summary>
 public enum ClubLogOutcome
 {
-    /// <summary>Stored, already there, or stored with changes (HTTP 200).</summary>
+    /// <summary>Stored, already there, or stored with changes (HTTP 200 or 201).</summary>
     Stored,
 
-    /// <summary>The record was refused as bad (HTTP 400); sending it again cannot help.</summary>
+    /// <summary>The record was refused as bad (HTTP 422); sending it again cannot help.</summary>
     Rejected,
 
-    /// <summary>Login or key refused (HTTP 403): stop sending until the operator changes the credentials.</summary>
+    /// <summary>Non-retryable refusal or test token: pause until the operator fixes the problem.</summary>
     Stop,
 
     /// <summary>A network or service fault: try again later.</summary>

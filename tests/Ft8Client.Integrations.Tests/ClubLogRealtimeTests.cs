@@ -7,6 +7,8 @@
 // see the GNU General Public License in LICENSE for details.
 
 using System.Net;
+using System.Net.Http.Headers;
+using System.Text.Json;
 using Ft8Client.Core.Time;
 using Ft8Client.Data.Database;
 using Ft8Client.Data.Log;
@@ -15,10 +17,11 @@ using Ft8Client.Integrations.Net;
 
 namespace Ft8Client.Integrations.Tests;
 
-/// <summary>Club Log real-time uploads (API from clublog.org's developer pages, read 2026-11-15).</summary>
 public class ClubLogRealtimeTests
 {
-    private static readonly DateTime Now = new(2026, 11, 15, 2, 0, 0, DateTimeKind.Utc);
+    private static readonly DateTime Now = new(2026, 12, 17, 2, 0, 0, DateTimeKind.Utc);
+    private const string Created = """{"status":"created","qsoid":123,"message":"QSO created"}""";
+    private const string Unauthorized = """{"error":{"code":"unauthorized","message":"Invalid token"}}""";
 
     private sealed class Rig : IDisposable
     {
@@ -27,40 +30,48 @@ public class ClubLogRealtimeTests
         public readonly QsoRepository Qsos;
         public readonly UploadQueueRepository Queue;
         public readonly ManualClock Clock = new(Now);
-        public readonly List<Dictionary<string, string>> Posts = [];
-        public readonly IClubLogStopStore Stops;
+        public readonly List<JsonElement> Posts = [];
+        public readonly List<string> Paths = [];
+        public readonly List<string?> Authorizations = [];
+        public readonly IClubLogStopStore Stops = new MemoryClubLogStopStore();
         public ClubLogUploadService Worker;
-        public HttpStatusCode Code = HttpStatusCode.OK;
-        public string Reply = "QSO OK";
+        public HttpStatusCode Code = HttpStatusCode.Created;
+        public string Reply = Created;
+        public int? RetryAfterSeconds;
 
-        public Rig(IClubLogStopStore? stops = null)
+        public Rig()
         {
-            Stops = stops ?? new MemoryClubLogStopStore();
             var db = SqliteDatabase.InMemory(out _keepAlive);
             Qsos = new QsoRepository(db);
             Queue = new UploadQueueRepository(db);
             _http = HttpFactory.Create("W7LIT", new Handler(async (req, ct) =>
             {
                 var body = await req.Content!.ReadAsStringAsync(ct);
-                Posts.Add(body.Split('&').Select(p => p.Split('=')).ToDictionary(p => Uri.UnescapeDataString(p[0]), p => Uri.UnescapeDataString(p[1].Replace('+', ' '))));
-                return new HttpResponseMessage(Code) { Content = new StringContent(Reply) };
+                using var doc = JsonDocument.Parse(body);
+                Posts.Add(doc.RootElement.Clone());
+                Paths.Add(req.RequestUri!.AbsolutePath);
+                Authorizations.Add(req.Headers.Authorization?.ToString());
+                req.Content!.Headers.ContentType!.MediaType.Should().Be("application/json");
+                req.Headers.UserAgent.ToString().Should().Contain("(W7LIT)");
+                var response = new HttpResponseMessage(Code) { Content = new StringContent(Reply) };
+                if (RetryAfterSeconds is { } seconds) response.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromSeconds(seconds));
+                return response;
             }));
             Worker = NewWorker();
         }
 
-        // A fresh service, as after a restart; the stop store is what survives.
         public ClubLogUploadService NewWorker() =>
             new(new ClubLogRealtimeClient(_http), Qsos, Queue, Clock, (wait, _) => { Clock.Advance(wait); return Task.CompletedTask; }, Stops);
 
-        public long Contact(string call)
+        public long Contact(string call, string profile = "home", string station = "W7LIT")
         {
-            var id = Qsos.Insert(new QsoRecord { ProfileId = "home", StationCallsign = "W7LIT", Call = call, Band = "20m", Mode = "FT8", QsoDateOn = Now });
+            var id = Qsos.Insert(new QsoRecord { ProfileId = profile, StationCallsign = station, Call = call, Band = "20m", Mode = "FT8", QsoDateOn = Now });
             Queue.Enqueue(id, ClubLogUploadService.Target, Now);
             return id;
         }
 
-        public Task<int> Run(string password = "app-pass", string email = "op@example.com") =>
-            Worker.ProcessDueAsync("home", "W7LIT", email, password, "test-key", TestContext.Current.CancellationToken);
+        public Task<int> Run(string token = "cl_example") =>
+            Worker.ProcessDueAsync("home", "W7LIT", token, TestContext.Current.CancellationToken);
 
         public void Dispose()
         {
@@ -70,122 +81,142 @@ public class ClubLogRealtimeTests
     }
 
     [Fact]
-    public async Task ProcessDueAsync_Stored_SendsDocumentedFieldsAndRemovesFromQueue()
+    public async Task ProcessDueAsync_Stored_SendsBearerAndAdifAndPersistsQsoId()
     {
         using var r = new Rig();
-        r.Contact("K1ABC");
-
+        var id = r.Contact("K1ABC");
         (await r.Run()).Should().Be(1);
-
+        r.Paths.Should().Equal("/api/v1/qso");
+        r.Authorizations.Should().Equal("Bearer cl_example");
         var post = r.Posts.Should().ContainSingle().Subject;
-        post.Keys.Should().BeEquivalentTo(["email", "password", "callsign", "adif", "api"]);
-        post["email"].Should().Be("op@example.com");
-        post["callsign"].Should().Be("W7LIT");
-        post["api"].Should().Be("test-key");
-        post["adif"].Should().ContainEquivalentOf("<call:5>K1ABC");
-        post["adif"].TrimEnd().Should().EndWithEquivalentOf("<eor>");
+        post.EnumerateObject().Select(p => p.Name).Should().BeEquivalentTo(["call", "adif"]);
+        post.GetProperty("call").GetString().Should().Be("W7LIT");
+        post.GetProperty("adif").GetString()!.TrimEnd().Should().ContainEquivalentOf("<call:5>K1ABC").And.EndWithEquivalentOf("<eor>");
         r.Queue.All().Should().BeEmpty();
+        r.Qsos.Get(id)!.ClubLogQsoId.Should().Be(123);
     }
 
-    [Fact]
-    public async Task ProcessDueAsync_Duplicate_CountsAsStored()
+    [Theory]
+    [InlineData("duplicate")]
+    [InlineData("updated")]
+    public async Task ProcessDueAsync_Existing_CountsAsStored(string status)
     {
-        using var r = new Rig { Reply = "QSO Duplicate" };
-        r.Contact("K1ABC");
+        using var r = new Rig { Code = HttpStatusCode.OK, Reply = JsonSerializer.Serialize(new { status, qsoid = 456 }) };
+        var id = r.Contact("K1ABC");
         (await r.Run()).Should().Be(1);
         r.Queue.All().Should().BeEmpty();
+        r.Qsos.Get(id)!.ClubLogQsoId.Should().Be(456);
     }
 
     [Fact]
-    public async Task ProcessDueAsync_LoginRefused_StopsUntilPasswordChanges()
+    public async Task ProcessDueAsync_BatchPartialRejection_MatchesResultsAndPreservesOtherProfiles()
     {
-        using var r = new Rig { Code = HttpStatusCode.Forbidden, Reply = "Invalid login" };
-        r.Contact("K1ABC");
-        r.Contact("K2ABC");
-
-        (await r.Run()).Should().Be(0);
-        (await r.Run()).Should().Be(0);
-        r.Posts.Should().HaveCount(1, "Club Log asks clients to stop at once after a 403");
-        r.Worker.Status.Message.Should().Contain("Invalid login");
-
-        r.Code = HttpStatusCode.OK;
-        (await r.Run("new-pass")).Should().Be(2);
+        using var r = new Rig { Code = HttpStatusCode.OK, Reply = """
+            {"results":[{"status":"created","qsoid":1},{"status":"rejected","message":"Bad date"},{"status":"duplicate","qsoid":3}]}
+            """ };
+        var first = r.Contact("K1ABC");
+        var rejected = r.Contact("K2ABC");
+        var other = r.Contact("K3ABC", "portable");
+        var last = r.Contact("K4ABC");
+        (await r.Run()).Should().Be(2);
+        r.Paths.Should().Equal("/api/v1/qso/batch");
+        r.Posts[0].GetProperty("qsos").GetArrayLength().Should().Be(3);
+        r.Qsos.Get(first)!.ClubLogQsoId.Should().Be(1);
+        r.Qsos.Get(rejected)!.ClubLogQsoId.Should().BeNull();
+        r.Qsos.Get(last)!.ClubLogQsoId.Should().Be(3);
+        r.Queue.All().Should().ContainSingle().Which.QsoId.Should().Be(other);
     }
 
-    [Fact]
-    public async Task ProcessDueAsync_LoginRefusedThenNewInstance_SendsNothing()
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized)]
+    [InlineData(HttpStatusCode.Forbidden)]
+    [InlineData(HttpStatusCode.NotFound)]
+    [InlineData(HttpStatusCode.Conflict)]
+    public async Task ProcessDueAsync_Refused_StopsAcrossRestart(HttpStatusCode code)
     {
-        using var r = new Rig { Code = HttpStatusCode.Forbidden, Reply = "Invalid login" };
+        using var r = new Rig { Code = code, Reply = Unauthorized };
         r.Contact("K1ABC");
-        await r.Run();
+        (await r.Run()).Should().Be(0);
         r.Stops.Load("home").Should().NotBeNull();
-
-        r.Code = HttpStatusCode.OK;
         r.Worker = r.NewWorker();
         (await r.Run()).Should().Be(0);
-
-        r.Posts.Should().HaveCount(1, "a restart must not send again after a 403");
-        r.Worker.Stopped.Should().BeTrue();
-        r.Worker.Status.Health.Should().Be(Ft8Client.Core.Services.ServiceHealth.Down);
-        r.Worker.Status.Message.Should().Contain("Invalid login").And.Contain("Settings");
+        r.Posts.Should().ContainSingle();
+        r.Queue.All().Should().ContainSingle();
+        r.Worker.Status.Message.Should().Contain("Invalid token");
     }
 
     [Fact]
-    public async Task ProcessDueAsync_StoredStopEmailChanged_ClearsStopAndSends()
+    public async Task ProcessDueAsync_TokenChangedInSameInstance_Resumes()
     {
-        using var r = new Rig { Code = HttpStatusCode.Forbidden, Reply = "Invalid login" };
+        using var r = new Rig { Code = HttpStatusCode.Unauthorized, Reply = Unauthorized };
         r.Contact("K1ABC");
         await r.Run();
-
-        r.Code = HttpStatusCode.OK;
-        r.Worker = r.NewWorker();
-        (await r.Run(email: "new@example.com")).Should().Be(1);
-
+        r.Code = HttpStatusCode.Created;
+        r.Reply = Created;
+        (await r.Run("cl_new")).Should().Be(1);
         r.Stops.Load("home").Should().BeNull();
-        r.Worker.Stopped.Should().BeFalse();
     }
 
     [Fact]
-    public async Task ProcessDueAsync_StoredStopCleared_Sends()
+    public async Task ProcessDueAsync_Rejected_OnlyDropsQueueItem()
     {
-        using var r = new Rig { Code = HttpStatusCode.Forbidden, Reply = "Invalid login" };
+        using var r = new Rig { Code = HttpStatusCode.UnprocessableEntity, Reply = """{"error":{"message":"Bad date"}}""" };
+        var id = r.Contact("K1ABC");
+        await r.Run();
+        r.Queue.All().Should().BeEmpty();
+        r.Qsos.Get(id).Should().NotBeNull();
+        r.Worker.Status.Message.Should().Contain("Bad date");
+    }
+
+    [Fact]
+    public async Task ProcessDueAsync_TestMode_DoesNotAcknowledgeOrRetryWithoutNewToken()
+    {
+        using var r = new Rig { Reply = """{"status":"created","qsoid":null,"test_mode":true,"message":"Test mode"}""" };
+        var id = r.Contact("K1ABC");
+        (await r.Run()).Should().Be(0);
+        await r.Run();
+        r.Posts.Should().ContainSingle();
+        r.Qsos.Get(id)!.ClubLogQsoId.Should().BeNull();
+        r.Queue.All().Should().ContainSingle();
+    }
+
+    [Fact]
+    public async Task ProcessDueAsync_RateLimit_RespectsFullRetryAfterAcrossRestart()
+    {
+        using var r = new Rig { Code = HttpStatusCode.TooManyRequests, RetryAfterSeconds = 3600 };
         r.Contact("K1ABC");
         await r.Run();
-
+        r.Stops.Load("home")!.RetryAfterUtc.Should().Be(Now.AddHours(1));
+        r.Worker = r.NewWorker();
+        r.Contact("K2ABC");
+        r.Clock.Advance(TimeSpan.FromMinutes(59));
+        await r.Run("cl_new");
+        r.Posts.Should().ContainSingle();
+        r.Clock.Advance(TimeSpan.FromMinutes(1));
         r.Code = HttpStatusCode.OK;
-        r.Stops.Save("home", null);
-        (await r.Run()).Should().Be(1, "the operator resumed uploads");
+        r.Reply = """{"results":[{"status":"created","qsoid":1},{"status":"created","qsoid":2}]}""";
+        (await r.Run()).Should().Be(2);
+        r.Queue.All().Should().BeEmpty();
     }
 
     [Fact]
-    public async Task ProcessDueAsync_Rejected_DroppedAndNextSent()
+    public async Task ProcessDueAsync_ServerError_StaysQueuedWithBackoffAndRedactsToken()
     {
-        using var r = new Rig { Code = HttpStatusCode.BadRequest, Reply = "Bad date" };
+        using var r = new Rig { Code = HttpStatusCode.InternalServerError, Reply = """{"error":{"message":"cl_example"}}""" };
         r.Contact("K1ABC");
         await r.Run();
-
-        r.Queue.All().Should().BeEmpty("a record Club Log rejects can never succeed");
-        r.Worker.Status.Message.Should().Contain("K1ABC").And.Contain("Bad date");
-    }
-
-    [Fact]
-    public async Task ProcessDueAsync_ServerError_StaysQueued()
-    {
-        using var r = new Rig { Code = HttpStatusCode.InternalServerError, Reply = "maintenance" };
-        r.Contact("K1ABC");
-        await r.Run();
-
         r.Queue.All().Should().ContainSingle().Which.NextTryUtc.Should().BeAfter(Now);
+        r.Worker.Status.Message.Should().NotContain("cl_example");
     }
 
     [Fact]
-    public async Task ProcessDueAsync_TwoContacts_SpacedTwoSecondsApart()
+    public async Task ProcessDueAsync_MalformedBatch_KeepsEveryContact()
     {
-        using var r = new Rig();
+        using var r = new Rig { Code = HttpStatusCode.OK, Reply = """{"results":[{"status":"created","qsoid":1}]}""" };
         r.Contact("K1ABC");
         r.Contact("K2ABC");
-        await r.Run();
-        r.Clock.UtcNow.Should().BeOnOrAfter(Now + ClubLogUploadService.Spacing);
+        (await r.Run()).Should().Be(0);
+        r.Queue.All().Should().HaveCount(2);
     }
 
     private sealed class Handler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send) : HttpMessageHandler
