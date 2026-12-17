@@ -102,7 +102,9 @@ jobs:
           if-no-files-found: error
   macos:
     # Apple Silicon. Builds and runs every test against jt9 from the WSJT-X arm64 installer and Hamlib and PortAudio
-    # built from source (third_party/fetch-macos.sh), the same programs a Mac build of Costas carries.
+    # built from source (third_party/fetch-macos.sh), the same programs the Mac build carries, then builds and checks
+    # the Mac disk image. Releases do not wait for this job: GitHub's Mac runners are sometimes short, and Windows and
+    # Linux releases must not stall on them. mac-release adds the disk image to the release once both are done.
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -122,6 +124,26 @@ jobs:
       - name: Fetch jt9, build Hamlib and PortAudio
         run: third_party/fetch-macos.sh
       - run: scripts/ci.sh
+      - name: Build the Mac app
+        env:
+          # As for the Linux package: the Aptabase key in release builds only, the Sentry DSN in release and development
+          # builds, Report a problem's addresses in every build, the Club Log key in release and development builds.
+          APTABASE_APP_KEY: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && 'A-US-6947074211' || '' }}
+          SENTRY_DSN: ${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'push') && github.ref == 'refs/heads/main' && (vars.SENTRY_DSN || 'https://b40c0b27e955f12511f0cdc8fc1bd45f@o4511527585054720.ingest.us.sentry.io/4512391935229952') || '' }}
+          FEEDBACK_URL: ${{ vars.FEEDBACK_URL || 'https://formspree.io/f/xaeepqap' }}
+          CLUBLOG_API_KEY: ${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'push') && github.ref == 'refs/heads/main' && secrets.CLUBLOG_API_KEY || '' }}
+          FEEDBACK_EMAIL: ${{ vars.FEEDBACK_EMAIL || 'Tony@emberridgedev.com' }}
+          COSTAS_CHANNEL: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'dev' || '' }}
+        run: scripts/build-macos.sh ${{ github.run_number }}
+      - name: Start, check and close the Mac app
+        run: scripts/test-macos-app.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Costas-macos
+          path: |
+            artifacts/Costas-*-macos-arm64.dmg
+            artifacts/Costas-*-macos-arm64.dmg.sha256
+          if-no-files-found: error
   windows:
     runs-on: windows-latest
     steps:
@@ -315,3 +337,53 @@ jobs:
           prev=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName 2>/dev/null || true)
           gh release create "v$v" "$f" "$f.sha256" "$linux" "$linux.sha256" "$deb" "$deb.sha256" Costas-linux-x64.tar.gz costas_amd64.deb ../velopack/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Costas $v" --generate-notes ${prev:+--notes-start-tag "$prev"}
+  mac-dev-release:
+    # Adds the Mac disk image to the development build ("dev" prerelease) that dev-release has just replaced.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [macos, dev-release]
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: dev-release
+      cancel-in-progress: false
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Costas-macos
+          path: dist
+      - name: Add the Mac build to the development release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          f=$(ls Costas-*-macos-arm64.dmg)
+          v=${f#Costas-}
+          v=${v%-macos-arm64.dmg}
+          # Only onto the development release of this same build: a newer push may have replaced it meanwhile.
+          current=$(gh release view dev --repo "$GITHUB_REPOSITORY" --json name --jq .name 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' || true)
+          if [ "$current" != "$v" ]; then echo "The development release is $current, not $v; not adding the Mac build"; exit 0; fi
+          gh release upload dev "$f" "$f.sha256" --repo "$GITHUB_REPOSITORY" --clobber
+  mac-release:
+    # Adds the Mac disk image to the release the release job published, under its own name and a version-free name
+    # (Costas-macos-arm64.dmg) that the website and README link to.
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: [macos, release]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Costas-macos
+          path: dist
+      - name: Add the Mac build to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          f=$(ls Costas-*-macos-arm64.dmg)
+          v=${f#Costas-}
+          v=${v%-macos-arm64.dmg}
+          cp "$f" Costas-macos-arm64.dmg
+          gh release upload "v$v" "$f" "$f.sha256" Costas-macos-arm64.dmg --repo "$GITHUB_REPOSITORY" --clobber

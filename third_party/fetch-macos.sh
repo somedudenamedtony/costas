@@ -75,8 +75,9 @@ build_hamlib() {
     cd "$tmp/hamlib-$version"
     ./configure --prefix="$tmp/out" --disable-shared --enable-static --without-cxx-binding --disable-winradio \
       --without-libusb --without-readline --without-xml-support --without-indi > /dev/null
-    make -j"$jobs" > /dev/null
-    make install > /dev/null
+    # Hamlib's many compiler warnings go to a log, shown only if the build fails.
+    make -j"$jobs" > build.log 2>&1 || { tail -50 build.log >&2; exit 1; }
+    make install > /dev/null 2>&1
   )
   rm -rf "${ROOT:?}/$folder"
   mkdir -p "$ROOT/$folder/bin"
@@ -99,7 +100,7 @@ if [ ! -f "$ROOT/portaudio/lib/libportaudio.2.dylib" ] || [ "$(cat "$ROOT/portau
   tmp=$(mktemp -d)
   tar -xzf "$dl/pa_stable_v190700_20210406.tgz" -C "$tmp"
   cmake -S "$tmp/portaudio" -B "$tmp/build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 \
-    -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET" -DPA_BUILD_SHARED=ON -DPA_BUILD_STATIC=OFF > /dev/null
+    -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET" -DPA_BUILD_SHARED=ON -DPA_BUILD_STATIC=OFF -DCMAKE_POLICY_VERSION_MINIMUM=3.5 > /dev/null
   cmake --build "$tmp/build" -j "$jobs" > /dev/null
   lib=$(find "$tmp/build" -name 'libportaudio*.dylib' -type f | head -1)
   [ -n "$lib" ] || { echo "PortAudio built no library" >&2; exit 1; }
