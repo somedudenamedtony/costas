@@ -20,6 +20,12 @@ public static class QsoSource
     /// <summary>Imported from an ADIF file.</summary>
     public const string Adif = "adif";
 
+    /// <summary>
+    /// Moved in from WSJT-X's log. Never uploaded to LoTW by Costas: WSJT-X users upload their own way, and sending a
+    /// whole old log through TQSL is the operator's decision, not a side effect of moving in.
+    /// </summary>
+    public const string Wsjtx = "wsjtx";
+
     /// <summary>A LoTW confirmation with no matching contact in the log.</summary>
     public const string Lotw = "lotw";
 
