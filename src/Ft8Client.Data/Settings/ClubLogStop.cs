@@ -9,28 +9,22 @@
 
 namespace Ft8Client.Data.Settings;
 
-/// <summary>
-/// Club Log refused the login (HTTP 403) and real-time uploads are stopped, as Club Log requires: a client that keeps
-/// sending after a 403 has its address firewalled. Kept in settings so a restart does not send again. Holds the email
-/// and callsign that were refused, never the password or anything derived from it; a new password is noticed when the
-/// operator saves it in Settings, which clears the stop.
-/// </summary>
+/// <summary>A persistent Club Log refusal or server-mandated cooldown; no credentials are stored here.</summary>
 public sealed class ClubLogStop
 {
-    /// <summary>The account email that was refused.</summary>
-    public string Email { get; set; } = string.Empty;
-
-    /// <summary>The callsign that was refused.</summary>
+    /// <summary>The station callsign that was refused.</summary>
     public string Callsign { get; set; } = string.Empty;
 
     /// <summary>When Club Log refused it, UTC.</summary>
     public DateTime StoppedUtc { get; set; }
 
-    /// <summary>What Club Log said.</summary>
+    /// <summary>Safe diagnostic reason, without credentials.</summary>
     public string Reason { get; set; } = string.Empty;
 
-    /// <summary>True while the stop still covers this email and callsign; a different one is a credentials change.</summary>
-    public bool Covers(string email, string callsign) =>
-        string.Equals(Email.Trim(), email.Trim(), StringComparison.OrdinalIgnoreCase)
-        && string.Equals(Callsign.Trim(), callsign.Trim(), StringComparison.OrdinalIgnoreCase);
+    /// <summary>For rate limits only: uploads must not resume before this UTC instant.</summary>
+    public DateTime? RetryAfterUtc { get; set; }
+
+    /// <summary>True while the stop still covers this callsign.</summary>
+    public bool Covers(string callsign) =>
+        string.Equals(Callsign.Trim(), callsign.Trim(), StringComparison.OrdinalIgnoreCase);
 }

@@ -18,7 +18,7 @@ public class ClubLogStopSettingsTests
 {
     private static ClubLogStop Stop() => new()
     {
-        Email = "op@example.com", Callsign = "N0CALL", StoppedUtc = new DateTime(2026, 11, 15, 2, 0, 0, DateTimeKind.Utc), Reason = "Invalid login",
+        Callsign = "N0CALL", StoppedUtc = new DateTime(2026, 11, 15, 2, 0, 0, DateTimeKind.Utc), Reason = "Invalid login",
     };
 
     private static AppSettings Stopped()
@@ -26,15 +26,14 @@ public class ClubLogStopSettingsTests
         var s = new AppSettings();
         s.Profile.Callsign = "N0CALL";
         s.Profile.Grid = "DN40";
-        s.Profile.ClubLog.Email = "op@example.com";
         s.Profile.ClubLog.Stop = Stop();
         return s;
     }
 
-    private static ProfileDraft Draft(AppSettings s, string password = "app-pass") => new()
+    private static ProfileDraft Draft(AppSettings s, string token = "cl_test") => new()
     {
         Id = s.Profile.Id, Name = s.Profile.Name, Callsign = s.Profile.Callsign, Grid = s.Profile.Grid, Power = "100",
-        ClubLogEmail = s.Profile.ClubLog.Email, ClubLogPassword = password, ClubLogPasswordSaved = "app-pass", ClubLogStop = s.Profile.ClubLog.Stop,
+        ClubLogToken = token, ClubLogTokenSaved = "cl_test", ClubLogStop = s.Profile.ClubLog.Stop,
     };
 
     [Fact]
@@ -50,7 +49,7 @@ public class ClubLogStopSettingsTests
         var reopened = new SettingsStore(path);
         var stop = new SettingsClubLogStopStore(new AppSettingsAccessor(reopened, reopened.Load())).Load(id);
         stop.Should().NotBeNull();
-        stop!.Email.Should().Be("op@example.com");
+        stop!.Callsign.Should().Be("N0CALL");
         stop.Reason.Should().Be("Invalid login");
     }
 
@@ -63,21 +62,32 @@ public class ClubLogStopSettingsTests
     }
 
     [Fact]
-    public void ApplyProfiles_PasswordChanged_ClearsStop()
+    public void ApplyProfiles_TokenChanged_ClearsStop()
     {
         var s = Stopped();
-        SettingsViewModel.ApplyProfiles(s, [Draft(s, password: "new-app-pass")], s.Profile.Id);
+        SettingsViewModel.ApplyProfiles(s, [Draft(s, token: "cl_new")], s.Profile.Id);
         s.Profile.ClubLog.Stop.Should().BeNull();
     }
 
     [Fact]
-    public void ApplyProfiles_EmailChanged_ClearsStop()
+    public void ApplyProfiles_CallsignChanged_ClearsStop()
     {
         var s = Stopped();
         var d = Draft(s);
-        d.ClubLogEmail = "other@example.com";
+        d.Callsign = "N1ABC";
         SettingsViewModel.ApplyProfiles(s, [d], s.Profile.Id);
         s.Profile.ClubLog.Stop.Should().BeNull();
+    }
+
+    [Fact]
+    public void ApplyProfiles_RateLimitCannotBeClearedBySettings()
+    {
+        var s = Stopped();
+        s.Profile.ClubLog.Stop!.RetryAfterUtc = DateTime.UtcNow.AddMinutes(5);
+        var d = Draft(s, token: "cl_new");
+        d.ClubLogResume = true;
+        SettingsViewModel.ApplyProfiles(s, [d], s.Profile.Id);
+        s.Profile.ClubLog.Stop.Should().NotBeNull();
     }
 
     [Fact]
