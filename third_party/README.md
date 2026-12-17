@@ -7,12 +7,16 @@ Binaries the app runs as child processes. Not committed; fetched by script.
 | `wsjtx/bin/` | `jt9` decoder (and `ft8code`, `ft4code` for test vectors) with its runtime DLLs | GPLv3 | https://wsjt.sourceforge.io/ , source https://github.com/WSJTX/wsjtx |
 | `hamlib/bin/` | `rigctld`, `rigctl` (Hamlib 4.6.5, every radio) | LGPLv2.1 / GPLv2 | https://hamlib.github.io/ |
 | `hamlib47/bin/` | `rigctld`, `rigctl` (Hamlib 4.7.2, Windows only, for the Yaesu FTX-1 alone; see `fetch.ps1`) | LGPLv2.1 / GPLv2 | https://hamlib.github.io/ |
+| `portaudio/lib/` | `libportaudio.2.dylib` (PortAudio 19.7.0, macOS only, built from source by `fetch-macos.sh`) | MIT | https://www.portaudio.com/ |
 | `cty.dat` | Country file | free use, see country-files.com | https://www.country-files.com/cty/cty.dat |
 
 Fetch:
 
 - Windows: `pwsh third_party/fetch.ps1` (needs 7-Zip on PATH to unpack the WSJT-X installer).
 - Linux: `third_party/fetch.sh` (uses the distribution packages `wsjtx` and `libhamlib-utils`).
+- macOS (Apple Silicon): `third_party/fetch-macos.sh` (needs the Xcode command line tools and `cmake`). It unpacks
+  `jt9`, `wsprd` and `ft8code` with their libraries from the official WSJT-X arm64 installer, and builds Hamlib 4.6.5
+  and 4.7.2 (static `rigctld`) and PortAudio from their source releases, each download checked against a pinned SHA-256.
 
 `fetch.ps1` checks each download against a SHA-256 pinned in the script and stops on a mismatch, or when the version
 asked for has no pinned hash. Moving to a new WSJT-X or Hamlib version means adding its hash there, checked against
