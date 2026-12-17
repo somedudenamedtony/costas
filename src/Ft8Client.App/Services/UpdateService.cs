@@ -193,9 +193,10 @@ public sealed class UpdateService : IDisposable
     /// </summary>
     public string? LastUpdateResult { get; private set; }
 
-    /// <summary>How this copy was installed: velopack, classic (Inno Setup), deb, appimage, or folder (unpacked).</summary>
+    /// <summary>How this copy was installed: velopack, classic (Inno Setup), deb, appimage, app (a Mac app bundle), or folder (unpacked).</summary>
     public string InstallKind =>
         OperatingSystem.IsWindows() ? (_velopack is not null ? "velopack" : "classic")
+        : OperatingSystem.IsMacOS() ? (AppContext.BaseDirectory.Contains(".app/Contents/MacOS", StringComparison.Ordinal) ? "app" : "folder")
         : AppContext.BaseDirectory.StartsWith("/opt/costas", StringComparison.Ordinal) ? "deb"
         : !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("APPIMAGE")) ? "appimage"
         : "folder";

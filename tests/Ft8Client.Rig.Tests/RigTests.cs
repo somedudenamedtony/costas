@@ -389,6 +389,46 @@ public class RigTests
             .Should().Equal("/dev/ttyACM0", "/dev/ttyUSB0");
     }
 
+    [Fact]
+    public void SerialPorts_MacListsEachPortTwice_ReturnsOnlyTheCallOutPorts()
+    {
+        RigctldRig.CleanSerialPorts(
+            ["/dev/tty.usbserial-01A9", "/dev/cu.usbserial-01A9", "/dev/tty.SLAB_USBtoUART", "/dev/cu.usbmodem14201"], false, mac: true)
+            .Should().Equal("/dev/cu.SLAB_USBtoUART", "/dev/cu.usbmodem14201", "/dev/cu.usbserial-01A9");
+    }
+
+    [Fact]
+    public void SerialPorts_MacBuiltInPorts_AreLeftOut()
+    {
+        RigctldRig.CleanSerialPorts(
+            ["/dev/tty.Bluetooth-Incoming-Port", "/dev/cu.Bluetooth-Incoming-Port", "/dev/cu.debug-console", "/dev/tty.debug-console"], false, mac: true)
+            .Should().BeEmpty();
+    }
+
+    [Fact]
+    public void SerialPorts_LinuxNamesOnAMac_AreKeptAsTheyAre()
+    {
+        RigctldRig.CleanSerialPorts(["/dev/ttyUSB0", "/dev/cu.usbserial-1"], false, mac: true)
+            .Should().Equal("/dev/cu.usbserial-1", "/dev/ttyUSB0");
+    }
+
+    [Theory]
+    [InlineData("/dev/tty.usbserial-01A9", "/dev/cu.usbserial-01A9")]
+    [InlineData("/dev/cu.usbserial-01A9", "/dev/cu.usbserial-01A9")]
+    [InlineData("/dev/ttyUSB0", "/dev/ttyUSB0")]
+    [InlineData("192.168.1.20:4532", "192.168.1.20:4532")]
+    [InlineData(null, null)]
+    public void CleanSerialPort_MacDialInPort_BecomesItsCallOutTwin(string? saved, string? expected)
+    {
+        RigctldRig.CleanSerialPort(saved, windows: false, mac: true).Should().Be(expected);
+    }
+
+    [Fact]
+    public void CleanSerialPort_DialInNameOffAMac_IsUnchanged()
+    {
+        RigctldRig.CleanSerialPort("/dev/tty.usbserial-01A9", windows: false).Should().Be("/dev/tty.usbserial-01A9");
+    }
+
     [Theory]
     [InlineData("COM3\0垃圾", true, "COM3")]
     [InlineData("COM7", true, "COM7")]

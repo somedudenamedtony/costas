@@ -475,13 +475,13 @@ public sealed class AppHost : IAsyncDisposable
             var recorder = new SlotRecorder();
             source = new LiveSlotSource(recorder);
             if (OperatingSystem.IsWindows()) AudioBackend = new WasapiAudioBackend();
-            else if (OperatingSystem.IsLinux())
+            else if (OperatingSystem.IsLinux() || OperatingSystem.IsMacOS())
             {
                 if (PortAudioBackend.TryCreate(out var why) is { } pa) AudioBackend = pa;
                 else
                 {
                     _audioProblem = why;
-                    Log.Warning("No audio on Linux: {Why}", why);
+                    Log.Warning("No audio: {Why}", why);
                 }
             }
             RebindAudioDevices();
@@ -1235,9 +1235,27 @@ public sealed class AppHost : IAsyncDisposable
         _outputId = a.OutputId;
     }
 
+    /// <summary>
+    /// What to tell the operator when macOS's microphone permission (which covers every audio input, a radio's USB sound
+    /// card too) stops Costas hearing anything; null when it does not. Not asked yet is no problem: macOS asks when the
+    /// input opens.
+    /// </summary>
+    internal static string? MicrophoneProblem(MicrophoneAccess access) => access switch
+    {
+        MicrophoneAccess.Denied => Loc.T("macOS does not let Costas use audio inputs. Open System Settings › Privacy & Security › Microphone, turn Costas on, then quit and reopen Costas."),
+        MicrophoneAccess.Restricted => Loc.T("This Mac does not allow apps to use audio inputs (Privacy & Security › Microphone is managed), so Costas cannot hear the radio."),
+        _ => null,
+    };
+
     // Opens the capture device and its pump; the previous ones must be closed already. Returns why it failed, or null.
     private string? StartInput(string id)
     {
+        // Core Audio opens an input macOS does not let Costas record from and delivers silence: say why instead.
+        if (OperatingSystem.IsMacOS() && AudioBackend is not NullAudioBackend && MicrophoneProblem(MacMicrophone.Status()) is { } refused)
+        {
+            Log.Warning("Audio input not opened: {Why}", refused);
+            return refused;
+        }
         IAudioInput? input = null;
         try
         {
@@ -1403,7 +1421,7 @@ public sealed class AppHost : IAsyncDisposable
     {
         _rigRetryUtc = DateTime.UtcNow + RecoveryRetry;
         // A serial port that is not there yet would only start rigctld to fail; wait for Windows to list it.
-        var port = RigctldRig.CleanSerialPort(Settings.Current.Profile.Rig.Port, OperatingSystem.IsWindows());
+        var port = RigctldRig.CleanSerialPort(Settings.Current.Profile.Rig.Port, OperatingSystem.IsWindows(), OperatingSystem.IsMacOS());
         if (port is not null && IsSerialPortName(port) && !RigctldRig.SerialPorts().Contains(port, StringComparer.OrdinalIgnoreCase)) return;
         await OpenRigAsync(track: false).ConfigureAwait(false);
         if (!_rigRetry)
@@ -1515,8 +1533,8 @@ public sealed class AppHost : IAsyncDisposable
                 }
                 try
                 {
-                    var port = RigctldRig.CleanSerialPort(r.Port, OperatingSystem.IsWindows());
-                    var pttPort = RigctldRig.CleanSerialPort(r.PttPort, OperatingSystem.IsWindows());
+                    var port = RigctldRig.CleanSerialPort(r.Port, OperatingSystem.IsWindows(), OperatingSystem.IsMacOS());
+                    var pttPort = RigctldRig.CleanSerialPort(r.PttPort, OperatingSystem.IsWindows(), OperatingSystem.IsMacOS());
                     var opened = await RigctldRig.StartAsync(new RigctldOptions(exe, r.Model.Value, port, r.Baud, r.Ptt, pttPort, r.Config, r.PowerOnAtStart), Guard, Clock, _cts.Token)
                         .ConfigureAwait(false);
                     opened.MaxPowerOverride = () => Settings.Current.Profile.Rig.MaxPowerWatts;
