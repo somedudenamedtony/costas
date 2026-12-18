@@ -13,4 +13,5 @@ namespace Ft8Client.App.Remote;
 /// <param name="Where">Place and distance.</param>
 /// <param name="Need">Need tag.</param>
 /// <param name="Reason">Why it cannot be called now.</param>
-public sealed record RemoteWatch(string Call, string Where, string Need, string Reason);
+/// <param name="CallWhenFree">True when it is marked to be called once its current contact is over (Call when free).</param>
+public sealed record RemoteWatch(string Call, string Where, string Need, string Reason, bool CallWhenFree = false);

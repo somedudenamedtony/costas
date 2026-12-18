@@ -281,4 +281,136 @@ public class RemoteStateBuilderTests
         s.Quiet.Should().BeNull();
         s.QuietGo.Should().BeNull();
     }
+
+    // Two pinned stations: one calling CQ (callable), one busy in a contact and marked Call when free.
+    private static SessionSnapshot Pinning()
+    {
+        var free = Ranked("K1PIN", NeedTag.NewCall, true);
+        var busy = Ranked("K2BUSY", NeedTag.NewCountry, false, StationState.InContact, new WatchReason(WatchReasonKind.InContact, "K6XX"));
+        var snap = Snap();
+        return snap with
+        {
+            Rank = snap.Rank with { Following = [free, busy] },
+            Stations = [.. snap.Stations, free.Station, busy.Station],
+            Followed = ["K1PIN", "K2BUSY"],
+            CallWhenFree = ["K2BUSY"],
+        };
+    }
+
+    [Fact]
+    public void Build_Pinned_InTheOrderPinnedWithTheDesksButtons()
+    {
+        var s = RemoteStateBuilder.Build(Pinning(), Now, Ctx, "you", null);
+
+        s.Pinned.Select(p => p.Call).Should().Equal("K1PIN", "K2BUSY");
+        var free = s.Pinned[0];
+        free.Button.Should().Be("Call");
+        free.CanMarkFree.Should().BeFalse();
+        free.Db.Should().Be("-08");
+        free.LastHeard.Should().NotBeEmpty();
+        var busy = s.Pinned[1];
+        busy.Button.Should().BeEmpty("a busy station offers Call when free instead, as on the desk");
+        busy.CanMarkFree.Should().BeTrue();
+        busy.CallWhenFree.Should().BeTrue();
+        busy.Status.Should().EndWith(" · calling when free");
+        busy.InContact.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Build_NothingPinned_NoPinnedRows()
+    {
+        RemoteStateBuilder.Build(Snap(), Now, Ctx, "you", null).Pinned.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Build_PinnedQuietOnly_CannotBeMarkedFree()
+    {
+        // Listed only because it is pinned: a Call when free mark would lapse with it at once, so the row offers Call.
+        var snap = Pinning() with { FollowedQuiet = ["K2BUSY"], CallWhenFree = [] };
+
+        var busy = RemoteStateBuilder.Build(snap, Now, Ctx, "you", null).Pinned[1];
+
+        busy.CanMarkFree.Should().BeFalse();
+        busy.Button.Should().Be("Call");
+    }
+
+    [Fact]
+    public void Build_PinnedStationInContactWithMe_MarkedInContact()
+    {
+        var c = new Ft8Client.Core.Contacts.ContactView("K1PIN", "FN31", Ft8Client.Core.Contacts.ContactFlow.AnswerCq, Ft8Client.Core.Contacts.ContactOutcome.InProgress, null, null,
+            [new Ft8Client.Core.Contacts.ContactStep(true, "K1PIN W7LIT DN40", Ft8Client.Core.Contacts.StepState.Now, 0, null)], false, false, string.Empty);
+
+        var s = RemoteStateBuilder.Build(Pinning() with { Contact = c }, Now, Ctx, "you", null);
+
+        s.Pinned[0].InContact.Should().BeTrue();
+        s.Pinned[1].InContact.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Build_PinnedWithCallers_CarriesTheTag()
+    {
+        var snap = Pinning();
+        var pile = new Pileup { Target = "K1PIN", Callers = [new PileupCaller("N0AA", Now.AddSeconds(-15), -12, 1400)], CallersSlotUtc = Now.AddSeconds(-15) };
+        snap = snap with { Pileups = new Dictionary<string, Pileup> { ["K1PIN"] = pile } };
+
+        RemoteStateBuilder.Build(snap, Now, Ctx, "you", null).Pinned[0].Calling.Should().NotBeEmpty();
+    }
+
+    [Fact]
+    public void Build_WatchingMarkedCallWhenFree_CarriesTheMarkAndStaysPastTheRowLimit()
+    {
+        var watching = Enumerable.Range(0, RemoteStateBuilder.MaxRows + 2)
+            .Select(i => Ranked($"K{i}AA", NeedTag.NewCall, false, StationState.InContact, new WatchReason(WatchReasonKind.InContact, "K6XX")))
+            .ToList();
+        var last = watching[^1].Station.Call;
+        var snap = Snap();
+        snap = snap with { Rank = snap.Rank with { Watching = watching }, CallWhenFree = [last] };
+
+        var s = RemoteStateBuilder.Build(snap, Now, Ctx, "you", null);
+
+        s.Watching.Should().HaveCount(RemoteStateBuilder.MaxRows + 1);
+        s.Watching[^1].Call.Should().Be(last);
+        s.Watching[^1].CallWhenFree.Should().BeTrue();
+        s.Watching.Take(RemoteStateBuilder.MaxRows).Should().OnlyContain(w => !w.CallWhenFree);
+    }
+
+    [Theory]
+    [InlineData(Mode.Ft8, true, true, true)]
+    [InlineData(Mode.Ft4, false, true, false)]
+    [InlineData(Mode.Rtty, false, false, false)]
+    [InlineData(Mode.Psk31, false, false, false)]
+    public void Build_AutoCall_OfferedInFt8AndFt4(Mode mode, bool on, bool offered, bool shownOn)
+    {
+        var s = RemoteStateBuilder.Build(Snap() with { Mode = mode, AutoCall = on }, Now, Ctx, "you", null);
+
+        s.CanAutoCall.Should().Be(offered);
+        s.AutoCall.Should().Be(shownOn);
+    }
+
+    [Fact]
+    public void Build_DetailsOfPinnedStation_OffersUnpin()
+    {
+        var d = RemoteStateBuilder.Build(Pinning(), Now, Ctx, "you", "K1PIN").Details!;
+
+        d.Pinned.Should().BeTrue();
+        d.CanPin.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Build_DetailsOfHeardStation_OffersPin()
+    {
+        var d = RemoteStateBuilder.Build(Snap(), Now, Ctx, "you", "VE7XYZ").Details!;
+
+        d.Pinned.Should().BeFalse();
+        d.CanPin.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Build_DetailsOfStationNotHeard_NoPin()
+    {
+        // Only a station heard on this band can be pinned, as on the desk.
+        var d = RemoteStateBuilder.Build(Snap(), Now, Ctx, "you", "VK2ABC").Details!;
+
+        d.CanPin.Should().BeFalse();
+    }
 }

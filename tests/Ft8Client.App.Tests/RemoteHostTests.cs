@@ -50,6 +50,40 @@ public class RemoteHostTests
     });
 
     [Fact]
+    public Task AutoCallAndPin_FromThePhone_ReachTheSessionAndComeBackInTheState() => WithRemoteHost(async (host, http, port) =>
+    {
+        var token = await LoginAsync(http);
+        using var ws = new ClientWebSocket();
+        await ws.ConnectAsync(new Uri($"ws://127.0.0.1:{port}/ws"), TestContext.Current.CancellationToken);
+        await SendAsync(ws, new { type = "hello", token });
+        var state = (await NextAsync(ws, "state")).GetProperty("state");
+        state.GetProperty("canAutoCall").GetBoolean().Should().BeTrue("the station starts in FT8");
+        state.GetProperty("autoCall").GetBoolean().Should().BeFalse();
+        state.GetProperty("pinned").GetArrayLength().Should().Be(0);
+
+        // Auto-call would call stations as K1UTA, the profile in use: refused until the user taps Operate as.
+        await SendAsync(ws, new { type = "autoCall", on = true });
+        (await ReplyAsync(ws)).Should().StartWith("Not done: the station is on K1UTA");
+        host.Session.Snapshot.AutoCall.Should().BeFalse();
+
+        await SendAsync(ws, new { type = "switchProfile" });
+        (await ReplyAsync(ws)).Should().BeNull();
+        await SendAsync(ws, new { type = "autoCall", on = true });
+        (await ReplyAsync(ws)).Should().BeNull();
+        host.Session.Snapshot.AutoCall.Should().BeTrue();
+        (await StateWhereAsync(ws, s => s.GetProperty("autoCall").GetBoolean())).Should().BeTrue();
+
+        await SendAsync(ws, new { type = "autoCall", on = false });
+        (await ReplyAsync(ws)).Should().BeNull();
+        host.Session.Snapshot.AutoCall.Should().BeFalse();
+
+        // Nothing is heard in the test app, so there is nothing to pin, and the phone is told why.
+        await SendAsync(ws, new { type = "pin", call = "ve7xyz", on = true });
+        (await ReplyAsync(ws)).Should().Be("VE7XYZ is not heard on this band, so it cannot be pinned.");
+        host.Session.Snapshot.Followed.Should().BeEmpty();
+    });
+
+    [Fact]
     public Task SwitchProfileForRemoteUser_LinkedProfileHasOwnLicence_TransmitGuardTakesIt() => WithRemoteHost((host, _, _) =>
     {
         host.Settings.Update(s =>
@@ -156,6 +190,17 @@ public class RemoteHostTests
             if (m.GetProperty("type").GetString() == type) return m;
         }
         throw new TimeoutException($"No {type} message");
+    }
+
+    // Waits for a state that passes the check; true when one came.
+    private static async Task<bool> StateWhereAsync(ClientWebSocket ws, Func<JsonElement, bool> check)
+    {
+        for (var i = 0; i < 200; i++)
+        {
+            var m = await ReceiveAsync(ws);
+            if (m.TryGetProperty("state", out var st) && st.ValueKind == JsonValueKind.Object && check(st)) return true;
+        }
+        return false;
     }
 
     // The station's answer to a command: the state sent back with its note (null when it was carried out).

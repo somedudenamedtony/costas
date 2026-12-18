@@ -44,6 +44,103 @@ public class RemoteControlTests
         _target.Calls.Should().Equal("dismiss VE7XYZ");
     }
 
+    [Theory]
+    [InlineData(true, "pin VE7XYZ")]
+    [InlineData(false, "unpin VE7XYZ")]
+    public async Task HandleAsync_Pin_PinsOrUnpinsAndTakesControl(bool on, string expected)
+    {
+        var rc = Make();
+        var note = await rc.HandleAsync("phone", new RemoteCommand("pin", " ve7xyz ", On: on));
+
+        note.Should().BeNull();
+        _target.Calls.Should().Equal(expected);
+        rc.Lease.Holder.Should().Be("phone");
+        _target.ActivityCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task HandleAsync_PinNotHeard_SaysWhy()
+    {
+        _target.FollowAccepted = false;
+
+        var note = await Make().HandleAsync("phone", new RemoteCommand("pin", "ve7xyz", On: true));
+
+        note.Should().Be("VE7XYZ is not heard on this band, so it cannot be pinned.");
+    }
+
+    [Fact]
+    public async Task HandleAsync_PinWhenFull_SaysToUnpinOne()
+    {
+        _target.FollowAccepted = false;
+        _target.Snapshot = new SessionSnapshot { Followed = [.. Enumerable.Range(1, Core.Ranking.FollowList.Max).Select(i => $"K{i}AA")] };
+
+        var note = await Make().HandleAsync("phone", new RemoteCommand("pin", "ve7xyz", On: true));
+
+        note.Should().Be($"You have pinned {Core.Ranking.FollowList.Max} stations already. Unpin one to pin VE7XYZ.");
+    }
+
+    [Fact]
+    public async Task HandleAsync_PinAlreadyPinned_NoComplaint()
+    {
+        // A second tap that arrives after the first has pinned the station is not an error.
+        _target.FollowAccepted = false;
+        _target.Snapshot = new SessionSnapshot { Followed = ["VE7XYZ"] };
+
+        (await Make().HandleAsync("phone", new RemoteCommand("pin", "ve7xyz", On: true))).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task HandleAsync_UnpinNotPinned_NoComplaint()
+    {
+        _target.FollowAccepted = false;
+
+        (await Make().HandleAsync("phone", new RemoteCommand("pin", "ve7xyz", On: false))).Should().BeNull();
+        _target.Calls.Should().Equal("unpin VE7XYZ");
+    }
+
+    [Theory]
+    [InlineData(true, "free VE7XYZ")]
+    [InlineData(false, "notFree VE7XYZ")]
+    public async Task HandleAsync_CallWhenFree_MarksOrCancels(bool on, string expected)
+    {
+        var note = await Make().HandleAsync("phone", new RemoteCommand("callWhenFree", "ve7xyz", On: on));
+
+        note.Should().BeNull();
+        _target.Calls.Should().Equal(expected);
+    }
+
+    [Theory]
+    [InlineData(Mode.Ft8, true, "autoCall")]
+    [InlineData(Mode.Ft4, true, "autoCall")]
+    [InlineData(Mode.Ft8, false, "autoCallOff")]
+    [InlineData(Mode.Rtty, false, "autoCallOff")] // turning it off always works
+    public async Task HandleAsync_AutoCall_TurnsItOnOrOff(Mode mode, bool on, string expected)
+    {
+        _target.Snapshot = new SessionSnapshot { Mode = mode };
+        var rc = Make();
+
+        var note = await rc.HandleAsync("phone", new RemoteCommand("autoCall", On: on));
+
+        note.Should().BeNull();
+        _target.Calls.Should().Equal(expected);
+        rc.Lease.Holder.Should().Be("phone");
+        _target.WatchdogCap.Should().Be(3, "an Auto-call run from the phone stops with the 3-minute phone watchdog");
+    }
+
+    [Theory]
+    [InlineData(Mode.Psk31)]
+    [InlineData(Mode.Rtty)]
+    [InlineData(Mode.Wspr)]
+    public async Task HandleAsync_AutoCallOutsideFt8AndFt4_Refused(Mode mode)
+    {
+        _target.Snapshot = new SessionSnapshot { Mode = mode };
+
+        var note = await Make().HandleAsync("phone", new RemoteCommand("autoCall", On: true));
+
+        note.Should().Be("Auto-call is for FT8 and FT4.");
+        _target.Calls.Should().BeEmpty();
+    }
+
     [Fact]
     public async Task HandleAsync_Ping_DoesNotTakeControlOrCountAsInput()
     {
@@ -74,6 +171,9 @@ public class RemoteControlTests
     [InlineData("transmit")]
     [InlineData("offset")] // An empty offset box sends no hertz.
     [InlineData("call")] // No callsign.
+    [InlineData("pin")] // No callsign, no on or off.
+    [InlineData("callWhenFree")]
+    [InlineData("autoCall")] // No on or off.
     public async Task HandleAsync_NotUnderstood_DoesNotTakeControlOrResetWatchdog(string type)
     {
         var rc = Make();

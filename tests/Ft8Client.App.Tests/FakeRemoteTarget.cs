@@ -40,6 +40,19 @@ internal sealed class FakeRemoteTarget : IRemoteTarget
 
     public void DismissCaller(string call) => Calls.Add("dismiss " + call);
 
+    /// <summary>What <see cref="SetFollowed"/> answers.</summary>
+    public bool FollowAccepted { get; set; } = true;
+
+    public bool SetFollowed(string call, bool on)
+    {
+        Calls.Add((on ? "pin " : "unpin ") + call);
+        return FollowAccepted;
+    }
+
+    public void SetCallWhenFree(string call, bool on) => Calls.Add((on ? "free " : "notFree ") + call);
+
+    public void SetAutoCall(bool on) => Calls.Add(on ? "autoCall" : "autoCallOff");
+
     public void ToggleCq() => Calls.Add("cq");
 
     public void StopCq() => Calls.Add("cqStop");

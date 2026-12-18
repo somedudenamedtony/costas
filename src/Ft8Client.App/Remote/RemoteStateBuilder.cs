@@ -69,6 +69,7 @@ public static class RemoteStateBuilder
         var slotLen = slotted ? ModeInfo.SlotLength(s.Mode) : TimeSpan.Zero;
         var into = slotted ? nowUtc - SlotMath.SlotStart(nowUtc, s.Mode) : TimeSpan.Zero;
         var (meter, meterTip, meterKind) = TxMeterText.Warning(s.TxMeters);
+        var marked = s.CallWhenFree.ToHashSet(StringComparer.Ordinal);
         var summary = s.Summary is null ? null : new SummaryViewModel(s.Summary, s.LogIsEmpty, ModeInfo.IsKeyboard(s.Mode) ? s.Activity : null);
 
         return new RemoteState
@@ -94,6 +95,9 @@ public static class RemoteStateBuilder
             Conversation = [.. s.Conversation.TakeLast(MaxConversation)
                 .Select(l => new RemoteLine(l.Utc.ToString("HH:mm:ss", CultureInfo.InvariantCulture), l.Who, l.Text, l.Mine))],
             Callers = [.. s.Waiting.Select(w => Caller(w, s, inContact))],
+            AutoCall = s.AutoCall,
+            CanAutoCall = slotted,
+            Pinned = [.. s.Rank.Following.Select(f => Pinned(f, s, nowUtc, units, marked, inContact))],
             Line = [.. s.Rank.Line.Take(MaxLine).Select(x => Row(new StationRowViewModel(x, 0, units, nowUtc, log?.LastContactWith(x.Station.Call), band: s.Band), s))],
             Band = s.Band,
             Mode = ModeInfo.Name(s.Mode),
@@ -113,7 +117,10 @@ public static class RemoteStateBuilder
             ShowRepeats = ctx.ShowRepeats,
             Repeats = !ctx.ShowRepeats ? [] : [.. OperateViewModel.RepeatOrder(s.Rank.Worked).Take(MaxRows).Select(x => Repeat(new RepeatRowViewModel(x, log?.LastContactWith(x.Station.Call),
                 log?.ContactsWith(x.Station.Call).Count ?? 0, units, nowUtc), s))],
-            Watching = [.. s.Rank.Watching.Take(MaxRows).Select(x => new WatchRowViewModel(x, nowUtc, units, band: s.Band)).Select(x => new RemoteWatch(x.Call, x.Where, x.Why, x.Reason))],
+            // A station marked Call when free stays listed past the row limit, so its mark can always be seen and cancelled.
+            Watching = [.. s.Rank.Watching.Where((w, i) => i < MaxRows || marked.Contains(w.Station.Call))
+                .Select(x => new WatchRowViewModel(x, nowUtc, units, marked.Contains(x.Station.Call), s.Band))
+                .Select(x => new RemoteWatch(x.Call, x.Where, x.Why, x.Reason, x.CallWhenFree))],
             Signal = Signal(s, nowUtc, ctx, log, band),
             TonightTitle = $"Worked this session · {s.Tonight.Count}",
             Tonight = [.. s.Tonight.OrderByDescending(t => t.TimeUtc).Take(MaxRecent).Select(t => new RemoteTonight(t.Call,
@@ -149,6 +156,15 @@ public static class RemoteStateBuilder
     {
         var best = heard.Take(MaxWsprRows).Where(h => h.DistanceKm is not null).MaxBy(h => h.DistanceKm);
         return best is null ? null : $"{best.Spot.Callsign}{(best.Spot.Grid is { } g ? " " + g : string.Empty)} · {StationText.Distance(best.DistanceKm!.Value, units)}";
+    }
+
+    // A Pinned row, with the same wording as the Operate view's.
+    private static RemotePinned Pinned(RankedStation f, SessionSnapshot s, DateTime nowUtc, DistanceUnit units, HashSet<string> marked, bool inContact)
+    {
+        var x = new FollowRowViewModel(f, nowUtc, units, marked.Contains(f.Station.Call), s.FollowedQuiet.Contains(f.Station.Call, StringComparer.Ordinal),
+            s.Band, s.Pileups.GetValueOrDefault(Callsign.Normalize(f.Station.Call)), inContact ? s.Contact!.DxCall : null);
+        return new RemotePinned(x.Call, x.Where, x.Why, x.Status, x.Db, x.LastHeard, x.ShowCall ? x.CallText : string.Empty,
+            x.CanMarkFree, x.CallWhenFree) { Calling = x.Callers, InContact = x.IsInContact };
     }
 
     // Rows carry the pileup on each station ("3 calling"), as the desk's call-list rows do.
@@ -258,6 +274,8 @@ public static class RemoteStateBuilder
             Past = v.Past,
             Button = button,
             Command = command,
+            Pinned = s.Followed.Any(c => Callsign.EqualsCall(c, call)),
+            CanPin = station is not null || s.Followed.Any(c => Callsign.EqualsCall(c, call)),
         };
     }
 
