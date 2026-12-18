@@ -24,6 +24,7 @@ Blackbox is a proposed project, not an available product. Supported hardware and
 ## Later — expanding capabilities thoughtfully
 
 - **[Expanded capabilities](https://github.com/somedudenamedtony/costas/issues/278):** Validate existing modes and contest workflows, then evaluate community-requested capabilities such as CW. A request on the roadmap is not a commitment to implement it.
+- **[macOS build](https://github.com/somedudenamedtony/costas/issues/302):** A native build for Apple Silicon Macs, alongside Windows and Linux. It will be offered only after it has been checked with a real radio on a Mac; no release timing is set.
 
 ## Get involved
 
