@@ -50,6 +50,7 @@ window.MOCK = {
    history:[12,18,22,30,26,34,38,35,40,31,28,38].map((n,i)=>({startUtc:new Date(Date.now()-(11-i)*300000).toISOString(),stations:n,isCurrent:i===11}))},
  tonightTitle:"Worked this session · 4",
  tonight:[{call:"EA8TL",place:"Canary Is.",band:"20m FT8",need:"",time:"21:41"},{call:"VK3MO",place:"Australia",band:"20m FT8",need:"New on band",time:"21:32"},{call:"JA2AA",place:"Japan",band:"20m FT8",need:"",time:"21:20"},{call:"KL7XX",place:"Alaska",band:"20m FT8",need:"",time:"21:02"}],
+ pinned:[],autoCall:false,canAutoCall:true,
  logged:null,notices:[],profile:null,details:null,wspr:null,
  decodes:[
  {utc:"215845",db:"-14",dt:"0.2",hz:"1210",message:"W7LIT JA1XYZ -14",country:"Japan",kind:"me",sender:"JA1XYZ"},

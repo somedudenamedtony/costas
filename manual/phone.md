@@ -144,9 +144,9 @@ is idle: while it is transmitting, in a contact, or has CQ or Auto-call on, the 
 *Ash switched the station to K1GLV (Home profile).*
 
 Until you have switched, anything that would go out or be logged under the profile in use (Call CQ, calling or
-answering a station, Resend, Log now, the PSK and RTTY macros) is refused with *Tap Operate as K1GLV first*, so
-nobody transmits under someone else's callsign. **Stop**, **Stop CQ**, **Abandon**, Tune, and the band, offset,
-power and radio settings work as for anyone. A click at the desk takes control back but keeps your profile; the
+answering a station, Resend, Log now, Auto-call, Call when free, the PSK and RTTY macros) is refused with *Tap Operate
+as K1GLV first*, so nobody transmits under someone else's callsign. **Stop**, **Stop CQ**, **Stop auto-call**,
+**Abandon**, pins, Tune, and the band, offset, power and radio settings work as for anyone. A click at the desk takes control back but keeps your profile; the
 callsign at the top of the desk window shows whose it is, and the desk operator switches back from there.
 
 Changes take effect when you press **Save**. Passwords are never stored: Costas keeps only a scrambled check value
@@ -200,16 +200,22 @@ The phone's **Operate** tab is a set of tiles built for a small screen rather th
 - **Contact**, across the top: the station, where it is and why you need it, the message going out (or the one you are
   waiting for), the reports, a five-part progress bar labelled CQ, Grid, Report, R-rpt and RR73, the seconds left in
   the slot, and **Resend**, **Log now** and **Abandon**. The tile turns red while you transmit. Tap an underlined step to
-  send it next. With no contact it shows **Call CQ** or **Stop CQ**. In PSK and RTTY **Stop CQ** shows
-  only while the CQ is going out, as on the desk.
+  send it next. With no contact it shows **Call CQ** or **Stop CQ**, and in FT8 and FT4 **Auto-call**, which calls
+  down Next in line one station after another exactly as the desk's [Auto-call](operate.md#auto-call) does. While a run
+  is on the button is filled and reads **Stop auto-call**, and it stays on the tile during each contact. In PSK and RTTY
+  **Stop CQ** shows only while the CQ is going out, as on the desk.
 - **Calling you**: who is answering you, with **Answer** or **Answer next**, and **✕** to leave a caller unanswered
   (as on the desk: nothing is sent, and it comes back only if it calls again after 2 minutes quiet). It turns amber
   when someone is calling.
 - **Hearing you**: how many stations heard you in the last 15 minutes, a small chart of the last hour, and the farthest.
   Tap it for the Signal tab.
 - **Band now**: stations heard, countries, calling CQ, you need, and contacts logged this session. Tap it for the Stations tab.
-- **Next in line**: a compact table with each station's signal, why you need it, how many others are calling it, and
-  **Call**. Tap **Best first** to sort by signal or by call instead; the phone remembers your choice.
+- **Pinned**: the stations you [pinned](operate.md#pinned), in the order you pinned them, whatever they are doing. Each
+  row has **Call**, or **Call when free** while the station is busy (tap again to cancel), and the filled pin that unpins
+  it. The tile shows only while something is pinned.
+- **Next in line**: a compact table with each station's signal, why you need it, how many others are calling it, a pin,
+  and **Call**. Tap the pin to move the station into Pinned; pinning never transmits. Tap **Best first** to sort by
+  signal or by call instead; the phone remembers your choice.
 - **Logged this session**: the count and the last few calls. Tap it for the Log tab.
 
 On the other tabs the slot countdown bar sits under the top bar instead (red while you transmit).
@@ -219,7 +225,7 @@ On the other tabs the slot countdown bar sits under the top bar instead (red whi
 | Tab | What it shows |
 |---|---|
 | **Operate** | The tiles above. In PSK and RTTY the macro keys take the place of Resend and Call CQ, and the last lines of the conversation show in the contact tile ([PSK and RTTY](keyboard-modes.md#away-from-the-desk)) |
-| **Stations** | The band summary (stations heard, countries, calling CQ and you need), **Repeats** (stations already in your log on this band and mode) and **Watching** (needed, but not callable right now, and why) |
+| **Stations** | The band summary (stations heard, countries, calling CQ and you need), **Repeats** (stations already in your log on this band and mode) and **Watching** (needed, but not callable right now, and why, with [Call when free](operate.md#call-when-free)). Every row has a pin |
 | **Decodes** | Band activity, newest first, under a heading for each slot. Messages to you are highlighted, CQs are blue, your own transmissions are grey, and a station you need carries its tag (*New country*). The chips at the top show **All**, **CQ**, **To or from me** or **New for me**, as on the desk, each with its count; the phone remembers your choice. In FT8 and FT4 a CQ line has its own **Call** button |
 | **Signal** | Who hears you, from PSK Reporter: how many stations and countries in the last 15 minutes, the farthest and best reports, the latest reports, and the last hour of distinct receivers in five-minute intervals (the final interval is incomplete) |
 | **Log** | The contacts you made this session |
@@ -241,8 +247,9 @@ desk's own line (the phone cannot pick another one), and takes control, as a ban
 ### On a tablet
 
 On an iPad or other tablet (any screen 760 pixels wide or more) the same address opens a fuller layout, close to the
-desk's Operate view. There are three tabs, **Operate**, **Decodes** and **Radio**. Next in line, Repeats and Watching are tables
-with the desk's columns (Call, Where, Doing now, Signal, Chance, Last heard, Last worked). The contact card shows all
+desk's Operate view. There are three tabs, **Operate**, **Decodes** and **Radio**. Pinned sits above Next in line. Next in line,
+Repeats and Watching are tables with the desk's columns (Call, Where, Doing now, Signal, Chance, Last heard, Last
+worked), each row with a pin. The contact card shows all
 five messages under the strip. In landscape the band summary, your signal and this session's contacts sit in a column on
 the right; in portrait they follow below. Buttons are sized for fingers, station details open in a panel on the
 right, and **HALT TX** sits at the right of the top bar, so it stays on screen on every tab. A phone turned to landscape gets this layout too, with a slimmer top bar so most of the short screen is left for the page. Turning the tablet switches layouts straight away.
@@ -258,6 +265,7 @@ The **Radio** tab also uses the whole width.
 Tap a call anywhere (a row in a list, a line in Decodes, a report) to open what the desk's details strip shows:
 name and location from QRZ, grid, bearing, local time, QSL methods, zones, what it is doing now, a pile-up summary
 and your past contacts with it. When the station can be called, the sheet has a **Call** (or **Answer**) button.
+A station heard on this band also has **Pin to top** (or **Unpin**).
 
 ![Station details on the phone](images/phone-details.png){ width="320" }
 
@@ -274,21 +282,32 @@ them too.
 
 ### Radio tab
 
-The **Radio** tab (on phones and tablets) gathers the controls you would reach for on the radio's front panel:
+The **Radio** tab (on phones and tablets) gathers the controls you would reach for on the radio's front panel. At
+the top, a faceplate strip holds what you change most: band, dial and mode, power and Tune. The other settings sit in
+tiles under it. On a phone everything is one column; on a tablet or a wide window the faceplate runs across the top
+and the tiles flow into two or three columns, so the whole width is used.
 
-![The Radio tab](images/phone-radio.png){ width="320" }
+![The Radio tab on a phone](images/phone-radio.png){ width="320" }
 
-- **Power**: the radio's power setting, the same as the power on the desk's Radio row. Type a power and press
-  **Use**, or step it with **−5** and **+5**. Anything from 1 W up to the radio's maximum is accepted; anything
-  outside that is refused, not rounded. Going up to three quarters of the maximum or more asks first. If the radio
-  has its own minimum (5 W on the FT-710), it keeps that and the phone says what it set.
+![The Radio tab on a tablet in landscape](images/phone-radio-tablet.png)
+
+- **Band**: the band you are on, with **◀** and **▶** to step one band down or up. Tap the band itself for the band
+  sheet with every band, the mode and the Tx offset (the same sheet as tapping the frequency in the top bar).
+  Changing band while you are calling CQ or in a contact asks first, because it ends them. Band changes wait until a
+  transmission ends.
+- **Dial and mode**: the radio's dial frequency, and **FT8**, **FT4** and **WSPR** to change mode on the same band.
+- **Power**: the radio's power setting, the same as the power on the desk's Radio row. Step it with **−5** and **+5**,
+  or tap the number, type a power and press Enter (or tap elsewhere). Anything from 1 W up to the radio's maximum is
+  accepted; anything outside that is refused, not rounded. Going up to three quarters of the maximum or more asks
+  first. If the radio has its own minimum (5 W on the FT-710), it keeps that and the phone says what it set.
 - **Tune**: the same as Tune on the desk. It starts the radio's own antenna tuner, or sends a steady tone for up to
   10 seconds when the radio has none, under all the usual transmit checks (band edges, clock, radio errors). Tap
   **Stop tune** to end it sooner. It waits while you are calling CQ or in a contact. This is the only control on the
   tab that transmits.
 - **Antenna tuner**: puts the radio's tuner in line or bypasses it. Switching it does not start a tune.
 - **Meters**: power out, ALC and SWR, live while you transmit and held from the last transmission afterwards, with
-  the same warnings as the desk.
+  the same warnings as the desk. On this tab the warning line under the top bar hides, since the Meters tile says
+  the same.
 - **Receive**: AF gain (speaker volume), RF gain, preamp, attenuator and AGC.
 - **Noise**: noise blanker and noise reduction. DSP noise reduction can hide weak FT8 signals, so leave it off unless
   the band is noisy.
@@ -334,6 +353,8 @@ While the phone has control:
 - **The Tx watchdog is at most 3 minutes**, whatever it is set to in **Settings › Transmitting**. It counts from your last
   tap. A contact the other station is already answering is finished first, then nothing more is sent until you tap
   **Call** or **Call CQ**.
+- **Halt and a lost link also stop Auto-call** and clear every Call when free mark, as Halt Tx does at the desk. An
+  Auto-call run started from the phone ends when the 3-minute watchdog runs out without a tap.
 
 Keep the page open on the screen while you operate. So that the phone does not lock in the middle of a contact,
 **Keep screen on**, in the **⋯** menu at the top of the page, keeps the screen awake:

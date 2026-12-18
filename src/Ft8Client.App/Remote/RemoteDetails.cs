@@ -66,4 +66,10 @@ public sealed record RemoteDetails
 
     /// <summary>The command the button sends: "call" or "answer" (or "answerAfter" during a contact).</summary>
     public string Command { get; init; } = "call";
+
+    /// <summary>True when it is pinned at the top of the call list.</summary>
+    public bool Pinned { get; init; }
+
+    /// <summary>True when Pin is offered: heard on this band, so it can be pinned (or is pinned and can be unpinned).</summary>
+    public bool CanPin { get; init; }
 }

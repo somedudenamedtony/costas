@@ -34,6 +34,18 @@ public interface IRemoteTarget
     /// <summary>Takes a caller off Calling you without answering it.</summary>
     void DismissCaller(string call);
 
+    /// <summary>
+    /// Pins a station at the top of the call list, or unpins it. Transmits nothing. False when it cannot be pinned (not
+    /// heard on this band, or too many pinned already) or was not pinned.
+    /// </summary>
+    bool SetFollowed(string call, bool on);
+
+    /// <summary>Marks a busy station to be called once its current contact is over, or cancels the mark.</summary>
+    void SetCallWhenFree(string call, bool on);
+
+    /// <summary>Turns Auto-call (calling down Next in line, one station after another) on or off.</summary>
+    void SetAutoCall(bool on);
+
     /// <summary>Starts or stops calling CQ.</summary>
     void ToggleCq();
 

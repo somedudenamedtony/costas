@@ -68,6 +68,15 @@ public sealed record RemoteState
     /// <summary>Stations calling me.</summary>
     public IReadOnlyList<RemoteCaller> Callers { get; init; } = [];
 
+    /// <summary>True while Auto-call is calling down Next in line.</summary>
+    public bool AutoCall { get; init; }
+
+    /// <summary>True when the Auto-call button is offered: FT8 and FT4, as on the desk.</summary>
+    public bool CanAutoCall { get; init; }
+
+    /// <summary>Pinned stations, in the order pinned, above Next in line (issue #259).</summary>
+    public IReadOnlyList<RemotePinned> Pinned { get; init; } = [];
+
     /// <summary>Next in line, best first.</summary>
     public IReadOnlyList<RemoteStation> Line { get; init; } = [];
 
