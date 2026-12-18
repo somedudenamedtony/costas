@@ -162,6 +162,50 @@ const sent = p => p.evaluate(() => window.SENT.filter(m => m.type !== 'ping' && 
   ok(order, 'portrait tablet: contact above the decodes');
   await p.close();
 
+  // iPad mini upright (744 px) and sideways, a 760 px tablet: Next in line, Repeats and Watching all on Operate, and the
+  // table columns size to their contents: nothing cut off, cells don't overlap, every row lines up under its heading.
+  for (const [w, h] of [[744, 1133], [760, 1024], [820, 1180], [1133, 744]]) {
+    p = await page(b, w, h, 'operate');
+    const where = w + 'x' + h;
+    for (const id of ['line', 'repeats', 'watching'])
+      ok(await p.isVisible('#' + id + ' .trow'), where + ': ' + id + ' shows as a table on Operate');
+    const bad = await p.evaluate(() => {
+      const out = [];
+      document.querySelectorAll('.tgrid').forEach(g => {
+        const head = [...g.querySelector('.thead').children].map(c => Math.round(c.getBoundingClientRect().left));
+        g.querySelectorAll('.trow').forEach(r => {
+          const cells = [...r.children];
+          cells.forEach((c, i) => {
+            const b = c.getBoundingClientRect();
+            if (Math.abs(Math.round(b.left) - head[i]) > 1) out.push(r.textContent + ' col ' + i + ' not under its heading');
+            if (c.scrollWidth > c.clientWidth + 1) out.push(c.textContent + ' cut off');
+            [...c.querySelectorAll('*')].forEach(k => { if (k.getBoundingClientRect().right > (cells[i + 1] ? cells[i + 1].getBoundingClientRect().left : 1e9) + 1) out.push(k.textContent + ' runs into the next column'); });
+          });
+          if (r.getBoundingClientRect().right > g.getBoundingClientRect().right + 1) out.push(r.textContent + ' wider than the card');
+        });
+      });
+      return out;
+    });
+    ok(bad.length === 0, where + ': table cells fit their columns ' + bad.join('; '));
+    const clipped = await p.evaluate(() => [...document.querySelectorAll('.trow > *')].filter(c => c.offsetParent && c.scrollWidth > c.clientWidth + 1).map(c => c.textContent));
+    ok(clipped.length === 0, where + ': no table text cut off ' + clipped.join('; '));
+    const worked = await p.evaluate(() => [...document.querySelectorAll('#line .trow, #repeats .trow')].map(r => r.children[6].innerText.replace(/\s+/g, ' ')));
+    ok(worked.includes('2025-03-02 · 20 m') && worked.includes('2026-12-01 · 20 m'), where + ': Last worked shows the whole date and band: ' + worked.join(' | '));
+    ok(p.errs.length === 0, where + ': no page errors ' + p.errs.join('; '));
+    await p.close();
+  }
+
+  // Tablet landscape: the contact card turns red while transmitting, and back when it stops.
+  p = await page(b, 1133, 744, 'operate');
+  ok(!(await p.getAttribute('#contactCard', 'class')).includes('tx'), 'tablet contact card not red while receiving');
+  await p.evaluate(() => { const s = structuredClone(MOCK); s.transmitting = true; s.onAir = "JA1XYZ W7LIT R-09"; push(s); });
+  const bg = await p.evaluate(() => getComputedStyle(document.getElementById('contactCard')).backgroundColor);
+  const red = await p.evaluate(() => { const d = document.createElement('div'); d.style.background = 'var(--red)'; document.body.append(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; });
+  ok(bg === red, 'tablet contact card red while transmitting: ' + bg);
+  await p.evaluate(() => push(MOCK));
+  ok(!(await p.getAttribute('#contactCard', 'class')).includes('tx'), 'and back when transmitting stops');
+  await p.close();
+
   // Phone landscape: compact top bar.
   p = await page(b, 852, 393, 'operate');
   const th = await p.evaluate(() => document.querySelector('.top').offsetHeight);

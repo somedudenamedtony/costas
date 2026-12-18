@@ -246,11 +246,13 @@ desk's own line (the phone cannot pick another one), and takes control, as a ban
 
 ### On a tablet
 
-On an iPad or other tablet (any screen 760 pixels wide or more) the same address opens a fuller layout, close to the
-desk's Operate view. There are three tabs, **Operate**, **Decodes** and **Radio**. Pinned sits above Next in line. Next in line,
-Repeats and Watching are tables with the desk's columns (Call, Where, Doing now, Signal, Chance, Last heard, Last
-worked), each row with a pin. The contact card shows all
-five messages under the strip. In landscape the band summary, your signal and this session's contacts sit in a column on
+On an iPad or other tablet (any screen 700 pixels wide or more, so an iPad mini held upright too) the same address
+opens a fuller layout, close to the desk's Operate view. There are three tabs, **Operate**, **Decodes** and **Radio**.
+Pinned sits above Next in line. Next in line, Repeats and Watching are tables with the desk's columns (Call, Where,
+Doing now, Signal, Chance, Last heard, Last worked), each row with a pin, all on the Operate tab in portrait and
+landscape. The columns size themselves to what is in them, and a long value such as a Last worked date wraps onto a
+second line rather than being cut off. The contact card shows all five messages under the strip and turns red while
+you are transmitting, as the phone's contact tile does. In landscape the band summary, your signal and this session's contacts sit in a column on
 the right; in portrait they follow below. Buttons are sized for fingers, station details open in a panel on the
 right, and **HALT TX** sits at the right of the top bar, so it stays on screen on every tab. A phone turned to landscape gets this layout too, with a slimmer top bar so most of the short screen is left for the page. Turning the tablet switches layouts straight away.
 
