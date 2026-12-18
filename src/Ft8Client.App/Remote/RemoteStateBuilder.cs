@@ -98,6 +98,7 @@ public static class RemoteStateBuilder
             Band = s.Band,
             Mode = ModeInfo.Name(s.Mode),
             Bands = [.. ctx.Bands(s.Mode).Select(b => new RemoteBand(b, BandPlan.Display(b)))],
+            Modes = Modes(s.Mode, ctx),
             CanChangeBand = !s.Transmitting,
             SlotLabel = s.InTransmitSlot(nowUtc) ? "Transmitting" : "Receiving",
             SlotIntoMs = (int)Math.Clamp(into.TotalMilliseconds, 0, slotLen.TotalMilliseconds),
@@ -119,7 +120,7 @@ public static class RemoteStateBuilder
             Tonight = [.. s.Tonight.OrderByDescending(t => t.TimeUtc).Take(MaxRecent).Select(t => new RemoteTonight(t.Call,
                 StationText.Place(ctx.Countries?.Lookup(t.Call), null), $"{BandPlan.Display(t.Band)} {t.ModeKey}", StationText.Need(t.Need, t.Band), OperateViewModel.Hm(t.TimeUtc)))],
             Logged = Logged(s.LastLogged, nowUtc),
-            Decodes = [.. s.RawDecodes.Reverse().Take(MaxDecodes).Select(Decode)],
+            Decodes = Decodes(s),
             Details = viewing is null ? null : Details(viewing, s, nowUtc, ctx, log, inContact),
             Wspr = s.Wspr is { } w ? Wspr(w, s, nowUtc, units) : null,
         };
@@ -166,9 +167,25 @@ public static class RemoteStateBuilder
             x.ChanceReason) { Calling = x.Callers, Fox = x.IsFox };
     }
 
-    private static RemoteDecode Decode(RawDecodeLine l)
+    // The modes the desk's mode menu offers that have frequencies in the table, and always the one in use.
+    private static IReadOnlyList<string> Modes(Mode current, RemoteContext ctx) =>
+        [.. ModeInfo.Operable.Where(m => m == current || ctx.Bands(m).Count > 0).Select(ModeInfo.Name)];
+
+    // Band activity, newest first, each line with what the station list knows about its sender (why I need it), as the
+    // desk's Raw decodes shows it.
+    private static IReadOnlyList<RemoteDecode> Decodes(SessionSnapshot s)
     {
-        var x = new RawLineViewModel(l);
+        var stations = new Dictionary<string, RankedStation>(StringComparer.Ordinal);
+        foreach (var r in s.Rank.Following.Concat(s.Rank.Line).Concat(s.Rank.Watching).Concat(s.Rank.Worked).Concat(s.Rank.CallingMe))
+            stations.TryAdd(r.Station.Call, r);
+        var keyboard = ModeInfo.IsKeyboard(s.Mode);
+        return [.. s.RawDecodes.Reverse().Take(MaxDecodes).Select(l => Decode(l, stations, keyboard, s.Band))];
+    }
+
+    private static RemoteDecode Decode(RawDecodeLine l, Dictionary<string, RankedStation> stations, bool keyboard, string band)
+    {
+        var sender = !l.Transmitted && l.Message.SenderCall is { } c && stations.TryGetValue(c, out var st) ? st : null;
+        var x = new RawLineViewModel(l, sender: sender, keyboard: keyboard, band: band);
         var kind = x.Kind switch
         {
             TextKind.Critical => "me",
@@ -176,7 +193,11 @@ public static class RemoteStateBuilder
             TextKind.Secondary => "tx",
             _ => string.Empty,
         };
-        return new RemoteDecode(x.Utc, x.Db, x.Dt, x.Hz, x.Message, x.Country, kind, l.Transmitted ? null : x.Sender);
+        return new RemoteDecode(x.Utc, x.Db, x.Dt, x.Hz, x.Message, x.Country, kind, l.Transmitted ? null : x.Sender)
+        {
+            Need = x.Need,
+            Needed = sender?.Need.Tag is NeedTag.NewCountry or NeedTag.NewBand or NeedTag.NewGrid,
+        };
     }
 
     // QRZ, PSK Reporter and audio, only when one is not working: the phone has no room for a services panel.

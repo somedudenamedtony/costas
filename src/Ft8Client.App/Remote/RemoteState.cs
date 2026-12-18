@@ -79,6 +79,8 @@ public sealed record RemoteState
 
     /// <summary>Bands for the current mode.</summary>
     public IReadOnlyList<RemoteBand> Bands { get; init; } = [];
+    /// <summary>The modes the phone can switch to ("FT8", "FT4", "PSK31", ...), as in the desk's mode menu.</summary>
+    public IReadOnlyList<string> Modes { get; init; } = [];
 
     /// <summary>False while transmitting, as on the desk.</summary>
     public bool CanChangeBand { get; init; }
