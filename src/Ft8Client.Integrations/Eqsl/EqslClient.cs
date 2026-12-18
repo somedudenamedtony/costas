@@ -110,7 +110,8 @@ public sealed class EqslClient(HttpClient http, Uri? endpoint = null)
         Regex.Replace(WebUtility.HtmlDecode(Regex.Replace(body, "<[^>]*>", " ")), @"\s+", " ").Trim();
 
     /// <summary>
-    /// eQSL's own error sentence ("Error: No such Username/Password found ..."), at most 200 characters, with the
+    /// eQSL's own error sentence ("Error: No such Username/Password found ..."), up to any "Result:" line that follows
+    /// it and at most 200 characters, with the
     /// username, password and QTH nickname blanked in case the reply echoes them. Null when there is none.
     /// </summary>
     internal static string? ServerMessage(string body, string? user, string? password, string? nickname)
@@ -119,7 +120,7 @@ public sealed class EqslClient(HttpClient http, Uri? endpoint = null)
         var secrets = new[] { password, Encoded(password, WebUtility.UrlEncode), Encoded(password, WebUtility.HtmlEncode), user, nickname }
             .Where(v => !string.IsNullOrEmpty(v)).Cast<string>().ToList();
         var text = PlainText(Blank(body, secrets));
-        var match = Regex.Match(Blank(text, secrets), @"\b(?:Error|Warning)\s*:.*|You are not yet logged in.*", RegexOptions.IgnoreCase);
+        var match = Regex.Match(Blank(text, secrets), @"(?:\b(?:Error|Warning)\s*:|You are not yet logged in).*?(?=\s*\bResult\s*:|$)", RegexOptions.IgnoreCase);
         if (!match.Success) return null;
         var said = match.Value.Trim();
         if (said.Length > 200)
@@ -148,17 +149,24 @@ public sealed class EqslClient(HttpClient http, Uri? endpoint = null)
     }
 
     /// <summary>
-    /// Requires a positive single-record acknowledgment; errors take priority over success text. A refusal quotes
-    /// eQSL's own error sentence with the credentials blanked out.
+    /// Requires a positive single-record acknowledgment; errors take priority over success text. eQSL's
+    /// "Bad record: Duplicate" warning means the contact is already in the eQSL log, so it counts as accepted. Any other
+    /// "Bad ..." or "in Future" warning refuses the record itself and is permanent. A refusal quotes eQSL's own sentence
+    /// with the credentials blanked out. Wording from eQSL's ImportADIF.txt (revised 01 March 2026) and live replies.
     /// </summary>
     public static EqslUploadResult ParseResponse(string body, string? user = null, string? password = null, string? nickname = null)
     {
         var text = PlainText(body);
-        var error = text.Contains("Error", StringComparison.OrdinalIgnoreCase);
+        var error = Regex.IsMatch(text, @"\bError\b", RegexOptions.IgnoreCase);
         var added = Regex.IsMatch(text, @"\b1\s+out of\s+1\s+records?\s+added\b", RegexOptions.IgnoreCase);
-        var duplicate = Regex.IsMatch(text, @"\b0\s+out of\s+1\s+records?\s+added\b", RegexOptions.IgnoreCase)
-            && Regex.IsMatch(text, @"\b1\s+duplicate\b", RegexOptions.IgnoreCase);
+        var noneAdded = Regex.IsMatch(text, @"\b0\s+out of\s+1\s+records?\s+added\b", RegexOptions.IgnoreCase);
+        var duplicate = noneAdded && Regex.IsMatch(text, @"\bBad\s+record\s*:\s*Duplicate\b|\b1\s+duplicate\b", RegexOptions.IgnoreCase);
         if (!error && (added || duplicate)) return new(true, null);
+        if (!error && noneAdded && Regex.IsMatch(text, @"\bWarning\s*:.*?(?:\bBad\b|\bin\s+Future\b)", RegexOptions.IgnoreCase))
+        {
+            var warning = ServerMessage(body, user, password, nickname);
+            return new(false, warning is null ? "eQSL refused this contact." : $"eQSL refused this contact: \"{warning}\".", Permanent: true);
+        }
         if (!error) return new(false, "eQSL did not acknowledge the contact; waiting to retry.");
         var said = ServerMessage(body, user, password, nickname);
         if (said is not null) return new(false, $"eQSL said \"{said}\"{Hint(said)}");

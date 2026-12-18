@@ -8,5 +8,8 @@
 
 namespace Ft8Client.Integrations.Eqsl;
 
-/// <summary>Whether eQSL accepted a contact or it should be retried.</summary>
-public sealed record EqslUploadResult(bool Accepted, string? Error);
+/// <summary>
+/// Whether eQSL accepted a contact. A refusal is <paramref name="Permanent"/> when eQSL turned down the record itself
+/// (bad date, call, mode or band): sending the same record again cannot succeed, so it is not retried.
+/// </summary>
+public sealed record EqslUploadResult(bool Accepted, string? Error, bool Permanent = false);
