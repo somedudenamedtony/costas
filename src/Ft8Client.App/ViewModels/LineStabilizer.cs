@@ -65,6 +65,22 @@ public sealed class LineStabilizer<T>(Func<DateTime> now) where T : class
         if (Pending is not null && !_pointerOver && now() - _lastClick >= ClickHold) Apply(Pending);
     }
 
+    /// <summary>
+    /// Changes the list on screen at once, even while it is held, and a waiting list the same way: for a change the
+    /// operator just asked for on the row it affects, such as pinning a station out of the list.
+    /// </summary>
+    public void Edit(Func<T, T> change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        var pending = Pending is null ? null : change(Pending);
+        if (Applied is not null)
+        {
+            Applied = change(Applied);
+            AppliedChanged?.Invoke(Applied);
+        }
+        Pending = pending;
+    }
+
     /// <summary>The pill was clicked: apply now.</summary>
     public void ApplyPending()
     {

@@ -17,12 +17,13 @@ public static class RadioNames
     /// <summary>Longest name allowed.</summary>
     public const int MaxLength = 32;
 
-    // Names Windows keeps for devices; a folder with one of these names cannot be made or opened.
+    // Names Windows keeps for devices; a folder with one of these names cannot be made or opened, and on Windows 10
+    // neither can one where such a name is followed by a dot and more ("COM1.9700").
     private static readonly string[] Reserved =
     [
         "CON", "PRN", "AUX", "NUL",
-        "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
-        "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+        "COM0", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+        "LPT0", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
     ];
 
     /// <summary>
@@ -36,7 +37,8 @@ public static class RadioNames
         if (name[0] is ' ' or '.' || name[^1] is ' ' or '.') return RadioNameProblem.Edges;
         foreach (var c in name)
             if (!(char.IsAsciiLetterOrDigit(c) || c is ' ' or '-' or '_' or '.')) return RadioNameProblem.Characters;
-        if (Reserved.Contains(name, StringComparer.OrdinalIgnoreCase)) return RadioNameProblem.Reserved;
+        var stem = name.Split('.')[0].TrimEnd(' ');
+        if (Reserved.Contains(stem, StringComparer.OrdinalIgnoreCase)) return RadioNameProblem.Reserved;
         return null;
     }
 
