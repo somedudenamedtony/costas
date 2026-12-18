@@ -73,8 +73,6 @@ public sealed partial class SetupViewModel : ObservableObject
         _missingOutput = Output is null && audio.OutputId is not null ? (audio.OutputId, audio.OutputName) : null;
         AudioMissingText = MissingText(_missingInput?.Name, _missingOutput?.Name);
         LogbookKey = host.Secrets.Get(SecretNames.QrzLogbookKey(s.Profile.Id)) ?? string.Empty;
-        QrzUser = host.Secrets.Get(SecretNames.QrzUsername) ?? string.Empty;
-        QrzPassword = host.Secrets.Get(SecretNames.QrzPassword) ?? string.Empty;
         UploadSpots = s.PskReporter.UploadSpots;
         _ = LoadModelsAsync(s.Profile.Rig.Model);
         Track("setup_opened", "first_time", s.SetupComplete ? "no" : "yes");
@@ -748,13 +746,7 @@ public sealed partial class SetupViewModel : ObservableObject
     [ObservableProperty]
     public partial string LogbookKey { get; set; }
 
-    /// <summary>QRZ username, for callsign lookups.</summary>
-    [ObservableProperty]
-    public partial string QrzUser { get; set; }
 
-    /// <summary>QRZ password, for callsign lookups.</summary>
-    [ObservableProperty]
-    public partial string QrzPassword { get; set; }
 
     /// <summary>Upload my reception spots to PSK Reporter.</summary>
     [ObservableProperty]
@@ -1237,19 +1229,6 @@ public sealed partial class SetupViewModel : ObservableObject
         Message = ok ? Loc.T("Key works. ") + msg : msg;
     }
 
-    /// <summary>Tests the QRZ username and password used for callsign lookups.</summary>
-    [RelayCommand]
-    private async Task TestLookupAsync()
-    {
-        if (string.IsNullOrWhiteSpace(QrzUser) || string.IsNullOrEmpty(QrzPassword))
-        {
-            Message = Loc.T("Enter your QRZ username and password first.");
-            return;
-        }
-        var (_, msg) = await _host.Qrz.TestLookupAsync(QrzUser.Trim(), QrzPassword, CancellationToken.None);
-        Message = msg;
-    }
-
     /// <summary>Opens the QRZ Logbook, where the API key is shown.</summary>
     [RelayCommand]
     private static void OpenQrz() => Services.Browser.Open(Services.Browser.QrzLogbook);
@@ -1295,13 +1274,10 @@ public sealed partial class SetupViewModel : ObservableObject
             s.Appearance.Units = UnitsKm ? "km" : "miles";
             SaveDevices(s);
             s.PskReporter.UploadSpots = UploadSpots;
-            s.Qrz.LookupEnabled = !string.IsNullOrWhiteSpace(QrzUser) && !string.IsNullOrEmpty(QrzPassword);
             s.SetupComplete = true;
         });
         var id = _host.Settings.Current.Profile.Id;
         SetOrDelete(SecretNames.QrzLogbookKey(id), LogbookKey.Trim());
-        SetOrDelete(SecretNames.QrzUsername, QrzUser.Trim());
-        SetOrDelete(SecretNames.QrzPassword, QrzPassword);
         _host.RebuildLogIndex();
         await _host.ReopenDevicesAsync();
         // The rest of setup is saved; stay on this page with the reason so the key can be cleared or skipped.
@@ -1326,7 +1302,7 @@ public sealed partial class SetupViewModel : ObservableObject
             ["radio"] = RadioKind,
             ["tone_confirmed"] = ToneConfirmed ? "yes" : "no",
             ["qrz_logbook"] = string.IsNullOrWhiteSpace(LogbookKey) ? "off" : "on",
-            ["qrz_lookup"] = string.IsNullOrWhiteSpace(QrzUser) ? "off" : "on",
+            ["qrz_lookup"] = _host.Qrz.EffectiveSource() == CallsignLookupOptions.Qrz ? "on" : "off",
         });
         StopMonitor();
         Close?.Invoke();

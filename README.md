@@ -143,6 +143,6 @@ runs the WSJT-X decoder.
 - Transmit encoder ported from [ft8_lib](https://github.com/kgoba/ft8_lib) by Kārlis Goba, MIT.
 - Country file `cty.dat` by Jim Reisert AD1C, [country-files.com](https://www.country-files.com/).
 - Reception reports from [PSK Reporter](https://pskreporter.info/) (Philip Gladstone, N1DQ) and its MQTT feed by
-  M0LTE. Logbook and lookups by [QRZ.com](https://www.qrz.com/).
+  M0LTE. Logbook and optional lookups by [QRZ.com](https://www.qrz.com/); free callsign lookups by [callook.info](https://callook.info) and [HamQTH.com](https://www.hamqth.com).
 
 Costas is developed by Tony Shepherd, W7LIT. The code namespace is `Ft8Client`, from before the app was named.

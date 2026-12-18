@@ -209,7 +209,7 @@ public sealed class StationDetailsViewModel
             Dxpedition = Core.Dxpeditions.DxpeditionText.Details(dxpedition, nowUtc),
             Spotted = Core.Cluster.ClusterText.Details(spot, nowUtc),
             Zones = Join(" · ", q?.CqZone is { } cq ? $"CQ {cq}" : null, q?.ItuZone is { } itu ? $"ITU {itu}" : null),
-            LookupNote = q is null && name is null ? Loc.T("No QRZ details yet. They appear here when QRZ lookups are set up.") : string.Empty,
+            LookupNote = q is null && name is null ? Loc.T("No callsign details yet. US calls are looked up free; for other countries, add a free HamQTH login in Settings › Callsign lookup.") : string.Empty,
             QrzUrl = "https://www.qrz.com/db/" + Uri.EscapeDataString(call),
             PhotoUrl = q?.ImageUrl,
             Past = (log?.ContactsWith(call) ?? []).OrderByDescending(c => c.DateUtc)

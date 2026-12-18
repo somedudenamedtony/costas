@@ -181,15 +181,49 @@ Source: https://www.qrz.com/XML/current_spec.html (confirmed).
 - Fields read: `call`, `fname`, `name`, `nickname`, `addr2`, `state`, `county`, `country`, `grid`, `lat`, `lon`, `dxcc`, `class`, `TimeZone`, `GMTOffset`, `DST`, `image`, `qslmgr`, `lotw`, `eqsl`, `mqsl`, `cqzone`, `ituzone` (names checked against the current spec, 2026-10-11). The spec documents `lotw`/`eqsl`/`mqsl` as `0/1` but its sample shows `Y`; both are accepted. The street address, email and birth year are not read.
 - Every station heard is first filled in from `callsign_cache` (a local read); only calls with no fresh cache entry are queued for QRZ.
 - This uses the QRZ username and password, which are separate from the logbook key. Both optional.
+- QRZ lookups need a paid QRZ XML Logbook Data subscription. A login whose `<SubExp>` is `non-subscriber`, or a session
+  error that mentions a subscription or "not authorized", is a "needs subscription" failure, not a refused login:
+  the Lookups light says so in plain words and lookups go on through the free lookup (section 4a) for an hour, or
+  until the QRZ login changes or a Test in Settings passes.
 
 **Why two QRZ credentials.** QRZ runs two separate services with separate sign-ins, and neither accepts the other's:
 
 | Credential | Service | What the app does with it |
 | --- | --- | --- |
 | Logbook API key (per logbook, from the logbook's settings page) | Logbook API, `logbook.qrz.com/api` | Reads the operator's own logbook (worked and confirmed, for need tiers and log totals) and uploads new contacts. It identifies one logbook, not a QRZ user, and cannot look up other callsigns |
-| QRZ username and password | XML callsign data, `xmldata.qrz.com` | Logs in for a session key, then looks up other stations: name, city, state, grid. The contact subline, the station details strip, the US-state column and the name, QTH and state fields of logged contacts come from here. QRZ only answers lookups for a signed-in user; a QRZ XML subscription gives the full record, a free account gets fewer fields |
+| QRZ username and password | XML callsign data, `xmldata.qrz.com` | Logs in for a session key, then looks up other stations, only with a paid QRZ XML subscription |
 
-Either can be left out. Without the API key there is no worked-before data or upload; without the login, names and locations stay blank and stations are placed by the country file alone. Lookups are on exactly when both a username and a password are stored.
+## 4a. Callsign lookup source (owner decision 2026-12-17)
+
+Lookups are free by default and need no setup. Settings › Callsign lookup picks the source (`lookup.source` in
+settings: `free`, `qrz` or `off`). Until the operator picks one, a station that has a QRZ username and password saved
+(and the older `qrz.lookupEnabled` on) keeps QRZ; every other station gets `free`. Changing the source or a lookup login
+forgets remembered misses (`callsign_cache` rows with `found=0`) and this run's answers, so calls are asked again.
+Replayed recordings (`--simulate`) and tests never use the free lookup.
+
+- **Free**: US calls (the home call has an FCC shape: K, N or W prefix or AA to AL, one digit, one to three letters,
+  which covers KP4/KH6/KL7) go to callook.info. Other calls go to HamQTH when a HamQTH login is saved; without one they
+  are not looked up (and not cached as misses). A US call callook.info does not know, or any US call while callook.info
+  is down, is tried on HamQTH when that login is saved.
+- **callook.info** (https://callook.info/api_reference.php, read 2026-12-17): `GET https://callook.info/<CALL>/json`, no
+  key, "publicly available and free to use however you wish". `status` is `VALID`, `INVALID` (a miss) or `UPDATING`
+  (the daily FCC load, a few minutes around 11:00 ET: a failed lookup, not a miss). The FCC name is `LAST, FIRST M`
+  in capitals and is shown as `First M Last` for a person; a club's name is kept as given. City and state come from
+  `address.line2` (`NEWINGTON, CT 06111`), the grid and lat/lon from `location` (geocoded from the address), the class
+  from `current.operClass`. An old call of a licensee who has a new one answers with the new call's record: when
+  `current.callsign` differs from the call asked, it is a miss. The country is left to the country file.
+- **HamQTH** (https://www.hamqth.com/developers, API v2, read 2026-12-17): needs a free account. Either an API key
+  (`hqk_` + 64 hex, from Apps and API keys in HamQTH settings), sent as `Authorization: Bearer`, or the HamQTH callsign
+  and password, posted as JSON to `POST /api/v2/login` for a token valid `expiresIn` seconds (3600), renewed a minute
+  early and once on a 401. `GET /api/v2/callbook/<CALL>?appname=Costas`: 200 the record, 404 a miss, 401 a refused
+  login or revoked key, 429 logins paused after wrong passwords (`Retry-After`), 503 down. A portable call finds the
+  home record. Fields read: `callsign`, `nick`, `name`, `qth`, `country`, `dxcc`, `cq`, `itu`, `utcOffset`,
+  `location.lat/lon/grid`, `region.usState/usCounty`, `qsl.via/lotw/eqsl/direct/bureau`, `picture` (https only).
+  HamQTH asks programs to say where users can see it that data comes from HamQTH.com: the Callsign lookup page, the
+  About box and the manual do.
+- A refused HamQTH login pauses HamQTH only (US calls go on through callook.info). A refused QRZ login pauses lookups
+  (Lookups light Down). Unreachable, timeouts and other errors are Degraded and retried as for QRZ above.
+- The Lookups light (`ServiceNames.Lookup`) carries lookup health; the QRZ light is the logbook only.
 
 ## 5. PSK Reporter: who hears me (live feed)
 

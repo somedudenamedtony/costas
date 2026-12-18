@@ -57,6 +57,9 @@ public sealed class FakeQrzServer : HttpMessageHandler
     /// <summary>When set, every XML lookup answers with this session error (a lookup limit, a lapsed subscription).</summary>
     public string? LookupError { get; set; }
 
+    /// <summary>The XML login belongs to an account with no XML subscription (<c>SubExp</c> says "non-subscriber").</summary>
+    public bool NonSubscriber { get; set; }
+
     /// <summary>Number of XML logins performed.</summary>
     public int XmlLogins { get; private set; }
 
@@ -215,7 +218,8 @@ public sealed class FakeQrzServer : HttpMessageHandler
             if (q["username"] != XmlLogin.User || q.GetValueOrDefault("password") != XmlLogin.Password)
                 return head + "<Session><Error>Username/password incorrect</Error></Session></QRZDatabase>";
             XmlLogins++;
-            return head + $"<Session><Key>key{_session}</Key><Count>1</Count></Session></QRZDatabase>";
+            var sub = NonSubscriber ? "<SubExp>non-subscriber</SubExp>" : "<SubExp>Wed Jan 1 12:34:03 2031</SubExp>";
+            return head + $"<Session><Key>key{_session}</Key><Count>1</Count>{sub}</Session></QRZDatabase>";
         }
         if (q.GetValueOrDefault("s") != $"key{_session}")
             return head + "<Session><Error>Session Timeout</Error></Session></QRZDatabase>";

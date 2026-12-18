@@ -18,7 +18,7 @@ The left side has a card for each award:
 | Card | What it counts |
 | --- | --- |
 | **DXCC** | Countries (DXCC entities) on any band. The award needs 100 confirmed |
-| **WAS** | The 50 US states. Alaska and Hawaii count, though they are separate DXCC countries. A contact counts for a state only when the state is in your log (QRZ lookups and most ADIF files fill it in) |
+| **WAS** | The 50 US states. Alaska and Hawaii count, though they are separate DXCC countries. A contact counts for a state only when the state is in your log (callsign lookups and most ADIF files fill it in) |
 | **WAZ** | The 40 CQ zones. The zone comes from the station's callsign prefix, so a station operating away from home can be counted in the wrong zone |
 | **VUCC** | Grid squares (the first four characters) on 6 m. The award needs 100 confirmed |
 

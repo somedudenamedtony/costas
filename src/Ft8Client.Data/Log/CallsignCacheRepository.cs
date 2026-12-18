@@ -11,7 +11,7 @@ using Ft8Client.Data.Database;
 
 namespace Ft8Client.Data.Log;
 
-/// <summary>QRZ lookup cache: hits kept 30 days, misses 7 days.</summary>
+/// <summary>Callsign lookup cache (QRZ, HamQTH, callook.info): hits kept 30 days, misses 7 days.</summary>
 public sealed class CallsignCacheRepository(SqliteDatabase db)
 {
     /// <summary>How long a found entry is fresh.</summary>
@@ -38,6 +38,16 @@ public sealed class CallsignCacheRepository(SqliteDatabase db)
         using var c = db.Open();
         return c.Query<CallsignCacheEntry>("SELECT * FROM callsign_cache WHERE found=1 AND call IN @list", new { list })
             .Where(e => nowUtc - e.FetchedUtc <= HitAge).ToList();
+    }
+
+    /// <summary>
+    /// Forgets every remembered miss, so those calls are asked about again (after the lookup source or its login changed: a
+    /// call one service did not know may be in another). Found entries stay.
+    /// </summary>
+    public int DeleteMisses()
+    {
+        using var c = db.Open();
+        return c.Execute("DELETE FROM callsign_cache WHERE found=0");
     }
 
     /// <summary>Stores an entry.</summary>

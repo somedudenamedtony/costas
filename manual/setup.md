@@ -243,17 +243,18 @@ Transmitting is blocked while the clock is off by more than 2 seconds (the limit
 
 ![Setup step 6: QRZ and PSK Reporter](images/setup-6-qrz.png)
 
-All optional. QRZ has two separate services with two separate sign-ins:
+All optional.
 
 - **QRZ logbook API key**: lets Costas read what you have worked and confirmed (so it knows what you need), and
   upload new contacts. Find it on qrz.com: open your Logbook, then its **Settings**, and copy the **API access key**.
   Press **Test key**.
-- **QRZ username and password**: used only for callsign lookups (name, city, state, grid of other stations). The API
-  key cannot do lookups. Full details need a QRZ XML subscription; without one QRZ returns fewer fields. Press
-  **Test login**.
 - **Upload the stations I hear to PSK Reporter**: shares your reception reports with other operators.
 
-Your key and password are stored in Windows Credential Manager, never in a settings file or log.
+Callsign lookups (the name and town of the stations you work) are free and need no setup here. To look up calls from
+outside the US too, add a free HamQTH login later in [Settings › Callsign lookup](settings.md#callsign-lookup). QRZ
+members with a paid QRZ XML subscription can pick QRZ there.
+
+Your key is stored in Windows Credential Manager, never in a settings file or log.
 
 Press **Finish**. If a logbook key was given, the first sync with QRZ starts and shows a progress count.
 

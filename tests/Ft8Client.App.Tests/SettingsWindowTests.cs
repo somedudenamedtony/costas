@@ -71,6 +71,7 @@ public class SettingsWindowTests
                     headers[SettingsViewModel.KeyboardPage].Should().Be("PSK and RTTY");
                     headers[SettingsViewModel.WhoToCallPage].Should().Be("Who to call");
                     headers[SettingsViewModel.MobilePage].Should().Be("Mobile connection");
+                    headers[SettingsViewModel.LookupPage].Should().Be("Callsign lookup");
 
                     // Every visible page is in the sidebar once, under a group heading.
                     var visible = pages.Items.OfType<TabItem>().Where(t => t.IsVisible).Select(t => (string)t.Header!);
@@ -85,6 +86,11 @@ public class SettingsWindowTests
                     var lotw = ((TabItem)pages.SelectedItem!).GetLogicalDescendants().OfType<Expander>()
                         .Single(e => e.GetLogicalDescendants().OfType<TextBlock>().Any(t => t.Text == "LoTW"));
                     lotw.IsExpanded.Should().BeTrue();
+
+                    // The lookup choices are found by what people call them.
+                    search.Text = "hamqth";
+                    nav.Children.OfType<Button>().Should().NotBeEmpty().And.Subject.First().RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    ((TabItem)pages.SelectedItem!).Header.Should().Be("Callsign lookup");
 
                     search.Text = "zzz no such setting";
                     nav.Children.OfType<Button>().Should().BeEmpty();

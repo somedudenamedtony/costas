@@ -23,6 +23,9 @@ public static class ServiceNames
     /// <summary>QRZ.</summary>
     public const string Qrz = "qrz";
 
+    /// <summary>Callsign lookups (free, HamQTH or QRZ).</summary>
+    public const string Lookup = "lookup";
+
     /// <summary>LoTW.</summary>
     public const string Lotw = "lotw";
 

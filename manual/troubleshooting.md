@@ -237,7 +237,10 @@ Costas does not know your log yet. Add your QRZ logbook API key in [Settings ›
 | Problem | Fix |
 | --- | --- |
 | *The QRZ logbook key was refused* | Copy the API key again from your QRZ Logbook's Settings. It belongs to one logbook; check it is the logbook for your current callsign |
-| Names and locations never appear | Lookups need your QRZ **username and password**, not the API key. Full details need a QRZ XML subscription |
+| Names and locations never appear | US calls are looked up free. For other countries add a free HamQTH login in [Settings › Callsign lookup](settings.md#callsign-lookup). Check that lookups are not set to **Off** |
+| *QRZ accepted the login, but this account has no QRZ XML subscription* | QRZ lookups need a paid QRZ XML Logbook Data subscription; the logbook API key does not include it. Costas uses the free lookup meanwhile. Pick **Free lookup** in Settings › Callsign lookup, or subscribe at QRZ |
+| *QRZ refused the username or password* | Use your qrz.com sign-in name and password (not the API key). If they are right, the account most likely has no QRZ XML subscription |
+| *HamQTH refused the callsign or password* | Check them on hamqth.com, or use an API key from HamQTH's *Apps and API keys* instead. US calls are still looked up meanwhile |
 | *Upload failed · Retry* | Click **Retry** in Worked this session. *Waiting to upload · retrying* means Costas is still retrying by itself |
 | *QRZ refused the contact* | Diagnostics shows the reason QRZ gave. A contact already in your QRZ logbook is one common cause |
 

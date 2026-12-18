@@ -50,7 +50,7 @@ If something does not work, see [Troubleshooting](troubleshooting.md).
 | An HF radio with USB audio (or a sound card interface) | Tested design target: Icom IC-7300 over one USB cable |
 | CAT control (optional) | Lets Costas set the frequency and key the radio. Without it, use audio and VOX only |
 | An accurate PC clock | Within about one second of UTC. Costas checks it for you |
-| A QRZ.com account (optional) | For your worked/confirmed history, uploads and name lookups |
+| A QRZ.com account (optional) | For your worked/confirmed history and uploads. Name lookups are free without it; QRZ lookups need a paid QRZ XML subscription |
 
 ## Status
 

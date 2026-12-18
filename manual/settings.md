@@ -307,16 +307,16 @@ Costas keeps copies of your log.
 
 ### QRZ
 
-QRZ has two services, each with its own sign-in. Both are optional.
+The QRZ logbook, free and optional. Looking up other stations is on its own page,
+[Callsign lookup](#callsign-lookup).
 
 - **Logbook API key**: opens your logbook only, for what you have worked and confirmed and for uploading contacts.
   Find it in your QRZ Logbook's Settings. **Test key** checks it. **Open the QRZ Logbook** goes to qrz.com.
 - **Sync**: **Read my logbook and upload new contacts**, **Upload each contact as soon as it is logged**, and
   **Check for changes every** 15 minutes.
-- **Callsign lookups**: your QRZ username and password, for the name, city and state of other stations. **Test
-  login** checks them. Leave both blank to turn lookups off.
 
-The key and password are kept in Windows Credential Manager.
+The key is kept in Windows Credential Manager. It cannot look up other stations' names: that needs a paid QRZ XML
+subscription (see below).
 
 ### LoTW
 
@@ -437,6 +437,38 @@ Nothing to set: Costas keeps copies of your log on its own. This section shows:
 - **ADIF log copy**: the file names (one per station callsign) and when they were last written. If a write failed it
   says why and when Costas tries again. See [ADIF copy of the log](log.md#adif-copy).
 - **Daily copies**: the newest daily copy of the database. In simulation none are taken, as the picture above shows.
+
+## Callsign lookup {#callsign-lookup}
+
+![Settings: Callsign lookup](images/settings-callsign-lookup.png){ width="900" }
+
+Costas looks up the stations you select or work, to show their name, town and grid square and to fill them in on the
+contacts you log. **Look up calls with** picks where those details come from:
+
+| Choice | What it needs | What you get |
+| --- | --- | --- |
+| **Free lookup (recommended)** | Nothing. It is the default | US calls from [callook.info](https://callook.info), which reads the FCC licence database: name, town, state, licence class and grid. Calls from other countries are looked up too once you add a free HamQTH login |
+| **QRZ (needs a paid QRZ XML subscription)** | A QRZ username and password **and** a paid QRZ XML Logbook Data subscription | QRZ's full record for every country |
+| **Off** | | No lookups. Countries still come from the country file |
+
+- **HamQTH (free account)**: optional, for the free lookup. Make a free account at
+  [hamqth.com](https://www.hamqth.com/register), then enter your HamQTH callsign and password, or an API key made under
+  *Apps and API keys* in your HamQTH settings (leave the callsign blank then). **Test login** checks it. With it, calls
+  from every country are looked up, and a US call that callook.info does not know is tried on HamQTH. Data provided by
+  HamQTH.com.
+- **QRZ XML subscription**: your QRZ username and password, used only when QRZ is picked. **Test login** checks them.
+
+!!! note "QRZ lookups need a paid subscription"
+    QRZ callsign lookups only work with a paid **QRZ XML Logbook Data** subscription. A free QRZ account, and the
+    logbook API key on the Logbooks page, cannot look up callsigns. If your QRZ account has no subscription, Test
+    login says so, and while operating Costas tells you in the **Lookups** light and uses the free lookup instead.
+
+If you used QRZ lookups before this page existed, Costas keeps using QRZ with the login you saved. Everyone else starts
+on the free lookup. Passwords and keys are kept in Windows Credential Manager.
+
+The **Lookups** light in the top bar appears once lookups have run. It turns amber when a service is down (Costas
+retries later and keeps what it already knows) or when HamQTH refused the login (US calls carry on), and red when QRZ
+refused the login.
 
 ## PSK Reporter
 
