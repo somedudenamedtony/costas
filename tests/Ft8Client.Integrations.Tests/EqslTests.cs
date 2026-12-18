@@ -7,6 +7,7 @@
 // see the GNU General Public License in LICENSE for details.
 
 using System.Net;
+using Ft8Client.Core.Services;
 using Ft8Client.Core.Time;
 using Ft8Client.Data.Adif;
 using Ft8Client.Data.Database;
@@ -22,7 +23,10 @@ public sealed class EqslTests
 
     [Theory]
     [InlineData("<html><body>1 out of 1 records added</body></html>", true)]
+    [InlineData(AddedReply, true)]
+    [InlineData(DuplicateReply, true)]
     [InlineData("0 out of 1 records added. 1 duplicate", true)]
+    [InlineData("Error: No match on eQSL_User/eQSL_Pswd<BR>Warning: Bad record: Duplicate<BR>Result: 0 out of 1 records added", false)]
     [InlineData("0 out of 1 records added", false)]
     [InlineData("Error: Invalid password. 1 out of 1 records added", false)]
     [InlineData("<html>Sign in to eQSL</html>", false)]
@@ -30,6 +34,173 @@ public sealed class EqslTests
     public void ParseResponse_AcknowledgmentRequired_RejectsUnknownReplies(string body, bool accepted)
     {
         EqslClient.ParseResponse(body).Accepted.Should().Be(accepted);
+    }
+
+    // Live replies from https://www.eqsl.cc/qslcard/ImportADIF.cfm (TEST-SWL account, 2026-12-18), a first upload then
+    // the same record again.
+    private const string AddedReply = """
+        <!-- Reply form eQSL.cc ADIF Real-time Interface -->
+        <HTML>
+        <HEAD></HEAD>
+        <BODY>
+          Result: 1 out of 1 records added<BR>
+          Information: From: TEST-SWL To: WB4WXX Date: 20261217 Time: 1200 Band: 20M Mode: FT8 RST: -05<BR>
+        </CENTER>
+        </BODY>
+        </HTML>
+        """;
+
+    private const string DuplicateReply = """
+        <!-- Reply form eQSL.cc ADIF Real-time Interface -->
+        <HTML>
+        <HEAD></HEAD>
+        <BODY>
+        Warning: Y=2026 M=12 D=17 WB4WXX 20M FT8 Bad record: Duplicate<BR>
+          Result: 0 out of 1 records added<BR>
+        </CENTER>
+        </BODY>
+        </HTML>
+        """;
+
+    private static string Refused(string warning) => $"""
+        <!-- Reply form eQSL.cc ADIF Real-time Interface -->
+        <HTML><BODY>
+        {warning}<BR>
+          Result: 0 out of 1 records added<BR>
+        </BODY></HTML>
+        """;
+
+    [Fact]
+    public void ParseResponse_Duplicate_AcceptedWithoutError()
+    {
+        var result = EqslClient.ParseResponse(DuplicateReply, "W7LIT", "secret", "");
+        result.Should().Be(new EqslUploadResult(true, null));
+    }
+
+    [Theory]
+    [InlineData("Warning: Y=2026 M=12 D=17 WB4WXX 20M Bad Mode: FT9")]
+    [InlineData("Warning: Y=2026 M=12 D=17 WB4WXX Bad Band/Freq: 21M")]
+    [InlineData("Warning: Bad QSO Date: 20261399")]
+    [InlineData("Warning: Y=2026 M=12 D=17 Bad Callsign:")]
+    [InlineData("Warning: QSO Date/Time in Future: Y=2027 M=01 D=01 Time: 1200")]
+    public void ParseResponse_RecordRefused_PermanentAndQuotesWarningOnly(string warning)
+    {
+        var result = EqslClient.ParseResponse(Refused(warning), "W7LIT", "secret", "");
+        result.Accepted.Should().BeFalse();
+        result.Permanent.Should().BeTrue();
+        result.Error.Should().Be($"eQSL refused this contact: \"{warning}\".");
+    }
+
+    [Theory]
+    [InlineData("Error: The system is down until 0400 UTC<BR>Result: 0 out of 1 records added")]
+    [InlineData("Error: No match on eQSL_User/eQSL_Pswd for date 20261217 12:00")]
+    [InlineData("Error: Multiple accounts match eQSL_User/eQSL_Pswd<BR>Warning: Bad Mode: FT9<BR>Result: 0 out of 1 records added")]
+    [InlineData("Result: 0 out of 1 records added")]
+    [InlineData("Caution: ProgramID or Logger not found<BR>Result: 0 out of 1 records added")]
+    [InlineData("<html>Sign in to eQSL</html>")]
+    public void ParseResponse_AccountOrServerProblem_RetriedNotPermanent(string body)
+    {
+        var result = EqslClient.ParseResponse(body, "W7LIT", "secret", "");
+        result.Accepted.Should().BeFalse();
+        result.Permanent.Should().BeFalse();
+    }
+
+    [Fact]
+    public void ParseResponse_ErrorBeforeResult_QuotesErrorOnly()
+    {
+        var result = EqslClient.ParseResponse("Error: The system is down until 0400 UTC<BR>  Result: 0 out of 1 records added<BR>");
+        result.Error.Should().Be("eQSL said \"Error: The system is down until 0400 UTC\".");
+    }
+
+    [Fact]
+    public async Task Queue_DuplicateAfterLostReply_MarksUploadedAndStopsRetrying()
+    {
+        // The first upload reached eQSL but its reply was lost (timeout), so every later try is a duplicate. That used to
+        // read as "did not acknowledge" and retried forever, holding the eQSL light on "waiting to retry".
+        var db = SqliteDatabase.InMemory(out var keepAlive);
+        using var connection = keepAlive;
+        var qsos = new QsoRepository(db);
+        var queue = new UploadQueueRepository(db);
+        var clock = new ManualClock(Now);
+        var id = qsos.Insert(Contact("home", "W7LIT"));
+        queue.Enqueue(id, "eqsl", Now);
+        var calls = 0;
+        using var handler = new Handler((_, ct) =>
+        {
+            calls++;
+            if (calls == 1) return Task.FromCanceled<HttpResponseMessage>(new CancellationToken(true));
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(DuplicateReply) });
+        });
+        using var http = HttpFactory.Create("W7LIT", handler);
+        var worker = new EqslUploadService(new EqslClient(http), qsos, queue, clock, (wait, _) => { clock.Advance(wait); return Task.CompletedTask; });
+        (await worker.ProcessDueAsync("home", "W7LIT", "W7LIT", "secret", "", TestContext.Current.CancellationToken)).Should().Be(0);
+        qsos.Get(id)!.EqslUploadState.Should().Be(UploadState.Queued);
+        worker.Status.Health.Should().Be(ServiceHealth.Degraded);
+
+        clock.Advance(TimeSpan.FromMinutes(10));
+        (await worker.ProcessDueAsync("home", "W7LIT", "W7LIT", "secret", "", TestContext.Current.CancellationToken)).Should().Be(1);
+        var q = qsos.Get(id)!;
+        q.EqslUploadState.Should().Be(UploadState.Uploaded);
+        q.EqslUploadError.Should().BeNull();
+        queue.All().Should().BeEmpty();
+        worker.Status.Health.Should().Be(ServiceHealth.Ok);
+        calls.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task Queue_RecordRefused_FailsThatContactAndCarriesOnWithTheNext()
+    {
+        var db = SqliteDatabase.InMemory(out var keepAlive);
+        using var connection = keepAlive;
+        var qsos = new QsoRepository(db);
+        var queue = new UploadQueueRepository(db);
+        var clock = new ManualClock(Now);
+        var bad = qsos.Insert(Contact("home", "W7LIT", "K2BAD"));
+        var good = qsos.Insert(Contact("home", "W7LIT", "K3GUD"));
+        queue.Enqueue(bad, "eqsl", Now);
+        queue.Enqueue(good, "eqsl", Now);
+        var sent = new List<string>();
+        using var handler = new Handler(async (request, ct) =>
+        {
+            var body = WebUtility.UrlDecode(await request.Content!.ReadAsStringAsync(ct));
+            var reply = body.Contains("K2BAD", StringComparison.Ordinal) ? Refused("Warning: Y=2026 M=01 D=04 K2BAD 20M Bad Mode: FT8X") : AddedReply;
+            sent.Add(body.Contains("K2BAD", StringComparison.Ordinal) ? "K2BAD" : "K3GUD");
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(reply) };
+        });
+        using var http = HttpFactory.Create("W7LIT", handler);
+        var worker = new EqslUploadService(new EqslClient(http), qsos, queue, clock, (wait, _) => { clock.Advance(wait); return Task.CompletedTask; });
+        (await worker.ProcessDueAsync("home", "W7LIT", "W7LIT", "secret", "", TestContext.Current.CancellationToken)).Should().Be(1);
+        sent.Should().Equal("K2BAD", "K3GUD");
+        qsos.Get(bad)!.EqslUploadState.Should().Be(UploadState.Failed);
+        qsos.Get(bad)!.EqslUploadError.Should().Be("eQSL refused this contact: \"Warning: Y=2026 M=01 D=04 K2BAD 20M Bad Mode: FT8X\".");
+        qsos.Get(good)!.EqslUploadState.Should().Be(UploadState.Uploaded);
+        queue.All().Should().BeEmpty();
+        worker.Status.Health.Should().Be(ServiceHealth.Ok);
+
+        // Nothing is left to retry: a later pass sends nothing.
+        clock.Advance(TimeSpan.FromHours(1));
+        (await worker.ProcessDueAsync("home", "W7LIT", "W7LIT", "secret", "", TestContext.Current.CancellationToken)).Should().Be(0);
+        sent.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task Queue_RecordRefusedLast_StatusNamesTheContactButStaysOk()
+    {
+        var db = SqliteDatabase.InMemory(out var keepAlive);
+        using var connection = keepAlive;
+        var qsos = new QsoRepository(db);
+        var queue = new UploadQueueRepository(db);
+        var clock = new ManualClock(Now);
+        var id = qsos.Insert(Contact("home", "W7LIT"));
+        queue.Enqueue(id, "eqsl", Now);
+        using var handler = new Handler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        { Content = new StringContent(Refused("Warning: QSO Date/Time in Future: Y=2026 M=01 D=04 Time: 0300")) }));
+        using var http = HttpFactory.Create("W7LIT", handler);
+        var worker = new EqslUploadService(new EqslClient(http), qsos, queue, clock);
+        (await worker.ProcessDueAsync("home", "W7LIT", "W7LIT", "secret", "", TestContext.Current.CancellationToken)).Should().Be(0);
+        worker.Status.Health.Should().Be(ServiceHealth.Ok);
+        worker.Status.Message.Should().StartWith("K1ABC: eQSL refused this contact");
+        queue.All().Should().BeEmpty();
     }
 
     [Fact]
@@ -339,9 +510,9 @@ public sealed class EqslTests
         qsos.Get(id)!.EqslConfirmed.Should().BeTrue();
     }
 
-    private static QsoRecord Contact(string profile, string station) => new()
+    private static QsoRecord Contact(string profile, string station, string call = "K1ABC") => new()
     {
-        ProfileId = profile, StationCallsign = station, Call = "K1ABC", Band = "20m", Mode = "FT8", QsoDateOn = Now,
+        ProfileId = profile, StationCallsign = station, Call = call, Band = "20m", Mode = "FT8", QsoDateOn = Now,
     };
 
     private sealed class Handler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send) : HttpMessageHandler

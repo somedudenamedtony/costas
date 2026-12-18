@@ -307,7 +307,9 @@ current callsign and location from your eQSL account. Credentials stay in the sy
 available. Each station profile has its own account settings.
 
 Enable **Upload each new contact** for automatic uploads. Contacts queue locally and retry after failures,
-even after restarting Costas. The Log view shows eQSL delivery independently of QRZ.
+even after restarting Costas. The Log view shows eQSL delivery independently of QRZ. A contact eQSL already has
+(it calls it a duplicate) counts as uploaded. A contact eQSL turns down for its date, callsign, mode or band is not
+retried: the Log shows it as failed with eQSL's own reason.
 
 Enable **Read my eQSL inbox** to fetch incoming cards hourly. **Sync inbox now / test login** reads the inbox
 with the values entered on this page, even before saving them. A sync stores incoming cards and confirms a

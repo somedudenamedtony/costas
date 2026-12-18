@@ -232,9 +232,13 @@ Other notes from M2:
 
 ### eQSL API verification outstanding
 
-Uploads, inbox downloads and confirmation matching are implemented with synthetic test responses.
-Still to verify against a real account: QTH selection and upload/duplicate acknowledgment wording at
-`https://www.eqsl.cc/qslcard/ImportADIF.cfm`.
+Upload replies, confirmed 2026-12-18 from eQSL's `https://www.eqsl.cc/qslcard/ImportADIF.txt` (revised 01 March 2026)
+and live uploads to eQSL's TEST-SWL account: a new record answers "Result: 1 out of 1 records added"; the same record
+again answers "Warning: Y=2026 M=12 D=17 WB4WXX 20M FT8 Bad record: Duplicate" and "Result: 0 out of 1 records
+added". Costas had expected the words "1 duplicate", which eQSL never sends, so a contact whose first upload reached
+eQSL but whose reply was lost was retried every 5 minutes for good (one of Tony's contacts had 4,512 attempts), and the
+eQSL light sat on "waiting to retry". A duplicate now counts as uploaded; other "Bad ..." and "in Future" warnings
+refuse the record itself and are not retried. Still to verify against a real account: QTH nickname selection.
 
 Inbox download, confirmed 2026-10-31 from eQSL's `https://www.eqsl.cc/qslcard/DownloadInBox.txt` (revised 12 Oct 2025)
 and live replies with a wrong password: `DownloadInBox.cfm` accepts `UserName`, `Password` and `QTHNickname` as POST

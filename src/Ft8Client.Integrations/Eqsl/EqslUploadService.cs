@@ -48,6 +48,14 @@ public sealed class EqslUploadService(EqslClient client, QsoRepository qsos, Upl
                 Status = new(ServiceHealth.Ok, "Uploaded to eQSL", clock.UtcNow);
                 done++;
             }
+            else if (result.Permanent)
+            {
+                // eQSL turned down this record (bad date, call, mode or band). Sending it again cannot succeed, and keeping
+                // it queued held the eQSL light on "waiting to retry" for good. The reason stays on the log row.
+                qsos.SetEqslUploadState(q.Id, UploadState.Failed, result.Error);
+                queue.Remove(item.Id);
+                Status = new(ServiceHealth.Ok, $"{q.Call}: {result.Error}", clock.UtcNow);
+            }
             else
             {
                 qsos.SetEqslUploadState(q.Id, UploadState.Queued, result.Error);
