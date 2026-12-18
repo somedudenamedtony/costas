@@ -173,6 +173,8 @@ public sealed class FlexAccessoryServiceTests : IAsyncDisposable
         service.Changed += () => Interlocked.Increment(ref changes);
         await WaitUntil(() => service.Current.Amplifier is not null && service.Current.Tuner is not null);
         AccessoryPanel.From(service.Current, service.CanChange).BarText.Should().Be("Amp: Standby  Tuner: Operate");
+        // The first report may have been raised before the handler was attached; count only the four changes below.
+        Interlocked.Exchange(ref changes, 0);
 
         (await service.SetAmpOperateAsync(true)).Should().BeNull();
         await WaitUntil(() => service.Current.Amplifier!.Operate);
@@ -194,7 +196,9 @@ public sealed class FlexAccessoryServiceTests : IAsyncDisposable
 
         _radio.Commands.Should().Equal("sub amplifier all", "amplifier set 0x18E5F0AA operate=1", "tgxl set handle=0x2C01D3B4 bypass=1",
             "tgxl set handle=0x2C01D3B4 mode=0", "amplifier set 0x18E5F0AA operate=0");
-        changes.Should().BeGreaterThanOrEqualTo(5, "each change reported by the radio reaches the bottom bar");
+        // Current reads the client's state before the client raises Changed, so wait for the last event to land.
+        await WaitUntil(() => Volatile.Read(ref changes) >= 4);
+        Volatile.Read(ref changes).Should().BeGreaterThanOrEqualTo(4, "each change reported by the radio reaches the bottom bar");
     }
 
     [Fact]
