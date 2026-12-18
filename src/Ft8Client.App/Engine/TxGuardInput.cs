@@ -15,4 +15,8 @@ namespace Ft8Client.App.Engine;
 /// <param name="ClockBlockSeconds">Block above this offset.</param>
 /// <param name="RigFault">A rig fault not yet cleared, if any.</param>
 /// <param name="AudioReady">An output device is open.</param>
-public sealed record TxGuardInput(string Band, long DialHz, double? ClockOffsetSeconds, double ClockBlockSeconds, string? RigFault, bool AudioReady);
+public sealed record TxGuardInput(string Band, long DialHz, double? ClockOffsetSeconds, double ClockBlockSeconds, string? RigFault, bool AudioReady)
+{
+    /// <summary>How an FT8 or FT4 message goes out split: <see cref="Ft8Client.Data.Settings.SplitOperations"/> None, Rig or Fake It.</summary>
+    public string SplitOperation { get; init; } = Ft8Client.Data.Settings.SplitOperations.None;
+}

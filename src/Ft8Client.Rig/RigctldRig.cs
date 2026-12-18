@@ -659,6 +659,16 @@ public sealed class RigctldRig : IRig
         }
     }
 
+    /// <inheritdoc />
+    public Task SetSplitModeAsync(string mode, CancellationToken ct)
+    {
+        // A mode is one word of letters (PKTUSB, USB, ...): anything else would split the command.
+        if (string.IsNullOrEmpty(mode) || !mode.All(char.IsAsciiLetterOrDigit))
+            throw new RigException($"The radio reported a mode Costas cannot pass back to it: \"{mode}\".");
+        // 0 keeps the radio's own passband for that mode.
+        return Run(c => c.SetAsync($"X {mode} 0", ct), ct);
+    }
+
     /// <summary>How long start-up waits for rigctld when it is also switching the radio on.</summary>
     public static TimeSpan PowerOnWait { get; } = TimeSpan.FromSeconds(30);
 

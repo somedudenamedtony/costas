@@ -2521,5 +2521,21 @@
  "✓ The output device opens and plays. The transmit test checks that the audio reaches the radio.": "✓ Het uitvoerapparaat opent en speelt. De zendtest controleert of de audio bij de radio aankomt.",
  "✗ The output device could not be opened: {0}": "✗ Het uitvoerapparaat kon niet worden geopend: {0}",
  "✗ The output device opened but did not play. Another program may be using it exclusively.": "✗ Het uitvoerapparaat ging open maar speelde niet. Misschien gebruikt een ander programma het exclusief.",
- "✗ The output stopped: {0}": "✗ De uitvoer stopte: {0}"
+ "✗ The output stopped: {0}": "✗ De uitvoer stopte: {0}",
+ "Fake It": "Fake It",
+ "None": "Geen",
+ "Rig": "Transceiver",
+ "Split operation": "Splitbedrijf",
+ "Split operation requires CAT. Select None for VOX.": "Splitbedrijf vereist CAT. Kies Geen voor VOX.",
+ "Split frequency changed after keying. Transmission cancelled.": "Splitfrequentie gewijzigd na inschakelen van PTT. Uitzending geannuleerd.",
+ "FT8 and FT4 only. Rig sends on the radio's second VFO, set to the same mode as the first; Fake It moves the dial for each transmission and puts it back. Either way the audio stays between 1500 and 2000 Hz and the signal goes out where you put it. Both need CAT. Leave split off on the radio: Costas turns it on itself.": "Alleen FT8 en FT4. „Transceiver” zendt op de tweede VFO van de radio, in dezelfde modus als de eerste; „Fake It” verzet de afstemming voor elke uitzending en zet hem daarna terug. In beide gevallen blijft de audio tussen 1500 en 2000 Hz en gaat het signaal uit waar u het neerzette. Beide hebben CAT nodig. Laat split op de radio uit: Costas zet het zelf aan.",
+ "Costas could not turn split off or put the dial back ({0}). Check the radio's split and dial before transmitting again.": "Costas kon split niet uitzetten of de afstemming niet terugzetten ({0}). Controleer split en afstemming op de radio voordat u weer zendt.",
+ "DXLab Commander cannot set the transmit VFO's mode, so Costas does not use Rig split with it. Choose Fake It in Settings > Transmitting > Split operation.": "DXLab Commander kan de modus van de zend-VFO niet instellen, dus gebruikt Costas er geen split via de transceiver mee. Kies „Fake It” in Instellingen > Zendt > Splitbedrijf.",
+ "Not sent: split could not be set up ({0}).": "Niet verzonden: split kon niet worden ingesteld ({0}).",
+ "Not sent: the dial moved to {0} MHz after the message was prepared.": "Niet verzonden: de afstemming is naar {0} MHz verzet nadat het bericht was voorbereid.",
+ "Not sent: the radio did not say which mode it is in, so the transmit VFO cannot be set to match.": "Niet verzonden: de radio meldde niet in welke modus hij staat, dus de zend-VFO kan niet gelijk worden gezet.",
+ "Not sent: the radio is already in split. Turn split off on the radio: Costas turns it on for each transmission itself.": "Niet verzonden: de radio staat al in split. Zet split op de radio uit: Costas zet het voor elke uitzending zelf aan.",
+ "Not sent: the radio is already transmitting, so split cannot be set up.": "Niet verzonden: de radio zendt al, dus split kan niet worden ingesteld.",
+ "it was turned off again before transmitting": "het werd vóór het zenden weer uitgezet",
+ "the radio did not answer in time": "de radio antwoordde niet op tijd"
 }

@@ -78,5 +78,9 @@ public sealed class VoxRig(long frequencyHz) : IRig
     public Task SetSplitAsync(bool on, long txHz, CancellationToken ct) => Task.CompletedTask;
 
     /// <inheritdoc />
+    public Task SetSplitModeAsync(string mode, CancellationToken ct) =>
+        throw new NotSupportedException("A VOX setup has no CAT, so it cannot set the transmit VFO's mode.");
+
+    /// <inheritdoc />
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 }

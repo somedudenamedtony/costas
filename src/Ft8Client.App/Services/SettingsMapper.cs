@@ -87,6 +87,7 @@ public static class SettingsMapper
             ContestSinceUtc = s.Operating.ContestSinceUtc ?? DateTime.MinValue,
             CqParity = s.Operating.CqParity == "odd" ? SlotParity.Odd : SlotParity.Even,
             FixedTxOffsetHz = fixedOffset,
+            SplitOperation = s.Operating.SplitOperation,
             ClockBlockSeconds = s.Operating.ClockBlockSeconds,
             LateStartLimit = TimeSpan.FromMilliseconds(s.Operating.LateStartLimitMs),
             CommandStartLimit = TimeSpan.FromMilliseconds(Math.Clamp(s.Operating.CommandStartLimitMs, 0, MaxCommandStartLimitMs)),

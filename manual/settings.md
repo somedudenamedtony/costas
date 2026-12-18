@@ -131,8 +131,40 @@ Call CQ.
 | **Stop transmitting when the SWR stays at 3.0 or above** | on | While Costas sends, it reads the radio's SWR meter twice a second. Two readings in a row at 3.0 or more stop the transmission (as Halt Tx does) and the bottom bar says why. Tune is never stopped, so the radio's tuner can work. Needs a radio that reports SWR over CAT |
 | **Watchdog** | 6 minutes | Transmitting stops if you have not touched the app for this long. A contact the other station is answering is finished first |
 | **Where to transmit** | | Set by the **US licence class** on the Station page: Costas keeps to that class's data segments, or only to the band limits for *Not US*. This replaces the *US data segments only* switch of earlier versions |
+| **Split operation** | None | How FT8 and FT4 reach a transmit offset far from the middle of the passband: *None*, *Rig* or *Fake It*, as in WSJT-X. See [Split operation](#split-operation) |
 | **Clock limit** | 2.0 seconds | Transmitting is blocked when the PC clock is off by more than this |
 | **Clock correction** | on | When the PC clock is off, Costas times its slots, transmissions and log entries from internet time instead, checked every 15 minutes. The PC clock itself is not changed. Offsets over a minute are not corrected: set the Windows clock and time zone instead |
+
+### Split operation {#split-operation}
+
+Many radios' transmit filters roll off below about 300 Hz and above about 2500 Hz, so a signal sent at a low or high
+transmit offset can come out weak or distorted. Split operation moves the radio's transmit dial in 500 Hz steps so
+the audio Costas sends always lies between 1500 and 2000 Hz. Your signal still goes out at exactly the frequency the
+transmit offset shows (dial plus offset), so the band-edge and licence checks are unchanged. It applies to FT8 and FT4
+only; PSK, RTTY, WSPR and Tune are never sent split.
+
+| Choice | What happens |
+| --- | --- |
+| **None** | No split: the audio goes out at the transmit offset on the receive dial. |
+| **Rig** | Costas uses the radio's own split. When a message is prepared, a second or more before its slot, Costas checks the radio (not transmitting, not already in split, still on the dial the message was made for), turns split on, puts the second VFO (VFO B) on the transmit dial and sets it to the same mode as the receive VFO, so it never transmits in whatever mode VFO B was last left in. After the transmission it turns split off again. |
+| **Fake It** | Costas moves the dial itself. The radio is checked when the message is prepared; just before PTT the dial moves to the transmit dial, and once PTT is released it goes back. Receive is not disturbed: the dial moves only while transmitting. |
+
+Because the checks and the Rig setup happen ahead of the slot, the radio is keyed as promptly as without split: Rig
+sends nothing extra at PTT time and Fake It sends one command.
+
+Leave split **off** on the radio: Costas turns it on itself for each transmission. Nothing is sent, and the bottom bar
+says why, when:
+
+- the radio is already in split, or is already transmitting;
+- the dial moved after the message was prepared;
+- the radio refuses a command, or does not answer in time. For Rig split that includes a radio whose driver cannot set
+  the second VFO's mode: choose **Fake It** instead.
+
+If Costas cannot turn split off or put the dial back afterwards, it says so, and the next transmission of any kind
+(including Tune, PSK and RTTY) first tries again. Nothing is keyed until that works, so nothing goes out on the wrong VFO.
+
+Split needs CAT control: a **VOX** setup refuses both choices. **DXLab Commander** cannot set the second VFO's mode for
+Costas, so it refuses *Rig*; *Fake It* works with it.
 
 ## Contacts
 

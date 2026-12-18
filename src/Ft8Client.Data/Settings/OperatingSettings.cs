@@ -11,6 +11,9 @@ namespace Ft8Client.Data.Settings;
 /// <summary>Operating choices.</summary>
 public sealed class OperatingSettings
 {
+    /// <summary>FT split operation: None, Rig or Fake It.</summary>
+    public string SplitOperation { get; set; } = SplitOperations.None;
+
     /// <summary>Current band.</summary>
     public string Band { get; set; } = "20m";
 

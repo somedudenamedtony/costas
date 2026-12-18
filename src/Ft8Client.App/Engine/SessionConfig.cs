@@ -18,6 +18,9 @@ namespace Ft8Client.App.Engine;
 /// <summary>Operating configuration of a session, taken from settings.</summary>
 public sealed record SessionConfig
 {
+    /// <summary>How FT8 and FT4 go out split: <see cref="Ft8Client.Data.Settings.SplitOperations"/> None, Rig or Fake It.</summary>
+    public string SplitOperation { get; init; } = Ft8Client.Data.Settings.SplitOperations.None;
+
     /// <summary>My call.</summary>
     public string MyCall { get; init; } = string.Empty;
 

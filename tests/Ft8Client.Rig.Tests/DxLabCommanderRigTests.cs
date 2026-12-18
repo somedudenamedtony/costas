@@ -100,6 +100,19 @@ public sealed class DxLabCommanderRigTests
     }
 
     [Fact]
+    public async Task SetSplitModeAsync_Commander_RefusedWithoutSending()
+    {
+        await using var c = new FakeCommander();
+        await using var rig = await Connect(c);
+        var before = c.Commands.Count;
+
+        await rig.Invoking(r => r.SetSplitModeAsync("PKTUSB", TestContext.Current.CancellationToken))
+            .Should().ThrowAsync<NotSupportedException>().WithMessage("*Fake It*");
+
+        c.Commands.Should().HaveCount(before);
+    }
+
+    [Fact]
     public async Task SetSplitAsync_OnThenOff_SendsQsxSplitThenSplitOff()
     {
         await using var c = new FakeCommander();

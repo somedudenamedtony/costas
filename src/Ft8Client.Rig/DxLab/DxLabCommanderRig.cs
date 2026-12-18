@@ -187,6 +187,14 @@ public sealed class DxLabCommanderRig : IRig
         : CommandAsync(CommanderProtocol.Command("CmdSplit", ("1", "off")), ct);
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Commander's split command has no way to set the transmit VFO's mode that Costas can confirm, so Rig split is refused
+    /// on Commander rather than risk transmitting in the wrong mode. Fake It works.
+    /// </remarks>
+    public Task SetSplitModeAsync(string mode, CancellationToken ct) =>
+        throw new NotSupportedException("DXLab Commander cannot set the transmit VFO's mode for Costas. Choose Fake It split instead.");
+
+    /// <inheritdoc />
     public async Task<bool?> ReadPttAsync(CancellationToken ct)
     {
         try

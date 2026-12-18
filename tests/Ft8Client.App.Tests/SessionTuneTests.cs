@@ -13,6 +13,7 @@ using Ft8Client.Core;
 using Ft8Client.Core.Decoding;
 using Ft8Client.Core.Time;
 using Ft8Client.Data.Reference;
+using Ft8Client.Data.Settings;
 using Ft8Client.Rig;
 
 namespace Ft8Client.App.Tests;
@@ -49,6 +50,22 @@ public class SessionTuneTests
         _tx = new Transmitter(_rig, new NullAudioOutput { Now = () => _clock.UtcNow }, _clock, freqs);
         _session = new Session(new SessionConfig { MyCall = "W7LIT", MyGrid = "DN40", Band = "20m", Mode = Mode.Ft8 }, new NoDecoder(),
             new NoAudio(), _tx, _clock, ReferenceData.LoadCountries(), freqs);
+    }
+
+    [Fact]
+    public void SetDial_FakeItTransmitDialWhileKeyed_SessionKeepsTheReceiveDial()
+    {
+        _session.SetDial(14_074_000);
+        var guard = new TxGuardInput("20m", 14_074_000, 0, 2, null, true) { SplitOperation = SplitOperations.FakeIt };
+        var tx = _tx.Prepare(new(_clock.UtcNow, "CQ W7LIT DN40", null, null), Mode.Ft8, 500, guard, out var why);
+        why.Should().BeNull();
+        _tx.BeginLate(tx!, TimeSpan.Zero).Should().BeTrue();
+        _rig.Ptt.Should().BeTrue();
+
+        _session.SetDial(14_073_000); // the radio poll reads the dial Fake It moved to
+
+        _session.Snapshot.DialHz.Should().Be(14_074_000);
+        _tx.Transmitting.Should().BeTrue("the transmit dial is not the operator moving the dial");
     }
 
     [Fact]
