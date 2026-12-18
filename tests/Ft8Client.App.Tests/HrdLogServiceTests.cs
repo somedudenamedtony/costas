@@ -120,10 +120,19 @@ public sealed class HrdLogServiceTests : IDisposable
 
         public async ValueTask DisposeAsync()
         {
-            // Stop wakes the accept loop; the listener is closed only after the loop has ended.
+            // Stop wakes the accept loop and gives the port back; the listener is closed only after the loop has ended.
             _listener.Stop();
             await _loop;
-            _listener.Close();
+            try
+            {
+                _listener.Close();
+            }
+            catch (HttpListenerException)
+            {
+                // On Linux, Close after Stop looks the port up again to remove its prefix, and fails with "Address
+                // already in use" when a test running alongside has meanwhile been given that port. Stop has already
+                // released everything this fake held.
+            }
         }
     }
 
