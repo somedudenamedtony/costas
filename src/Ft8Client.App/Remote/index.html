@@ -198,6 +198,19 @@ body.wsprmode [data-pane=dash]{display:none!important}
 .hero .msgs{margin-top:8px}
 .hero.live{border:1.5px solid var(--accent)}
 .hero.tx{background:var(--red);border-color:var(--red);color:#fff}
+/* The tablet's contact card while transmitting: red like the phone's tile, the message boxes and buttons readable on it. */
+#contactCard.tx{background:var(--red);border-color:var(--red);color:#fff}
+#contactCard.tx .s,#contactCard.tx .k,#contactCard.tx .where,#contactCard.tx .sub{color:#fff;opacity:.9}
+#contactCard.tx .lbl,#contactCard.tx .reports{color:#fff;opacity:.9}
+#contactCard.tx .st{border-color:#fff;color:#fff}#contactCard.tx .st.done{background:rgba(255,255,255,.3);border-color:transparent;color:#fff}
+#contactCard.tx .st.sending{background:#fff;border-color:#fff;color:var(--red)}
+#contactCard.tx .steps .bar{background:rgba(255,255,255,.5)}
+#contactCard.tx .tag{background:rgba(255,255,255,.22);color:#fff}
+#contactCard.tx .msg{background:transparent;border-color:rgba(255,255,255,.5);color:#fff}
+#contactCard.tx .msg .s{color:#fff}
+#contactCard.tx .msg.sending{background:#fff;color:var(--red);border-color:#fff}#contactCard.tx .msg.sending .s{color:var(--red)}
+#contactCard.tx .btns button:not(.red){background:rgba(255,255,255,.2);color:#fff;border-color:rgba(255,255,255,.5)}
+#contactCard.tx .btns button.red{background:#fff;color:var(--red)}
 .hero.tx .k,.hero.tx .where,.hero.tx .reps,.hero.tx .sub,.hero.tx .seglab,.hero.tx .s{color:#fff;opacity:.9}
 .hero.tx .seglab .cur{color:#fff;opacity:1}
 .hero.tx .seg i{background:rgba(255,255,255,.3)}.hero.tx .seg i.done,.hero.tx .seg i.sending{background:#fff}.hero.tx .seg i.sending{opacity:.65}
@@ -272,7 +285,7 @@ body.dashon #onair{display:none!important}
 .rad .flow{display:block}
 .rad .flow .t{break-inside:avoid;margin-bottom:12px}
 body.radtab #meter{display:none!important}
-@media (min-width:760px){
+@media (min-width:700px){
   .rad .face{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   .rad .flow{columns:2;column-gap:12px}
 }
@@ -319,26 +332,29 @@ button.more{flex:none;min-width:34px;min-height:28px;padding:0 8px;font-size:18p
 .glance .t.gone{display:none}
 [data-pane=glance]{order:-1}
 
-/* Tablet: the desk's Operate layout, sized for fingers. Portrait gets one wide column with table rows; landscape adds
-   the desk's right-hand column. */
-@media (min-width:760px){
+/* Tablet: the desk's Operate layout, sized for fingers. Portrait (from 700 px, so an iPad mini held upright gets it)
+   gets one wide column with table rows; landscape adds the desk's right-hand column. */
+@media (min-width:700px){
   html,body{font-size:16px}
   .top{padding:calc(14px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right)) 12px calc(24px + env(safe-area-inset-left))}
   .tabs{padding:10px 24px 0}.tabs button{flex:0 0 auto;padding:10px 22px;font-size:15px}
   .tabs button[data-phone]{display:none}
   main{padding:14px 24px 28px}
   button{min-height:44px;padding:10px 16px}
-  .thead,.trow{display:grid;grid-template-columns:minmax(104px,1.1fr) 1.7fr 1.3fr 58px 1.6fr 1fr 1fr 144px;gap:0 10px;align-items:center}
+  /* The table's columns size to what is in them, the same for every row: each row is a subgrid of .tgrid. Text wraps
+     rather than being cut off, so every column shows all of its value. */
+  .tgrid{display:grid;grid-template-columns:auto auto auto max-content auto max-content auto max-content;column-gap:12px}
+  .tgrid.wide2{grid-template-columns:auto auto auto max-content}
+  .tgrid > .thead,.tgrid > .trow{grid-column:1 / -1;display:grid;grid-template-columns:subgrid;align-items:center}
   .thead{font-size:12px;color:var(--mut);padding:6px 0;border-bottom:1px solid var(--line)}
   .trow{padding:8px 0;border-top:1px solid var(--line);min-height:56px;font-size:14px}
   .trow:nth-of-type(2){border-top:0}
   .trow .cl{cursor:pointer;min-width:0}.trow .cl b{font-size:17px;display:block}
-  .trow .cell{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .trow .cell.wrap{white-space:normal}
+  .trow .cell{min-width:0}
+  .tgrid .trow .cl{min-width:auto}.tgrid .trow .cl .tag{white-space:nowrap}
+  .trow .cell.one{white-space:nowrap}
   .trow button{width:100%}
   .trow .acts2{max-width:none}.trow button.pin{width:34px}
-  .trow.wide2{grid-template-columns:minmax(120px,1.2fr) 2fr 3fr 176px}
-  .thead.wide2{grid-template-columns:minmax(120px,1.2fr) 2fr 3fr 176px}
   .msgs.five{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
   .msgs.five .msg{margin:0}
   .msgs.five .msg .m{font-size:13px;overflow-wrap:anywhere}
@@ -360,7 +376,7 @@ button.more{flex:none;min-width:34px;min-height:28px;padding:0 8px;font-size:18p
   .halt.top-halt{display:block;grid-column:2;grid-row:1 / span 3;width:170px;padding:0;font-size:18px;min-height:60px;border-radius:12px}
   .note,.logged{left:auto;right:24px;bottom:24px;width:420px}
 }
-@media (min-width:760px) and (max-height:500px){
+@media (min-width:700px) and (max-height:500px){
   html,body{font-size:15px}
   .top{padding:calc(6px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 6px calc(16px + env(safe-area-inset-left));font-size:12px}
   .top .freq{font-size:18px;margin-top:0}
@@ -371,9 +387,11 @@ button.more{flex:none;min-width:34px;min-height:28px;padding:0 8px;font-size:18p
   main{padding:10px 16px 24px}
   .banner{padding:8px 12px;font-size:13px}
 }
-@media (min-width:760px) and (max-width:1079px){
-  .thead:not(.wide2) > :nth-child(7),.trow:not(.wide2) > :nth-child(7){display:none}
-  .thead:not(.wide2),.trow:not(.wide2){grid-template-columns:minmax(104px,1.1fr) 1.7fr 1.3fr 58px 1.6fr 1fr 144px}
+/* A browser without subgrid (iPadOS before 16) keeps fixed columns, still wrapping rather than cutting text off. */
+@supports not (grid-template-columns:subgrid){
+  .tgrid{display:block}
+  .tgrid > .thead,.tgrid > .trow{display:grid;grid-template-columns:minmax(96px,1.1fr) 1.4fr 1.2fr 62px 1.4fr 1fr 1.1fr 128px;column-gap:10px}
+  .tgrid.wide2 > .thead,.tgrid.wide2 > .trow{grid-template-columns:minmax(120px,1.2fr) 2fr 3fr 176px}
 }
 @media (min-width:1080px){
   .board{display:grid;grid-template-columns:minmax(0,1fr) 340px;align-items:start}
@@ -431,7 +449,7 @@ button.more{flex:none;min-width:34px;min-height:28px;padding:0 8px;font-size:18p
     </div>
     <div data-pane="wspr"><div id="wspr" class="card wsprc hidden"></div></div>
     <div data-pane="operate">
-      <div class="card"><div id="contactBody"></div><div id="contactBtns" class="btns"></div></div>
+      <div id="contactCard" class="card"><div id="contactBody"></div><div id="contactBtns" class="btns"></div></div>
       <div id="callers" class="card list hidden" style="margin-top:12px"></div>
       <div id="pinned" class="card list pinned hidden" style="margin-top:12px"></div>
       <div id="line" class="card list" style="margin-top:12px"></div>
@@ -898,6 +916,8 @@ function renderContact(s) {
   const idle = !c || !c.active && c.steps.length === 0;
   const kbd = s.macros.length > 0;
   const btns = contactButtons(s);
+  // Red while transmitting, as the phone's contact tile and the desk's on-air panel are.
+  $("contactCard").classList.toggle("tx", !!s.transmitting);
   if (changed("contactBtns", btns)) {
     $("contactBtns").replaceChildren(...btns.map(([text, cls, type, off, key, args]) => button(text, cls, () => cmd(type, btnArgs(key, args)), off)));
   }
@@ -1008,13 +1028,17 @@ function list(box, key, title, sub, rows, empty, build, columns) {
     box.append(head);
     if (rows.length === 0 && empty) box.append(el("div", "s", empty));
     // On a tablet the rows are a table with the desk's column headings.
+    // Its columns size to their contents across all rows (.tgrid).
+    let into = box;
     if (wide && columns && rows.length) {
-      const th = el("div", "thead" + (columns.length === 4 ? " wide2" : ""));
+      into = el("div", "tgrid" + (columns.length === 4 ? " wide2" : ""));
+      const th = el("div", "thead");
       columns.forEach(c => th.append(el("span", null, c)));
-      box.append(th);
+      into.append(th);
+      box.append(into);
     }
     box._ages = rows.map(r => build(r));
-    box.append(...box._ages.map(x => x.item));
+    into.append(...box._ages.map(x => x.item));
   }
   (box._ages || []).forEach((x, i) => {
     if (!x.age) return;
@@ -1049,12 +1073,12 @@ function stationRow(r, command) {
     if (r.fox) cl.append(foxTag(r));
     if (r.need) cl.append(el("span", "tag", r.need));
     cl.onclick = () => openDetails(r.call);
-    const age = el("span", "cell wrap s");
+    const age = el("span", "cell one s");
     age.title = "Last heard";
-    const chance = el("span", "cell wrap");
+    const chance = el("span", "cell");
     chance.append(el("b", null, r.chance));
     if (r.chanceReason) chance.append(el("span", "s", " " + r.chanceReason));
-    row.append(cl, el("span", "cell wrap", r.where), el("span", "cell", r.doing), el("span", "cell", r.db ? r.db + " dB" : ""),
+    row.append(cl, el("span", "cell", r.where), el("span", "cell", r.doing), el("span", "cell one", r.db ? r.db + " dB" : ""),
       chance, age, el("span", "cell s", r.lastWorked));
     row.append(acts(pinButton(r.call, false), r.button ? button(r.button, "", () => cmd(command || "call", { call: r.call }), !state.radioOk) : null));
     return { item: row, age, bare: true };
@@ -1128,7 +1152,7 @@ function renderStations(s) {
     "Nobody you have worked on this band is on the air right now.", r => stationRow(r), COLUMNS);
   list($("watching"), "watching", "Watching", "Needed, not callable now", s.watching, "Nobody needed is waiting to become callable.", w => {
     if (wide) {
-      const row = el("div", "trow wide2");
+      const row = el("div", "trow");
       const cl = el("div", "cl");
       cl.append(el("b", null, w.call));
       if (w.need) cl.append(el("span", "tag", w.need));
@@ -2097,7 +2121,7 @@ try { tab = localStorage.getItem(TAB) || "operate"; } catch { }
 // Which parts each tab shows. A tablet shows the whole Operate view at once, like the desk, so it has two tabs.
 const PHONE_TABS = { operate: ["dash", "wspr"], stations: ["heard", "stations"], decodes: ["decodes"], signal: ["signal"], log: ["log"], radio: ["radio"] };
 const TABLET_TABS = { operate: ["wspr", "operate", "heard", "stations", "signal", "log"], decodes: ["glance", "decodes"], radio: ["radio"] };
-const wideQuery = matchMedia("(min-width: 760px)");
+const wideQuery = matchMedia("(min-width: 700px)");
 let wide = wideQuery.matches;
 function showTab(t) {
   const tabs = wide ? TABLET_TABS : PHONE_TABS;
