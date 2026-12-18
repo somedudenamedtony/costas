@@ -50,6 +50,7 @@ public sealed partial class OperateViewModel : ObservableObject
     private static (DateTime? Slot, bool Early) RankedKey(SessionSnapshot s) =>
         s.EarlyDecodedSlot is { } early && (s.LastDecodedSlot is not { } full || early > full) ? (early, true) : (s.LastDecodedSlot, false);
     private (string Band, Ft8Client.Core.Mode Mode) _lastRankedBand;
+    private HashSet<string>? _lastFollowed;
     private SessionSnapshot? _snap;
     private string? _inContact;
 
@@ -629,6 +630,7 @@ public sealed partial class OperateViewModel : ObservableObject
                 _repeats.ApplyPending();
             }
         }
+        ApplyFollowChange(s);
         ListUpdated = _line.HasPending;
         MarkInContact();
         // Lookups arrive between re-ranks; show them now rather than at the next slot.
@@ -710,6 +712,34 @@ public sealed partial class OperateViewModel : ObservableObject
         TonightLink = Loc.F("Show all {0} in the log", tonightTotal);
 
         OrderText = OrderSentence(Ranking);
+    }
+
+    // Pinning or unpinning (issue #259) moves the station at once rather than at the next decode, as the spec has it: a
+    // pinned station is in no other list, and an unpinned one goes back to the list it belongs in. A pin was clicked on
+    // the row it moves, so that row goes even while the pointer is over the list (nothing else moves); a station coming
+    // back (unpinned) goes in at its rank like any new row, the rows already shown keep their order, and it waits while
+    // the pointer is over the list.
+    private void ApplyFollowChange(SessionSnapshot s)
+    {
+        var followed = s.Followed.ToHashSet(StringComparer.Ordinal);
+        var before = _lastFollowed;
+        _lastFollowed = followed;
+        if (before is null || before.SetEquals(followed) || _line.Applied is null) return;
+        if (followed.Except(before).Any())
+        {
+            IReadOnlyList<RankedStation> Unpinned(IReadOnlyList<RankedStation> list) =>
+                [.. list.Where(r => !followed.Contains(r.Station.Call))];
+            _line.Edit(Unpinned);
+            _repeats.Edit(Unpinned);
+        }
+        if (before.Except(followed).Any())
+        {
+            var log = Log?.Invoke();
+            var mode = ModeInfo.Name(s.Mode);
+            _line.Offer(LineMerge.KeepOrder(_line.Pending ?? _line.Applied, s.Rank.Line));
+            _repeats.Offer(LineMerge.KeepOrder(_repeats.Pending ?? _repeats.Applied ?? [],
+                RepeatOrder(s.Rank.Worked, r => log?.CallConfirmed(r.Station.Call, s.Band, mode) ?? false)));
+        }
     }
 
     /// <summary>Applies the waiting list if the click hold has passed (timer).</summary>
