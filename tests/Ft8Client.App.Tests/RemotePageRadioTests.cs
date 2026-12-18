@@ -91,6 +91,7 @@ public sealed class RemotePageRadioTests
         html.Should().Contain("document.body.classList.toggle(\"radtab\", t === \"radio\")", "the tab needs the whole width on tablets");
         html.Should().Contain("body.radtab #meter{display:none!important}", "the Meters tile already shows the warning");
         html.Should().NotContain("function powerTile(", "power lives in the faceplate only, not twice");
+        html.Should().Contain("modeNames(s).forEach", "the faceplate offers every mode the station has, PSK and RTTY too");
     }
 
     private static string Page()

@@ -148,6 +148,45 @@ public class RemoteStateBuilderTests
     }
 
     [Fact]
+    public void Build_Decodes_CarryWhyTheSenderIsNeeded()
+    {
+        var snap = Snap() with
+        {
+            RawDecodes = [Line("CQ VE7XYZ CN89"), Line("CQ W1AW FN31"), Line("K6XX JA1ABC PM95"), Line("CQ ZZ9ZZZ AA00"), Line("CQ W7LIT DN40", tx: true)],
+        };
+
+        var s = RemoteStateBuilder.Build(snap, Now, Ctx, "you", null);
+
+        // Newest first: mine, then the stranger, the needed watcher, the worked station and the needed grid.
+        s.Decodes.Select(d => d.Needed).Should().Equal(false, false, true, false, true);
+        s.Decodes[4].Need.Should().NotBeEmpty("VE7XYZ is a new grid, so the line shows why, as on the desk");
+        s.Decodes[2].Need.Should().NotBeEmpty();
+        s.Decodes[3].Need.Should().Be("Worked before", "the desk tags a worked station the same way");
+        s.Decodes[1].Need.Should().BeEmpty("the station list knows nothing about ZZ9ZZZ");
+        s.Decodes[0].Need.Should().BeEmpty("my own transmission is never needed");
+    }
+
+    [Fact]
+    public void Build_Decodes_SlotTimeInFt8AndClockTimeInRtty()
+    {
+        RemoteStateBuilder.Build(Snap(), Now, Ctx, "you", null).Decodes[0].Utc.Should().Be("203100");
+
+        var rtty = Snap() with { Mode = Mode.Rtty, RawDecodes = [Line("CQ CQ DE VE7XYZ VE7XYZ K") with { Mode = Mode.Rtty }] };
+        RemoteStateBuilder.Build(rtty, Now, Ctx, "you", null).Decodes.Single().Utc.Should().Be("20:31:00");
+    }
+
+    [Fact]
+    public void Build_Modes_ListEveryModeWithFrequencies()
+    {
+        RemoteStateBuilder.Build(Snap(), Now, Ctx, "you", null).Modes.Should().Equal("FT8", "FT4", "PSK31", "PSK63", "RTTY", "WSPR");
+
+        // A mode with no frequencies in the table is left out, as it cannot be switched to; the mode in use always shows.
+        var ctx = Ctx with { Bands = m => m is Mode.Ft8 or Mode.Rtty ? ["20m"] : [] };
+        RemoteStateBuilder.Build(Snap(), Now, ctx, "you", null).Modes.Should().Equal("FT8", "RTTY");
+        RemoteStateBuilder.Build(Snap() with { Mode = Mode.Psk63 }, Now, ctx, "you", null).Modes.Should().Equal("FT8", "PSK63", "RTTY");
+    }
+
+    [Fact]
     public void Build_Tonight_NewestFirst()
     {
         var s = RemoteStateBuilder.Build(Snap(), Now, Ctx, "you", null);

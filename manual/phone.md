@@ -108,7 +108,7 @@ Turn it on in **Settings › Mobile connection** under **Sign-in**:
 3. Press **Save**. It takes effect then: every phone already connected is signed out and has to sign in.
 
 The phone page then shows a sign-in form. A sign-in lasts 30 days from the last time that phone used it, and **Sign
-out** at the top of the page ends it. After five wrong passwords Costas makes you wait, starting at 30 seconds and
+out** in the **⋯** menu at the top of the page ends it. After five wrong passwords Costas makes you wait, starting at 30 seconds and
 growing to 15 minutes.
 
 Turning it off again also takes effect when you save: every signed-in phone is disconnected. One on your home network
@@ -187,9 +187,13 @@ the warning.
 
 ## What the phone can do
 
-The top of the page shows the band and frequency (tap it to change band or offset), the link to the station and
-the radio, the clock and the decoder, and who is in control. Below it, five tabs cover what the desk's Operate view
-shows, and a sixth, **Radio**, holds the radio's own controls. **HALT TX** is always on screen: at the bottom in portrait, at the right of the top bar in landscape.
+The top of the page shows the band and frequency (tap it to change band, mode or offset), the link to the station and
+the radio, the clock and the decoder, and who is in control. The **⋯** beside the lights opens this phone's own
+settings: **Keep screen on** and, with sign-in on, **Sign out**. Below it, five tabs cover what the desk's Operate view
+shows, and a sixth, **Radio**, holds the radio's own controls. While someone is calling you and another tab is open,
+the **Operate** tab shows how many in an amber badge. **HALT TX** is always on screen: at the bottom in portrait, at
+the right of the top bar in landscape. At the bottom it is a slim grey bar while nothing is going out, and turns into
+the full red button as soon as you transmit, call CQ or are in a contact.
 
 The phone's **Operate** tab is a set of tiles built for a small screen rather than a copy of the desk:
 
@@ -222,7 +226,7 @@ On the other tabs the slot countdown bar sits under the top bar instead (red whi
 |---|---|
 | **Operate** | The tiles above. In PSK and RTTY the macro keys take the place of Resend and Call CQ, and the last lines of the conversation show in the contact tile ([PSK and RTTY](keyboard-modes.md#away-from-the-desk)) |
 | **Stations** | The band summary (stations heard, countries, calling CQ and you need), **Repeats** (stations already in your log on this band and mode) and **Watching** (needed, but not callable right now, and why, with [Call when free](operate.md#call-when-free)). Every row has a pin |
-| **Decodes** | Band activity, newest first. Messages to you are highlighted, CQs are blue and your own transmissions are grey |
+| **Decodes** | Band activity, newest first, under a heading for each slot. Messages to you are highlighted, CQs are blue, your own transmissions are grey, and a station you need carries its tag (*New country*). The chips at the top show **All**, **CQ**, **To or from me** or **New for me**, as on the desk, each with its count; the phone remembers your choice. In FT8 and FT4 a CQ line has its own **Call** button |
 | **Signal** | Who hears you, from PSK Reporter: how many stations and countries in the last 15 minutes, the farthest and best reports, the latest reports, and the last hour of distinct receivers in five-minute intervals (the final interval is incomplete) |
 | **Log** | The contacts you made this session |
 
@@ -230,9 +234,9 @@ When a contact is logged, a one-line **Logged** notice with the call, the report
 **HALT TX** on any tab, with a 5-second countdown; **✕** closes it sooner. The phone cannot alert you while the page is in
 the background or the screen is locked.
 
-Under the top bar the page also shows the radio's SWR or ALC warning after a transmission that read outside limits,
-a line when QRZ, PSK Reporter or the audio device is not working, and the latest [Hunt list](hunt.md) alert of the
-last 15 minutes.
+Under the top bar the page also shows the radio's SWR or ALC warning after a transmission that read outside limits
+(tap **✕** to hide it until the next warning; the Radio tab shows it under the meters instead), a line when QRZ, PSK
+Reporter or the audio device is not working, and the latest [Hunt list](hunt.md) alert of the last 15 minutes.
 
 When nothing has decoded for two slots it also shows the desk's [Why it's quiet](operate.md#why-its-quiet) line, with
 the same **Go to 14.074** button when the fix is a frequency. Tapping it tunes the station to the frequency in the
@@ -243,12 +247,16 @@ desk's own line (the phone cannot pick another one), and takes control, as a ban
 ### On a tablet
 
 On an iPad or other tablet (any screen 760 pixels wide or more) the same address opens a fuller layout, close to the
-desk's Operate view. There are two tabs, **Operate** and **Decodes**. Pinned sits above Next in line. Next in line,
+desk's Operate view. There are three tabs, **Operate**, **Decodes** and **Radio**. Pinned sits above Next in line. Next in line,
 Repeats and Watching are tables with the desk's columns (Call, Where, Doing now, Signal, Chance, Last heard, Last
 worked), each row with a pin. The contact card shows all
 five messages under the strip. In landscape the band summary, your signal and this session's contacts sit in a column on
 the right; in portrait they follow below. Buttons are sized for fingers, station details open in a panel on the
-right, and **HALT TX** sits at the right of the top bar, so it stays on screen on every tab. A phone turned to landscape gets this layout too. Turning the tablet switches layouts straight away.
+right, and **HALT TX** sits at the right of the top bar, so it stays on screen on every tab. A phone turned to landscape gets this layout too, with a slimmer top bar so most of the short screen is left for the page. Turning the tablet switches layouts straight away.
+
+On **Decodes**, the contact (with its buttons) and **Calling you** stay in view: in a column on the right in
+landscape, above the list in portrait. When nothing is going on and nobody is calling, the list takes the whole width.
+The **Radio** tab also uses the whole width.
 
 ![The tablet layout in landscape](images/phone-tablet.png)
 
@@ -264,7 +272,9 @@ A station heard on this band also has **Pin to top** (or **Unpin**).
 ### Band, mode and Tx offset
 
 Tap the frequency at the top to change band or mode, or the transmit offset. These work like the band menu and the
-offset box on the desk (the mode buttons include **WSPR**; see [WSPR](wspr.md#on-the-phone)): band changes wait until the current transmission ends, changing band ends a contact or CQ
+offset box on the desk. The mode buttons are the desk's modes: FT8, FT4, PSK31, PSK63, RTTY and **WSPR** (see
+[WSPR](wspr.md#on-the-phone) and [PSK and RTTY](keyboard-modes.md#away-from-the-desk)); a mode with no frequencies in
+your frequency table is left out. band changes wait until the current transmission ends, changing band ends a contact or CQ
 (the phone asks first), and a fixed offset must be between 200 and 2900 Hz. Changes are saved, so the desk shows
 them too.
 
@@ -347,7 +357,7 @@ While the phone has control:
   Auto-call run started from the phone ends when the 3-minute watchdog runs out without a tap.
 
 Keep the page open on the screen while you operate. So that the phone does not lock in the middle of a contact,
-**Keep screen on** at the bottom of the page keeps the screen awake:
+**Keep screen on**, in the **⋯** menu at the top of the page, keeps the screen awake:
 
 - **While operating** (the default): while you call CQ, are in a contact, transmit or run the WSPR beacon. Between
   contacts the phone locks as usual.
@@ -361,7 +371,8 @@ Over an https address (Costas [behind a reverse proxy](#behind-a-reverse-proxy))
 screen on. Over plain `http://`, which is how the page opens on home Wi-Fi and through Tailscale, browsers do not
 offer that, so the page plays a tiny silent video instead, which keeps most phones awake. If your phone still locks,
 set its auto-lock to **Never** while you operate (iPhone: **Settings › Display & Brightness › Auto-Lock**). The line
-under the switch says which applies, and asks for a tap if the browser wants one first.
+under the switch says which applies. If the browser wants a tap first, or cannot keep the screen on at all, the page
+says so under the top bar too.
 
 ![Transmit stopped after the link was lost](images/phone-link-lost.png){ width="320" }
 
