@@ -123,10 +123,9 @@ main{padding:12px 14px 120px;display:flex;flex-direction:column;gap:12px;flex:1}
 .it .left .c{overflow:hidden;text-overflow:ellipsis}
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0 4px;text-align:center}
 .stats b{display:block;font-size:22px}.stats span{font-size:11px;color:var(--mut)}
-.dec{font-family:Consolas,monospace;font-size:12.5px;display:grid;grid-template-columns:3.6em 2.6em 3em 1fr;gap:0 6px;padding:4px 0;border-top:1px solid var(--line);cursor:pointer}
-.dec:first-of-type{border-top:0}
+.dec{font-family:Consolas,monospace;font-size:12.5px;display:grid;grid-template-columns:2.6em 3em 1fr;gap:0 6px;padding:4px 0;border-top:1px solid var(--line);cursor:pointer;align-items:baseline}
 .dec .msgt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dec .cty{grid-column:4;font-family:"Segoe UI",system-ui,sans-serif;font-size:11px;color:var(--mut)}
+.dec .cty{grid-column:3;grid-row:2;font-family:"Segoe UI",system-ui,sans-serif;font-size:11px;color:var(--mut)}
 .dec.cq .msgt{color:var(--accent)}.dec.me{background:var(--warn-bg)}.dec.me .msgt{color:var(--red);font-weight:700}.dec.tx{color:var(--mut)}
 .shade{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:5;display:flex;align-items:flex-end}
 .sheet{background:var(--card);width:100%;max-height:85vh;overflow-y:auto;border-radius:16px 16px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
@@ -245,6 +244,36 @@ body.dashon #onair{display:none!important}
 .top .row > span:first-child{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #control{white-space:nowrap}
 
+/* The top bar's ⋯ opens this phone's own settings (keep screen on, sign out). */
+.topr{display:inline-flex;align-items:center;gap:6px;flex:none}
+button.more{flex:none;min-width:34px;min-height:28px;padding:0 8px;font-size:18px;line-height:1;background:var(--card);border:1px solid var(--line);color:var(--mut)}
+/* The meter warning: one line with ✕; a new warning shows again. */
+.banner.meterline{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 12px}
+.banner.meterline span{flex:1;min-width:0}
+.banner.meterline button.x{border-color:var(--warn-line);color:var(--warn-tx)}
+body.tab-radio #meter{display:none!important}
+/* HALT TX while nothing is going out: a slim grey bar, so it keeps its place without taking a tenth of the screen. */
+.halt.idle{padding:9px;font-size:15px}.halt.idle span{display:none}
+/* A count on a tab: callers waiting while another tab is open. */
+.tabs button{white-space:nowrap}
+.tabs button[data-badge]::after{content:attr(data-badge);display:inline-block;margin-left:4px;min-width:18px;padding:0 5px;border-radius:9px;font-size:11px;line-height:18px;font-weight:700;background:var(--amb);color:#1a1a1a}
+/* Decodes: filter chips, slot headings, and Call on a CQ line. */
+.chips{display:flex;gap:6px;margin:4px 0 6px;overflow-x:auto;scrollbar-width:none}
+.chips button{flex:none;white-space:nowrap}
+.chips button{padding:6px 10px;font-size:12.5px;border-radius:999px;background:var(--bg);border:1px solid var(--line)}
+.chips button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.chips button b{font-weight:400;opacity:.75;margin-left:4px}
+.dslot{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.4px;margin:10px 0 2px;font-family:"Segoe UI",system-ui,sans-serif}
+.dslot:first-of-type{margin-top:4px}
+.dec .msgt .tag{font-family:"Segoe UI",system-ui,sans-serif;margin-left:6px;vertical-align:1px}
+.dec .dcall{grid-column:4;grid-row:1 / span 2;align-self:center;padding:6px 10px;font-size:12.5px;font-family:"Segoe UI",system-ui,sans-serif}
+.dec.withcall{grid-template-columns:2.6em 3em 1fr auto}
+/* A tablet's Decodes tab keeps the contact and Calling you beside the list. */
+.glance{grid-template-columns:minmax(0,1fr)}
+.glance .span2{grid-column:auto}
+.glance .t.gone{display:none}
+[data-pane=glance]{order:-1}
+
 /* Tablet: the desk's Operate layout, sized for fingers. Portrait gets one wide column with table rows; landscape adds
    the desk's right-hand column. */
 @media (min-width:760px){
@@ -272,8 +301,11 @@ body.dashon #onair{display:none!important}
   .btns{grid-template-columns:repeat(auto-fit,minmax(130px,180px));justify-content:end}
   .shade{align-items:stretch;justify-content:flex-end}
   .sheet{width:440px;max-height:none;height:100%;border-radius:16px 0 0 16px;padding-top:calc(16px + env(safe-area-inset-top))}
-  .dec{font-size:14px;grid-template-columns:4.2em 3em 3.6em 1fr 12em;padding:6px 0}
-  .dec .cty{grid-column:5;font-size:13px;align-self:center}
+  .dec{font-size:14px;grid-template-columns:3em 3.6em 1fr 12em;padding:6px 0;align-items:center}
+  .dec.withcall,.callable .dec{grid-template-columns:3em 3.6em 1fr 12em 76px}
+  .dec .cty{grid-column:4;font-size:13px;align-self:center}
+  .dec .cty{grid-row:auto}
+  .dec .dcall{grid-row:auto;grid-column:5;min-height:36px}
   /* Halt Tx lives in the sticky top bar here (phone landscape, tablet, desktop browser): always on screen, and the
      bottom edge stays free for content. */
   .haltbar{display:none}
@@ -282,12 +314,25 @@ body.dashon #onair{display:none!important}
   .halt.top-halt{display:block;grid-column:2;grid-row:1 / span 3;width:170px;padding:0;font-size:18px;min-height:60px;border-radius:12px}
   .note,.logged{left:auto;right:24px;bottom:24px;width:420px}
 }
+@media (min-width:760px) and (max-height:500px){
+  html,body{font-size:15px}
+  .top{padding:calc(6px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 6px calc(16px + env(safe-area-inset-left));font-size:12px}
+  .top .freq{font-size:18px;margin-top:0}
+  .top > .row{margin-top:0!important}
+  .top .slot{margin-top:3px}
+  .halt.top-halt{min-height:44px;width:140px;font-size:16px}
+  .tabs{padding:6px 16px 0}.tabs button{padding:6px 16px;min-height:36px;font-size:14px}
+  main{padding:10px 16px 24px}
+  .banner{padding:8px 12px;font-size:13px}
+}
 @media (min-width:760px) and (max-width:1079px){
   .thead:not(.wide2) > :nth-child(7),.trow:not(.wide2) > :nth-child(7){display:none}
   .thead:not(.wide2),.trow:not(.wide2){grid-template-columns:minmax(104px,1.1fr) 1.7fr 1.3fr 58px 1.6fr 1fr 104px}
 }
 @media (min-width:1080px){
   .board{display:grid;grid-template-columns:minmax(0,1fr) 340px;align-items:start}
+  /* A tab whose parts all sit in one column (Decodes when nothing is going on, Radio) uses the full width. */
+  .board.solo{grid-template-columns:minmax(0,1fr)}.board.solo > .col:empty,.board.solo > .col.unused{display:none}
   .board .col{display:flex;flex-direction:column;gap:12px;min-width:0}
   .side .stats{grid-template-columns:repeat(2,1fr);row-gap:10px}
 }
@@ -308,7 +353,7 @@ body.dashon #onair{display:none!important}
 
 <section id="opView" class="hidden">
   <div class="top">
-    <div class="row"><button id="freq" class="freq tunebtn" title="Band, mode and Tx offset">—</button><span class="pill"><span id="linkDot" class="dot"></span><span id="link">Connecting…</span><span id="radioDot" class="dot" style="margin-left:6px"></span>Radio</span></div>
+    <div class="row"><button id="freq" class="freq tunebtn" title="Band, mode and Tx offset">—</button><span class="topr"><span class="pill"><span id="linkDot" class="dot"></span><span id="link">Connecting…</span><span id="radioDot" class="dot" style="margin-left:6px"></span>Radio</span><button id="moreBtn" class="more" aria-label="More: keep screen on, sign out" title="Keep screen on, sign out">⋯</button></span></div>
     <div class="row" style="margin-top:3px"><span><span id="station"></span><span id="health"></span></span><span id="control"></span></div>
     <button id="haltTop" class="halt top-halt" aria-label="Halt transmit">HALT TX</button>
     <div id="slot" class="slot"><span id="slotLabel">Receiving</span><div class="track"><div id="slotFill" class="fill"></div></div><span id="slotLeft"></span></div>
@@ -323,7 +368,8 @@ body.dashon #onair{display:none!important}
     <div id="quiet" class="banner quiet hidden" aria-live="polite"><span id="quietText"></span><span id="quietBtn"></span></div>
     <div id="notices" class="banner info hidden" role="status" aria-live="polite"></div>
     <div id="profileNote" class="banner opnote hidden" role="status"></div>
-    <div id="meter" class="banner warnline hidden"></div>
+    <div id="meter" class="banner warnline meterline hidden"><span id="meterText"></span><button id="meterX" class="x" aria-label="Dismiss the meter warning" title="Dismiss until the next warning">✕</button></div>
+    <div id="awakeWarn" class="mini hidden"></div>
     <div id="services" class="mini hidden"></div>
     <div id="board" class="board"><div class="col">
     <div data-pane="dash">
@@ -348,17 +394,21 @@ body.dashon #onair{display:none!important}
     </div>
     <div data-pane="decodes"><div id="decodes" class="card"></div></div>
     </div><div class="col side">
+    <div data-pane="glance"><div id="glance" class="dash glance"></div></div>
     <div data-pane="heard"><div id="summary" class="card"></div></div>
     <div data-pane="signal"><div id="signal" class="card list"></div></div>
     <div data-pane="log"><div id="tonight" class="card list"></div></div>
     <div data-pane="radio"><div id="radio" class="dash rad"></div></div>
     </div></div>
-    <div class="awake mini"><div class="account" style="margin-top:0"><span>Keep screen on</span><div id="awakeSeg" class="seg"><button data-awake="contact">While operating</button><button data-awake="always">Always</button><button data-awake="off">Never</button></div></div><div id="awakeNote"></div></div>
-    <div id="account" class="account mini hidden"><span>Signed in as <b id="who"></b></span><button id="signOut">Sign out</button></div>
   </main>
   <div id="detailsShade" class="shade hidden"><div id="details" class="sheet"></div></div>
   <div id="tuneShade" class="shade hidden"><div id="tune" class="sheet"></div></div>
   <div id="mapShade" class="shade hidden"><div id="mapSheet" class="sheet"></div></div>
+  <div id="moreShade" class="shade hidden"><div id="moreSheet" class="sheet">
+    <div class="row"><b>This phone</b><button id="moreClose">Close</button></div>
+    <div class="awake"><div class="lbl">Keep screen on</div><div id="awakeSeg" class="seg"><button data-awake="contact">While operating</button><button data-awake="always">Always</button><button data-awake="off">Never</button></div><div id="awakeNote" class="sub"></div></div>
+    <div id="account" class="account hidden"><span>Signed in as <b id="who"></b></span><button id="signOut">Sign out</button></div>
+  </div></div>
   <div id="note" class="note"></div>
   <div id="logged" class="logged hidden" role="status" aria-live="polite"></div>
   <div class="haltbar"><button id="halt" class="halt">HALT TX<span>Stops transmitting now. Receive keeps running.</span></button></div>
@@ -538,6 +588,10 @@ function note(text) {
 }
 
 $("halt").onclick = () => cmd("halt");
+// This phone's own settings: keep screen on and sign out. Nothing here goes to the station.
+$("moreBtn").onclick = () => $("moreShade").classList.remove("hidden");
+$("moreClose").onclick = () => $("moreShade").classList.add("hidden");
+$("moreShade").onclick = e => { if (e.target === $("moreShade")) $("moreShade").classList.add("hidden"); };
 $("haltTop").onclick = () => cmd("halt");
 
 function render() {
@@ -571,8 +625,9 @@ function render() {
   hunt.textContent = s.hunt ? "Hunt list · " + s.hunt : "";
 
   const m = $("meter");
-  m.classList.toggle("hidden", !s.meter);
-  m.textContent = s.meter ? "Last transmission: " + s.meter + (s.meterTip ? ". " + s.meterTip : "") : "";
+  const meterText = meterLine(s);
+  m.classList.toggle("hidden", !meterText || meterText === meterDismissed);
+  $("meterText").textContent = meterText;
   m.style.color = s.meterCritical ? "var(--red)" : "";
   $("services").classList.toggle("hidden", !s.services);
   $("services").textContent = s.services || "";
@@ -594,6 +649,9 @@ function render() {
   renderNotices(s);
   renderProfile(s);
   if (!wide) renderDash(s);
+  else renderGlance(s);
+  renderBadges(s);
+  layoutBoard();
   awakeUpdate();
 
   const busy = s.transmitting || s.callingCq || (s.contact && s.contact.active);
@@ -602,6 +660,62 @@ function render() {
   $("haltTop").classList.toggle("idle", !busy);
   h.firstChild.textContent = "HALT TX";
   h.lastChild.textContent = busy ? "Stops transmitting now. Receive keeps running." : "Radio is receiving only";
+}
+
+// The meter warning in one line. The station's tip already names the reading ("ALC 80% on the last transmission: ..."),
+// so it stands alone; without a tip the reading does.
+function meterLine(s) {
+  if (!s.meter) return "";
+  return s.meterTip || "Last transmission: " + s.meter + ".";
+}
+// ✕ hides this warning until a different one comes (the next transmission's, or a critical one).
+let meterDismissed = "";
+$("meterX").onclick = () => { meterDismissed = $("meterText").textContent; $("meter").classList.add("hidden"); };
+
+// Calling you as a count on the Operate tab while another tab is open, so a caller is not missed.
+function renderBadges(s) {
+  const b = document.querySelector('#tabs button[data-tab="operate"]');
+  const n = s.callers.length;
+  // On a tablet's Decodes tab the callers show beside the list; elsewhere the count is the only sign.
+  const shown = tab === "operate" || (wide && tab === "decodes");
+  if (n > 0 && !shown) {
+    b.dataset.badge = String(n);
+    b.setAttribute("aria-label", "Operate, " + n + (n === 1 ? " station calling you" : " stations calling you"));
+  } else {
+    delete b.dataset.badge;
+    b.removeAttribute("aria-label");
+  }
+}
+
+// A tablet's Decodes tab keeps the contact tile and Calling you in view beside the list: the phone's tiles, moved into
+// the side column. The contact tile shows while something is on (a contact, CQ, a transmission), Calling you while
+// someone calls.
+function placeTiles() {
+  const contact = $("tContact"), callers = $("tCallers");
+  if (wide) { $("glance").append(contact, callers); return; }
+  $("dash").prepend(contact);
+  contact.after(callers);
+  contact.classList.remove("gone"); callers.classList.remove("gone");
+}
+function renderGlance(s) {
+  const c = s.contact;
+  const busy = s.transmitting || s.callingCq || (!!c && (c.active || c.steps.length > 0));
+  dashContact(s);
+  dashCallers(s);
+  $("tContact").classList.toggle("gone", !busy);
+  $("tCallers").classList.toggle("gone", s.callers.length === 0);
+  $("glance").classList.toggle("hidden", !busy && s.callers.length === 0);
+}
+
+// On a wide tablet, a tab whose visible parts all sit in one column uses the whole width instead of leaving the
+// other column empty.
+function layoutBoard() {
+  if (!wide) return;
+  const cols = [...document.querySelectorAll("#board > .col")];
+  const used = cols.map(col => [...col.querySelectorAll(":scope > [data-pane]")].some(p => !p.classList.contains("hidden")
+    && [...p.children].some(ch => !ch.classList.contains("hidden") && !ch.hidden)));
+  cols.forEach((col, i) => col.classList.toggle("unused", !used[i]));
+  $("board").classList.toggle("solo", used.filter(Boolean).length < 2);
 }
 
 // Each part is rebuilt only when its data changed: a button replaced under a finger loses the tap.
@@ -928,19 +1042,66 @@ function renderDecodes(s) {
     wsprList(wbox, s.wspr.heard, 100, s.wspr.lastSlot);
     return;
   }
-  if (!changed("decodes", s.decodes)) return;
+  const slotted = s.macros.length === 0 && !!s.slotLengthMs;
+  if (!changed("decodes", { d: s.decodes, show: decShow, ok: s.radioOk, slotted, wide })) return;
   const box = $("decodes"); box.replaceChildren();
+  // FT8 and FT4 lines can carry Call: every line keeps its place for it, so the countries line up.
+  box.classList.toggle("callable", slotted);
   const head = el("div", "head"); head.append(el("b", null, "Band activity"), el("span", "s", "Newest first · tap a line for the station"));
   box.append(head);
-  if (s.decodes.length === 0) box.append(el("div", "s", "Nothing decoded yet."));
-  s.decodes.forEach(d => {
-    const row = el("div", "dec " + d.kind);
-    row.append(el("span", null, d.utc), el("span", null, d.db), el("span", null, d.hz), el("span", "msgt", d.message));
+  if (s.decodes.length === 0) { box.append(el("div", "s", "Nothing decoded yet.")); return; }
+  // The desk's filter chips, with how many lines each would show.
+  const chips = el("div", "chips");
+  DEC_SHOWS.forEach(([key, text, test]) => {
+    const b = button(text, decShow === key ? "on" : "", () => {
+      decShow = key;
+      try { localStorage.setItem(DEC_SHOW, key); } catch { }
+      renderDecodes(state);
+    });
+    b.append(el("b", null, String(s.decodes.filter(test).length)));
+    b.setAttribute("aria-pressed", decShow === key ? "true" : "false");
+    chips.append(b);
+  });
+  box.append(chips);
+  const test = (DEC_SHOWS.find(x => x[0] === decShow) || DEC_SHOWS[0])[2];
+  const rows = s.decodes.filter(test);
+  if (rows.length === 0) box.append(el("div", "s", "No lines match. Tap All to see every line."));
+  // A heading for each slot (FT8, FT4) or minute (PSK, RTTY), newest first, as on the desk.
+  let group = null;
+  rows.forEach(d => {
+    const g = slotted ? d.utc : d.utc.slice(0, 5);
+    if (g !== group) {
+      group = g;
+      const count = rows.filter(r => (slotted ? r.utc : r.utc.slice(0, 5)) === g).length;
+      box.append(el("div", "dslot", clockTime(g) + " UTC · " + count + (count === 1 ? " line" : " lines")));
+    }
+    const canCall = slotted && d.kind === "cq" && !!d.sender;
+    const row = el("div", "dec " + d.kind + (canCall ? " withcall" : ""));
+    const msg = el("span", "msgt", d.message);
+    // Why the sender is needed, as on the desk; "Worked before" is left out, as on the phone's other lists.
+    if (d.need && d.need !== "Worked before") msg.append(el("span", "tag", d.need));
+    row.append(el("span", null, d.db), el("span", null, d.hz), msg);
     if (d.country) row.append(el("span", "cty", d.country));
+    if (canCall) {
+      const b = button("Call", "next dcall", e => { e.stopPropagation(); cmd("call", { call: d.sender }); }, !s.radioOk);
+      b.setAttribute("aria-label", "Call " + d.sender);
+      row.append(b);
+    }
     if (d.sender) row.onclick = () => openDetails(d.sender);
     box.append(row);
   });
 }
+
+// "215845" as "21:58:45"; "21:58" and "21:58:45" stay as they are.
+function clockTime(t) { return /^\d{6}$/.test(t) ? t.slice(0, 2) + ":" + t.slice(2, 4) + ":" + t.slice(4) : t; }
+
+// The Decodes filter, as the desk's chips; the choice is kept on this phone.
+const DEC_SHOW = "costas-remote-decodes";
+const DEC_SHOWS = [["all", "All", () => true], ["cq", "CQ", d => d.kind === "cq"], ["me", "To or from me", d => d.kind === "me" || d.kind === "tx"],
+  ["needed", "New for me", d => !!d.needed]];
+let decShow = "all";
+try { decShow = localStorage.getItem(DEC_SHOW) || "all"; } catch { }
+if (!DEC_SHOWS.some(x => x[0] === decShow)) decShow = "all";
 
 function renderSignal(s) {
   const g = s.signal;
@@ -1297,14 +1458,15 @@ function changeBand(band, mode) {
 
 function renderTune(s) {
   $("tuneShade").classList.toggle("hidden", !tuning);
-  if (!tuning || !changed("tune", { b: s.bands, band: s.band, mode: s.mode, can: s.canChangeBand, o: s.offset, a: s.offsetAuto })) return;
+  if (!tuning || !changed("tune", { b: s.bands, m: s.modes, band: s.band, mode: s.mode, can: s.canChangeBand, o: s.offset, a: s.offsetAuto })) return;
   const box = $("tune"); box.replaceChildren();
   const top = el("div", "row"); top.append(el("b", null, "Band and offset"), button("Close", "", () => { tuning = false; render(); }));
   box.append(top);
   if (!s.canChangeBand) box.append(el("div", "s", "Wait until this transmission ends to change band."));
-  const seg = el("div", "seg");
-  ["FT8", "FT4", "WSPR"].forEach(m => seg.append(button(m, s.mode === m ? "on" : "", () => { if (s.mode !== m) changeBand(s.band, m); }, !s.canChangeBand)));
-  box.append(el("div", "lbl", "Mode"), seg, el("div", "lbl", "Band"));
+  const modes = el("div", "grid");
+  const names = s.modes && s.modes.length ? s.modes : ["FT8", "FT4", "WSPR"];
+  names.forEach(m => modes.append(button(m, s.mode === m ? "on" : "", () => { if (s.mode !== m) changeBand(s.band, m); }, !s.canChangeBand)));
+  box.append(el("div", "lbl", "Mode"), modes, el("div", "lbl", "Band"));
   const grid = el("div", "grid");
   s.bands.forEach(b => grid.append(button(b.name, b.key === s.band ? "on" : "", () => { if (b.key !== s.band) changeBand(b.key); }, !s.canChangeBand)));
   if (s.bands.length === 0) box.append(el("div", "s", "Band changes are not available from the phone."));
@@ -1758,7 +1920,7 @@ let tab = "operate";
 try { tab = localStorage.getItem(TAB) || "operate"; } catch { }
 // Which parts each tab shows. A tablet shows the whole Operate view at once, like the desk, so it has two tabs.
 const PHONE_TABS = { operate: ["dash", "wspr"], stations: ["heard", "stations"], decodes: ["decodes"], signal: ["signal"], log: ["log"], radio: ["radio"] };
-const TABLET_TABS = { operate: ["wspr", "operate", "heard", "stations", "signal", "log"], decodes: ["decodes"], radio: ["radio"] };
+const TABLET_TABS = { operate: ["wspr", "operate", "heard", "stations", "signal", "log"], decodes: ["glance", "decodes"], radio: ["radio"] };
 const wideQuery = matchMedia("(min-width: 760px)");
 let wide = wideQuery.matches;
 function showTab(t) {
@@ -1770,6 +1932,9 @@ function showTab(t) {
   document.querySelectorAll("[data-pane]").forEach(p => p.classList.toggle("hidden", !tabs[t].includes(p.dataset.pane)));
   // The phone's Operate screen shows what is on the air in its contact tile; the slot progress bar stays on every tab.
   document.body.classList.toggle("dashon", tabs[t].includes("dash"));
+  document.body.classList.toggle("tab-radio", t === "radio");
+  if (state) renderBadges(state);
+  layoutBoard();
   radioView();
 }
 // The station reads the radio's settings only while a phone has the Radio tab open.
@@ -1869,6 +2034,9 @@ function awakeShow() {
   if (awakeShown === key) return;
   awakeShown = key;
   $("awakeNote").textContent = text;
+  const warn = awakeMode !== "off" && (awakeHow === "none" || (awakeHow === "blocked" && awakeNeeded()));
+  $("awakeWarn").textContent = warn ? text : "";
+  $("awakeWarn").classList.toggle("hidden", !warn);
   document.querySelectorAll("#awakeSeg button").forEach(b => b.classList.toggle("on", b.dataset.awake === awakeMode));
 }
 document.querySelectorAll("#awakeSeg button").forEach(b => b.onclick = () => {
@@ -1880,11 +2048,13 @@ awakeUpdate();
 // Turning a tablet or resizing a window rebuilds the lists in the other layout.
 wideQuery.addEventListener("change", e => {
   wide = e.matches;
+  placeTiles();
   Object.keys(cache).forEach(k => delete cache[k]);
   showTab(tab);
   render();
 });
 
+placeTiles();
 token = load();
 if (token) { showOp(); connect(); } else pair();
 </script>
