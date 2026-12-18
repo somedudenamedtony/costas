@@ -264,21 +264,32 @@ them too.
 
 ### Radio tab
 
-The **Radio** tab (on phones and tablets) gathers the controls you would reach for on the radio's front panel:
+The **Radio** tab (on phones and tablets) gathers the controls you would reach for on the radio's front panel. At
+the top, a faceplate strip holds what you change most: band, dial and mode, power and Tune. The other settings sit in
+tiles under it. On a phone everything is one column; on a tablet or a wide window the faceplate runs across the top
+and the tiles flow into two or three columns, so the whole width is used.
 
-![The Radio tab](images/phone-radio.png){ width="320" }
+![The Radio tab on a phone](images/phone-radio.png){ width="320" }
 
-- **Power**: the radio's power setting, the same as the power on the desk's Radio row. Type a power and press
-  **Use**, or step it with **−5** and **+5**. Anything from 1 W up to the radio's maximum is accepted; anything
-  outside that is refused, not rounded. Going up to three quarters of the maximum or more asks first. If the radio
-  has its own minimum (5 W on the FT-710), it keeps that and the phone says what it set.
+![The Radio tab on a tablet in landscape](images/phone-radio-tablet.png)
+
+- **Band**: the band you are on, with **◀** and **▶** to step one band down or up. Tap the band itself for the band
+  sheet with every band, the mode and the Tx offset (the same sheet as tapping the frequency in the top bar).
+  Changing band while you are calling CQ or in a contact asks first, because it ends them. Band changes wait until a
+  transmission ends.
+- **Dial and mode**: the radio's dial frequency, and **FT8**, **FT4** and **WSPR** to change mode on the same band.
+- **Power**: the radio's power setting, the same as the power on the desk's Radio row. Step it with **−5** and **+5**,
+  or tap the number, type a power and press Enter (or tap elsewhere). Anything from 1 W up to the radio's maximum is
+  accepted; anything outside that is refused, not rounded. Going up to three quarters of the maximum or more asks
+  first. If the radio has its own minimum (5 W on the FT-710), it keeps that and the phone says what it set.
 - **Tune**: the same as Tune on the desk. It starts the radio's own antenna tuner, or sends a steady tone for up to
   10 seconds when the radio has none, under all the usual transmit checks (band edges, clock, radio errors). Tap
   **Stop tune** to end it sooner. It waits while you are calling CQ or in a contact. This is the only control on the
   tab that transmits.
 - **Antenna tuner**: puts the radio's tuner in line or bypasses it. Switching it does not start a tune.
 - **Meters**: power out, ALC and SWR, live while you transmit and held from the last transmission afterwards, with
-  the same warnings as the desk.
+  the same warnings as the desk. On this tab the warning line under the top bar hides, since the Meters tile says
+  the same.
 - **Receive**: AF gain (speaker volume), RF gain, preamp, attenuator and AGC.
 - **Noise**: noise blanker and noise reduction. DSP noise reduction can hide weak FT8 signals, so leave it off unless
   the band is noisy.
