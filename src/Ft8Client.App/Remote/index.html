@@ -208,13 +208,30 @@ body.wsprmode [data-pane=dash]{display:none!important}
 .callers.on{border-color:var(--amb);background:var(--warn-bg)}.callers.on .k{color:var(--warn-tx)}
 .callers .cl{display:flex;align-items:center;gap:8px;padding:5px 0}.callers .cl + .cl{border-top:1px solid var(--warn-line)}
 .callers .left{flex:1;min-width:0;cursor:pointer}.callers .s{overflow:hidden;text-overflow:ellipsis}
-.callers .acts{display:flex;gap:6px;align-items:center}.callers .acts > button.next{flex:1}
+.callers .acts{display:flex;gap:6px;align-items:center}
+/* The pin (issue #259), as on the desk's rows: an outline pin, filled in the accent colour on a pinned station. Pinning
+   never transmits. */
+button.pin{flex:none;display:inline-flex;align-items:center;justify-content:center;width:34px;min-width:34px;height:34px;padding:0;background:transparent;border:1px solid var(--line);color:var(--mut)}
+button.pin svg{width:18px;height:18px;fill:currentColor}
+button.pin.on{color:var(--accent);border-color:var(--accent)}
+.lr button.pin{width:26px;min-width:26px;height:30px}.lr button.pin svg{width:15px;height:15px}
+.acts2{display:flex;gap:6px;align-items:center;justify-content:flex-end;flex:none;max-width:60%}
+.acts2 > button:not(.pin){flex:1 1 auto;white-space:nowrap}
+button.marked{background:var(--accent);color:#fff}
+/* Auto-call beside Call CQ: an outline button, filled in the accent colour while a run is on, as on the desk. */
+button.auto{background:transparent;border:1px solid var(--accent);color:var(--accent)}
+button.auto.on{background:var(--accent);color:#fff}
+.hero .hbtns.one button.auto{background:transparent;color:var(--accent)}
+.hero .hbtns.one button.auto.on{background:var(--accent);color:#fff}
+.hero.tx .hbtns button.auto{border-color:#fff}
+.pinned .it{align-items:center}
+.pinned .it.cur{box-shadow:inset 3px 0 0 var(--accent);padding-left:8px}.callers .acts > button.next{flex:1}
 .callers:not(.span2) .cl{flex-direction:column;align-items:stretch}.callers:not(.span2) .cl button.next{width:100%;padding:8px}
 button.x{flex:none;min-width:36px;padding:6px 8px;background:transparent;border:1px solid var(--line);color:var(--mut)}
 .spark{display:flex;align-items:flex-end;gap:2px;height:30px;margin:4px 0}.spark i{flex:1;background:var(--accent);border-radius:2px;opacity:.85}
 .nums{display:flex;justify-content:space-between;gap:4px;margin-top:4px}.nums div{text-align:center}.nums div:first-child{text-align:left}
 .nums b{display:block;font-size:21px}.nums span{font-size:10.5px;color:var(--mut)}.nums .need b{color:var(--grn)}
-.lr{display:grid;grid-template-columns:minmax(0,1fr) 34px 70px 30px 62px;gap:0 6px;align-items:center;padding:7px 0;border-top:1px solid var(--line);font-size:13px}
+.lr{display:grid;grid-template-columns:minmax(0,1fr) 30px 54px 24px 26px 58px;gap:0 6px;align-items:center;padding:7px 0;border-top:1px solid var(--line);font-size:13px}
 .lr.lh{font-size:10.5px;color:var(--mut);border-top:0;padding:4px 0 2px}
 .lr .lc{min-width:0;cursor:pointer}.lr .lc b{display:block;font-size:16px}.lr .lc .s{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lr .db{font-family:Consolas,monospace}
@@ -254,7 +271,7 @@ body.dashon #onair{display:none!important}
   .tabs button[data-phone]{display:none}
   main{padding:14px 24px 28px}
   button{min-height:44px;padding:10px 16px}
-  .thead,.trow{display:grid;grid-template-columns:minmax(104px,1.1fr) 1.7fr 1.3fr 58px 1.6fr 1fr 1fr 104px;gap:0 10px;align-items:center}
+  .thead,.trow{display:grid;grid-template-columns:minmax(104px,1.1fr) 1.7fr 1.3fr 58px 1.6fr 1fr 1fr 144px;gap:0 10px;align-items:center}
   .thead{font-size:12px;color:var(--mut);padding:6px 0;border-bottom:1px solid var(--line)}
   .trow{padding:8px 0;border-top:1px solid var(--line);min-height:56px;font-size:14px}
   .trow:nth-of-type(2){border-top:0}
@@ -262,8 +279,9 @@ body.dashon #onair{display:none!important}
   .trow .cell{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .trow .cell.wrap{white-space:normal}
   .trow button{width:100%}
-  .trow.wide2{grid-template-columns:minmax(120px,1.2fr) 2fr 3fr 112px}
-  .thead.wide2{grid-template-columns:minmax(120px,1.2fr) 2fr 3fr 112px}
+  .trow .acts2{max-width:none}.trow button.pin{width:34px}
+  .trow.wide2{grid-template-columns:minmax(120px,1.2fr) 2fr 3fr 176px}
+  .thead.wide2{grid-template-columns:minmax(120px,1.2fr) 2fr 3fr 176px}
   .msgs.five{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
   .msgs.five .msg{margin:0}
   .msgs.five .msg .m{font-size:13px;overflow-wrap:anywhere}
@@ -284,7 +302,7 @@ body.dashon #onair{display:none!important}
 }
 @media (min-width:760px) and (max-width:1079px){
   .thead:not(.wide2) > :nth-child(7),.trow:not(.wide2) > :nth-child(7){display:none}
-  .thead:not(.wide2),.trow:not(.wide2){grid-template-columns:minmax(104px,1.1fr) 1.7fr 1.3fr 58px 1.6fr 1fr 104px}
+  .thead:not(.wide2),.trow:not(.wide2){grid-template-columns:minmax(104px,1.1fr) 1.7fr 1.3fr 58px 1.6fr 1fr 144px}
 }
 @media (min-width:1080px){
   .board{display:grid;grid-template-columns:minmax(0,1fr) 340px;align-items:start}
@@ -332,6 +350,7 @@ body.dashon #onair{display:none!important}
         <div id="tCallers" class="t"></div>
         <div id="tHear" class="t tap"></div>
         <div id="tBand" class="t span2 tap"></div>
+        <div id="tPinned" class="t span2 list pinned hidden"></div>
         <div id="tLine" class="t span2"></div>
         <div id="tLog" class="t span2 tap"></div>
       </div>
@@ -340,6 +359,7 @@ body.dashon #onair{display:none!important}
     <div data-pane="operate">
       <div class="card"><div id="contactBody"></div><div id="contactBtns" class="btns"></div></div>
       <div id="callers" class="card list hidden" style="margin-top:12px"></div>
+      <div id="pinned" class="card list pinned hidden" style="margin-top:12px"></div>
       <div id="line" class="card list" style="margin-top:12px"></div>
     </div>
     <div data-pane="stations">
@@ -393,6 +413,40 @@ function dismissButton(call) {
   b.title = "Don't answer " + call;
   b.setAttribute("aria-label", "Dismiss " + call);
   return b;
+}
+
+// The pin on a row (issue #259): pins the station at the top of the call list, or unpins a pinned one. Never transmits.
+const PIN_OUTLINE = "M14,4v5c0,1.12 0.37,2.16 1,3H9c0.65,-0.86 1,-1.9 1,-3V4H14M17,2H7C6.45,2 6,2.45 6,3c0,0.55 0.45,1 1,1l1,0v5c0,1.66 -1.34,3 -3,3v2h5.97v7l1,1l1,-1v-7H19v-2c-1.66,0 -3,-1.34 -3,-3V4l1,0c0.55,0 1,-0.45 1,-1C18,2.45 17.55,2 17,2z";
+const PIN_FILLED = "M16,9V4l1,0c0.55,0 1,-0.45 1,-1c0,-0.55 -0.45,-1 -1,-1H7C6.45,2 6,2.45 6,3c0,0.55 0.45,1 1,1l1,0v5c0,1.66 -1.34,3 -3,3v2h5.97v7l1,1l1,-1v-7H19v-2C17.34,12 16,10.66 16,9z";
+function pinButton(call, pinned) {
+  const b = el("button", "pin" + (pinned ? " on" : ""));
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", pinned ? PIN_FILLED : PIN_OUTLINE);
+  svg.append(path);
+  b.append(svg);
+  b.title = pinned ? "Unpin " + call : "Pin " + call + " at the top of the list. Pinning never transmits.";
+  b.setAttribute("aria-label", (pinned ? "Unpin " : "Pin ") + call);
+  b.setAttribute("aria-pressed", pinned ? "true" : "false");
+  b.onclick = e => { e.stopPropagation(); cmd("pin", { call, on: !pinned }); };
+  return b;
+}
+
+// Call when free on a busy station (Watching or Pinned): Costas calls it in my next slot once its contact is over.
+function freeButton(call, marked) {
+  const b = button(marked ? "Cancel" : "Call when free", marked ? "marked" : "", () => cmd("callWhenFree", { call, on: !marked }), !marked && !state.radioOk);
+  b.title = marked ? "Costas calls " + call + " in your next slot once it signs off or calls CQ, unless you are in a contact. Tap to cancel."
+    : "Call " + call + " in your next slot once its current contact is over.";
+  return b;
+}
+
+// A row's buttons on the right: the pin, then Call (or the given button).
+function acts(...items) {
+  const a = el("span", "acts2");
+  a.append(...items.filter(Boolean));
+  return a;
 }
 
 function showPair(msg) {
@@ -621,16 +675,21 @@ function contactButtons(s) {
   const cqOff = !s.radioOk && !s.callingCq;
   // PSK and RTTY: the macro keys take the place of Resend and Call CQ (F1 is CQ); the next step's key is highlighted.
   const kbd = s.macros.length > 0;
+  // Auto-call (FT8 and FT4) sits beside Call CQ, as on the desk; while a run is on, Stop auto-call stays during each contact.
+  const auto = !s.canAutoCall ? [] : s.autoCall ? [["Stop auto-call", "auto on", "autoCall", false, 0, { on: false }]]
+    : idle || !c.active ? [["Auto-call", "auto", "autoCall", !s.radioOk, 0, { on: true }]] : [];
   return kbd
     ? s.macros.map(m => [m.caption, m.next ? "next" : "", "macro", false, m.key])
         .concat(!idle && c.active ? (c.canLogNow ? [["Log now", "", "logNow", false]] : []).concat([["Abandon", "red", "abandon", false]]) : [])
     : idle || !c.active
     // Stop CQ is its own command, so a tap that lands just after CQ ended cannot start it again.
-    ? [s.callingCq ? ["Stop CQ", "red", "cqStop", false] : ["Call CQ", "", "cq", cqOff]]
+    ? [s.callingCq ? ["Stop CQ", "red", "cqStop", false] : ["Call CQ", "", "cq", cqOff]].concat(auto)
     // A Hound still calling its Fox: another 2 minutes from now, before the calling limit runs out.
     : [["Resend", "", "resend", false]].concat(c.canRestartHound ? [["Keep calling", "", "houndRestart", false]] : [],
-        c.canLogNow ? [["Log now", "", "logNow", false]] : [], [["Abandon", "red", "abandon", false]]);
+        c.canLogNow ? [["Log now", "", "logNow", false]] : [], auto, [["Abandon", "red", "abandon", false]]);
 }
+// What a contact button sends with its command: the macro key, or Auto-call's on or off.
+function btnArgs(key, args) { return key ? { key } : args || {}; }
 
 // WSPR mode: this card takes the place of the contact card and Next in line. Start beacon and I'm here are operator actions;
 // the station refuses Start unless the settings can be sent exactly as they are, and stops the beacon when nobody gives input.
@@ -698,10 +757,10 @@ function renderContact(s) {
   const kbd = s.macros.length > 0;
   const btns = contactButtons(s);
   if (changed("contactBtns", btns)) {
-    $("contactBtns").replaceChildren(...btns.map(([text, cls, type, off, key]) => button(text, cls, () => cmd(type, key ? { key } : {}), off)));
+    $("contactBtns").replaceChildren(...btns.map(([text, cls, type, off, key, args]) => button(text, cls, () => cmd(type, btnArgs(key, args)), off)));
   }
   if (c && c.map) loadWorld();
-  if (!changed("contactBody", { c, cq: s.callingCq, heard: s.cqListening, wide, talk: s.conversation, world: !!world })) return;
+  if (!changed("contactBody", { c, cq: s.callingCq, auto: s.autoCall, heard: s.cqListening, wide, talk: s.conversation, world: !!world })) return;
   const box = $("contactBody"); box.replaceChildren();
   if (idle && kbd) {
     box.append(el("div", "lbl", s.callingCq ? "Calling CQ" : s.cqListening ? "CQ sent" : "Not in a contact"));
@@ -712,8 +771,9 @@ function renderContact(s) {
     return;
   }
   if (idle) {
-    box.append(el("div", "lbl", s.callingCq ? "Calling CQ" : "Not in a contact"));
-    box.append(el("div", "sub", s.callingCq ? "Waiting for a station to answer." : "Call a station in Next in line, or call CQ."));
+    box.append(el("div", "lbl", s.callingCq ? "Calling CQ" : s.autoCall ? "Auto-call on" : "Not in a contact"));
+    box.append(el("div", "sub", s.callingCq ? "Waiting for a station to answer."
+      : s.autoCall ? "Calls the next station in Next in line as soon as one can be called." : "Call a station in Next in line, or call CQ."));
     return;
   }
   const head = el("div", "chead"), left = el("div", "l");
@@ -854,7 +914,7 @@ function stationRow(r, command) {
     if (r.chanceReason) chance.append(el("span", "s", " " + r.chanceReason));
     row.append(cl, el("span", "cell wrap", r.where), el("span", "cell", r.doing), el("span", "cell", r.db ? r.db + " dB" : ""),
       chance, age, el("span", "cell s", r.lastWorked));
-    row.append(r.button ? button(r.button, "", () => cmd(command || "call", { call: r.call }), !state.radioOk) : el("span"));
+    row.append(acts(pinButton(r.call, false), r.button ? button(r.button, "", () => cmd(command || "call", { call: r.call }), !state.radioOk) : null));
     return { item: row, age, bare: true };
   }
   const it = el("div", "it");
@@ -870,12 +930,39 @@ function stationRow(r, command) {
   line3.append(age);
   left.append(line3);
   left.onclick = () => openDetails(r.call);
-  it.append(left);
-  if (r.button) it.append(button(r.button, "", () => cmd(command || "call", { call: r.call }), !state.radioOk));
+  it.append(left, acts(pinButton(r.call, false), r.button ? button(r.button, "", () => cmd(command || "call", { call: r.call }), !state.radioOk) : null));
   return { item: it, age };
 }
 
+// Pinned (issue #259): stations pinned above Next in line, whatever they are doing, in the order pinned. Each row has the
+// filled pin that unpins it, and Call, or Call when free while the station is busy, as on the desk. The tablet's card and
+// the phone's tile share the rows.
+function pinnedRow(p) {
+  const it = el("div", "it" + (p.inContact ? " cur" : ""));
+  const left = el("div", "left");
+  const c = el("div", "c", p.call + " ");
+  if (p.need) c.append(el("span", "tag", p.need), " ");
+  const n = parseInt(p.calling, 10);
+  if (n > 0) { const pile = el("span", "pile", String(n)); pile.title = p.calling; c.append(pile); }
+  left.append(c, el("div", "s", [p.status, p.where, p.db ? p.db + " dB" : ""].filter(Boolean).join(" · ")));
+  const line3 = el("div", "s");
+  const age = el("span");
+  line3.append(age);
+  left.append(line3);
+  left.onclick = () => openDetails(p.call);
+  it.append(left, acts(pinButton(p.call, true),
+    p.canMarkFree ? freeButton(p.call, p.callWhenFree) : p.button ? button(p.button, "", () => cmd("call", { call: p.call }), !state.radioOk) : null));
+  return { item: it, age };
+}
+function renderPinned(box, s) {
+  box.classList.toggle("hidden", s.pinned.length === 0);
+  list(box, box.id, "Pinned", String(s.pinned.length), s.pinned, "", pinnedRow);
+  // The phone's tile is headed like the other tiles ("PINNED · 2").
+  if (box.id === "tPinned" && box.firstChild && box.firstChild.className === "head") box.firstChild.replaceWith(tileHead("Pinned · " + s.pinned.length));
+}
+
 function renderLine(s) {
+  renderPinned($("pinned"), s);
   list($("line"), "line", "Next in line", String(s.line.length), s.line, "Nobody you need is calling CQ right now.", r => stationRow(r), COLUMNS);
 }
 
@@ -904,7 +991,7 @@ function renderStations(s) {
       cl.append(el("b", null, w.call));
       if (w.need) cl.append(el("span", "tag", w.need));
       cl.onclick = () => openDetails(w.call);
-      row.append(cl, el("span", "cell", w.where), el("span", "cell s", w.reason), el("span"));
+      row.append(cl, el("span", "cell", w.where), el("span", "cell s", w.reason), acts(pinButton(w.call, false), freeButton(w.call, w.callWhenFree)));
       return { item: row };
     }
     const it = el("div", "it");
@@ -913,7 +1000,7 @@ function renderStations(s) {
     if (w.need) c.append(el("span", "tag", w.need));
     left.append(c, el("div", "s", [w.where, w.reason].filter(Boolean).join(" · ")));
     left.onclick = () => openDetails(w.call);
-    it.append(left);
+    it.append(left, acts(pinButton(w.call, false), freeButton(w.call, w.callWhenFree)));
     return { item: it };
   }, ["Call", "Where", "Why not now", ""]);
 }
@@ -1025,7 +1112,10 @@ function renderDetails(s) {
     box.append(el("b", null, "Your contacts"));
     if (d.past.length === 0) box.append(el("div", "s", "No contacts with this call yet."));
     d.past.forEach(p => box.append(el("div", "s", [p.date, p.band, p.mode, p.confirmed].filter(Boolean).join(" · "))));
-    if (d.button) box.append(button(d.button, "red", () => { cmd(d.command, { call: d.call }); closeDetails(); }, !s.radioOk));
+    const dbtns = el("div", "btns");
+    if (d.canPin) dbtns.append(button(d.pinned ? "Unpin" : "Pin to top", d.pinned ? "next" : "", () => cmd("pin", { call: d.call, on: !d.pinned })));
+    if (d.button) dbtns.append(button(d.button, "red", () => { cmd(d.command, { call: d.call }); closeDetails(); }, !s.radioOk));
+    if (dbtns.childElementCount) box.append(dbtns);
   }
   $("details")._heard.textContent = heard ? "Heard now: " + heard : "Not heard on this band right now.";
 }
@@ -1478,6 +1568,7 @@ function renderDash(s) {
   dashCallers(s);
   dashHear(s);
   dashBand(s);
+  renderPinned($("tPinned"), s);
   dashLine(s);
   dashLog(s);
 }
@@ -1489,18 +1580,20 @@ function dashContact(s) {
   const btns = contactButtons(s);
   const meters = s.transmitting && s.radioTab ? s.radioTab.meters : null;
   if (c && c.map) loadWorld();
-  if (!changed("dContact", { c, cq: s.callingCq, tx: s.transmitting, on: s.onAir, talk: s.conversation, btns, ok: s.radioOk, meters, world: !!world })) return;
+  if (!changed("dContact", { c, cq: s.callingCq, auto: s.autoCall, tx: s.transmitting, on: s.onAir, talk: s.conversation, btns, ok: s.radioOk, meters, world: !!world })) return;
   const box = $("tContact"); box.replaceChildren();
   box.className = "t span2 hero" + (s.transmitting ? " tx" : !idle && c.active ? " live" : "");
   const cur = idle ? -1 : c.steps.findIndex(x => x.look === "sending" || x.look === "waiting");
-  const state = s.transmitting ? "● On air" : idle ? (s.callingCq ? "Calling CQ" : "Not in a contact") : c.active ? "Listening" : c.caption;
+  const state = s.transmitting ? "● On air" : idle ? (s.callingCq ? "Calling CQ" : s.autoCall ? "Auto-call on" : "Not in a contact") : c.active ? "Listening" : c.caption;
   const step = !idle && !kbd && cur >= 0 ? " · step " + (cur + 1) + "/" + c.steps.length : "";
   box.append(tileHead(state + step, el("span", "k", "")));
   box.querySelector(".th").lastChild.id = "dashLeft";
   if (idle) {
     if (s.transmitting && s.onAir) box.append(el("div", "txline mono", "→ " + s.onAir));
     box.append(...txMeters(s));
-    box.append(el("div", "sub", s.callingCq ? "Waiting for a station to answer." : kbd ? "Call a station below, or press F1 to call CQ." : "Call a station below, or call CQ."));
+    box.append(el("div", "sub", s.callingCq ? "Waiting for a station to answer."
+      : s.autoCall ? "Calls the next station in Next in line as soon as one can be called."
+      : kbd ? "Call a station below, or press F1 to call CQ." : "Call a station below, or call CQ."));
     if (kbd) box.append(conversation(s.conversation));
   } else {
     const top = el("div", "callrow");
@@ -1531,7 +1624,7 @@ function dashContact(s) {
     }
   }
   const row = el("div", "hbtns" + (idle && !kbd ? " one" : ""));
-  row.append(...btns.map(([text, cls, type, off, key]) => button(text, cls, () => cmd(type, key ? { key } : {}), off)));
+  row.append(...btns.map(([text, cls, type, off, key, args]) => button(text, cls, () => cmd(type, btnArgs(key, args)), off)));
   box.append(row);
 }
 
@@ -1628,7 +1721,7 @@ function dashLine(s) {
   if (lineSort === "db") rows.sort((a, b) => (parseInt(b.db, 10) || -99) - (parseInt(a.db, 10) || -99));
   if (lineSort === "call") rows.sort((a, b) => a.call < b.call ? -1 : a.call > b.call ? 1 : 0);
   const head = el("div", "lr lh");
-  ["Call", "dB", "Heard", "Pile", ""].forEach(t => head.append(el("span", null, t)));
+  ["Call", "dB", "Heard", "Pile", "", ""].forEach(t => head.append(el("span", null, t)));
   box.append(head);
   rows.forEach(r => {
     const row = el("div", "lr");
@@ -1646,7 +1739,7 @@ function dashLine(s) {
     const pile = el("span");
     const n = parseInt(r.calling, 10);
     if (n > 0) { const p = el("span", "pile", String(n)); p.title = r.calling; pile.append(p); } else pile.append(el("span", "s", "–"));
-    row.append(cl, el("span", "db", r.db), age, pile,
+    row.append(cl, el("span", "db", r.db), age, pile, pinButton(r.call, false),
       r.button ? button(r.button, "next", () => cmd("call", { call: r.call }), !state.radioOk) : el("span"));
     box.append(row);
   });

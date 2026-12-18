@@ -11,6 +11,8 @@ using System.Globalization;
 using Ft8Client.App.Engine;
 using Ft8Client.App.Services;
 using Ft8Client.Core;
+using Ft8Client.Core.Messages;
+using Ft8Client.Core.Ranking;
 using Ft8Client.Core.Remote;
 using Ft8Client.Core.Time;
 
@@ -211,7 +213,7 @@ public sealed class RemoteControl
         // would go out or be logged under the profile in use is refused, so nobody transmits under another operator's
         // callsign; everything else (Stop, Stop CQ, Abandon, the band, the offset, the radio) works as for anyone.
         if (cmd.Type == "switchProfile") return SwitchProfile(deviceId, now);
-        if (OperatesAs(cmd.Type) && ProfileFor(deviceId) is { OnMine: false } offer) return NotYetYours(offer);
+        if (OperatesAs(cmd) && ProfileFor(deviceId) is { OnMine: false } offer) return NotYetYours(offer);
         TakeControl(deviceId, now);
         switch (cmd.Type)
         {
@@ -236,6 +238,13 @@ public sealed class RemoteControl
             case "dismiss" when call.Length > 0:
                 _target.DismissCaller(call);
                 return null;
+            case "pin" when call.Length > 0 && cmd.On is { } pin:
+                return Pin(call, pin);
+            case "callWhenFree" when call.Length > 0 && cmd.On is { } free:
+                _target.SetCallWhenFree(call, free);
+                return null;
+            case "autoCall" when cmd.On is { } auto:
+                return AutoCall(auto);
             case "cq":
                 _target.ToggleCq();
                 return null;
@@ -299,9 +308,30 @@ public sealed class RemoteControl
     }
 
     // Commands that put the station's callsign on the air or in the log: a linked user sends them only from their own
-    // profile. Tune is not one: its carrier carries no callsign.
-    private static bool OperatesAs(string type) =>
-        type is "cq" or "call" or "answer" or "answerAfter" or "resend" or "macro" or "jump" or "logNow" or "houndRestart" or "wsprStart" or "wsprHere";
+    // profile. Tune is not one: its carrier carries no callsign. Nor is pinning, or turning Auto-call or a Call when free
+    // mark off: those never start a transmission.
+    private static bool OperatesAs(RemoteCommand cmd) =>
+        cmd.Type is "cq" or "call" or "answer" or "answerAfter" or "resend" or "macro" or "jump" or "logNow" or "houndRestart" or "wsprStart" or "wsprHere"
+        || cmd.Type is "callWhenFree" or "autoCall" && cmd.On == true;
+
+    // The pin on a call-list row, as on the desk. Unpinning a station that is not pinned is not an error: a second tap
+    // can arrive after the first one has already unpinned it.
+    private string? Pin(string call, bool on)
+    {
+        if (_target.SetFollowed(call, on) || !on) return null;
+        if (_target.Snapshot.Followed.Any(f => Callsign.EqualsCall(f, call))) return null;
+        return _target.Snapshot.Followed.Count >= FollowList.Max
+            ? $"You have pinned {FollowList.Max} stations already. Unpin one to pin {call}."
+            : $"{call} is not heard on this band, so it cannot be pinned.";
+    }
+
+    // The Auto-call button beside Call CQ, FT8 and FT4 only as on the desk. Turning it off always works.
+    private string? AutoCall(bool on)
+    {
+        if (on && !ModeInfo.IsSlotted(_target.Snapshot.Mode)) return "Auto-call is for FT8 and FT4.";
+        _target.SetAutoCall(on);
+        return null;
+    }
 
     private static string NotYetYours(RemoteProfileOffer offer) => offer.Busy is { } busy
         ? $"Not done: the station is on {offer.InUse}, busy {busy}. You can switch to {offer.Mine} when it is idle."
@@ -352,6 +382,8 @@ public sealed class RemoteControl
         "halt" or "abandon" or "cq" or "cqStop" or "switchProfile" or "resend" or "logNow" or "houndRestart" or "band" or "offsetAuto" or "goTo" => true,
         "wsprStart" or "wsprStop" or "wsprHere" => true,
         "call" or "answer" or "answerAfter" or "dismiss" => call.Length > 0,
+        "pin" or "callWhenFree" => call.Length > 0 && cmd.On is not null,
+        "autoCall" => cmd.On is not null,
         "jump" => cmd.Step is not null,
         "offset" => cmd.Hz is not null,
         "power" => cmd.Watts is not null,

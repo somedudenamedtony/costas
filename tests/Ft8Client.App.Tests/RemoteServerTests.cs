@@ -312,14 +312,31 @@ public sealed class RemoteServerTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("dismiss")]
-    [InlineData("tune")]
-    [InlineData("offsetAuto")]
-    public async Task HandleAsync_LinkedUserNothingGoesOutAsThem_CarriedOutWithoutSwitching(string type)
+    [InlineData("callWhenFree")]
+    [InlineData("autoCall")]
+    public async Task HandleAsync_LinkedUserStartsAutoCallOrMarkBeforeSwitching_Refused(string type)
+    {
+        var (rc, device, _) = await LinkedAsync(NotMine);
+        _target.Snapshot = new SessionSnapshot { Mode = Mode.Ft8 };
+
+        (await rc.HandleAsync(device, new RemoteCommand(type, "ve7xyz", On: true)))
+            .Should().Be("Not done: the station is on K1ABC (Home profile). Tap Operate as AB1CD first.");
+        _target.Calls.Should().BeEmpty("both would call a station under another operator's callsign");
+    }
+
+    [Theory]
+    [InlineData("dismiss", null)]
+    [InlineData("tune", null)]
+    [InlineData("offsetAuto", null)]
+    [InlineData("pin", true)] // pinning never transmits
+    [InlineData("pin", false)]
+    [InlineData("callWhenFree", false)] // turning things off never starts a transmission
+    [InlineData("autoCall", false)]
+    public async Task HandleAsync_LinkedUserNothingGoesOutAsThem_CarriedOutWithoutSwitching(string type, bool? on)
     {
         var (rc, device, asked) = await LinkedAsync(NotMine);
 
-        await rc.HandleAsync(device, new RemoteCommand(type, "ve7xyz"));
+        await rc.HandleAsync(device, new RemoteCommand(type, "ve7xyz", On: on));
 
         asked.Should().BeEmpty();
         rc.Lease.IsHeld.Should().BeTrue("a deliberate command still takes control");
