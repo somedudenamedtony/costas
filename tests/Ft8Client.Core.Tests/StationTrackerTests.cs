@@ -219,11 +219,12 @@ public class StationTrackerTests
     {
         var t = NewTracker();
         t.ApplySlot(S(1), [H(S(1), "K7RGB W9RDL -10")]);
-        t.Find("W9RDL")!.DistanceKm.Should().NotBeNull("the entity position is used without a grid");
+        t.Find("W9RDL")!.DistanceKm.Should().BeNull("a country's centre point is not the station's location");
         t.SetLookup("W9RDL", "EN52", "IL");
         var s = t.Find("W9RDL")!;
         s.Grid.Should().Be("EN52");
         s.Region.Should().Be("IL");
+        s.DistanceKm.Should().NotBeNull("the lookup grid places the station");
     }
 
     [Fact]
