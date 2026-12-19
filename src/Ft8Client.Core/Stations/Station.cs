@@ -33,10 +33,13 @@ public sealed record Station
     /// <summary>Continent from the country file.</summary>
     public string? Continent => Entity?.Continent;
 
-    /// <summary>Great-circle distance from my grid in kilometres, if a position is known.</summary>
+    /// <summary>
+    /// Great-circle distance from my grid in kilometres, when the station's grid is known (sent on the air or from a
+    /// callsign lookup). Null otherwise: a country's centre point is not the station's location.
+    /// </summary>
     public double? DistanceKm { get; init; }
 
-    /// <summary>Initial bearing from my grid in degrees, if a position is known.</summary>
+    /// <summary>Initial bearing from my grid in degrees, when the station's grid is known; null otherwise.</summary>
     public int? Bearing { get; init; }
 
     /// <summary>The slot parity it transmits in; null for a station heard in a keyboard mode, which has no slots.</summary>

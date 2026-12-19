@@ -61,11 +61,12 @@ public sealed class StationTracker
     /// <summary>Finds a station by call.</summary>
     public Station? Find(string call) => _stations.GetValueOrDefault(Callsign.Normalize(call));
 
-    /// <summary>Changes my call and grid (station profile switch).</summary>
+    /// <summary>Changes my call and grid (station profile switch). Distances and bearings are worked out again from the new grid.</summary>
     public void SetMyStation(string myCall, string? myGrid)
     {
         _myCall = Callsign.Normalize(myCall);
         _myPosition = Messages.Grid.ToLatLon(myGrid);
+        foreach (var call in _stations.Keys.ToList()) _stations[call] = Place(_stations[call], _stations[call].Grid);
     }
 
     /// <summary>Removes every station whose call matches (a call just put on the block list).</summary>
@@ -347,7 +348,10 @@ public sealed class StationTracker
     {
         var lookupGrid = _lookups.TryGetValue(s.Call, out var lk) ? lk.Grid : null;
         var useGrid = grid ?? lookupGrid;
-        var pos = Messages.Grid.ToLatLon(useGrid) ?? s.Entity?.Position;
+        // Only a grid places the station. The country file's centre point is not used: for a large country it is
+        // hundreds of miles from most stations in it (the middle of the USA for a station next door), so a distance
+        // worked out from it would be made up.
+        var pos = Messages.Grid.ToLatLon(useGrid);
         double? dist = null;
         int? bearing = null;
         if (pos is { } p && _myPosition is { } me)
