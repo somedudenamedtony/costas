@@ -334,6 +334,11 @@ account; where TQSL is and the list of LoTW users are shared by all profiles.
 
 The password is kept in Windows Credential Manager, one for each station profile.
 
+Once downloads are on or a TQSL upload has run, a **LoTW** light in the top bar shows how the last download and upload
+went. It turns red when LoTW refuses the login or TQSL cannot sign (no certificate for the callsign, a Station Location
+TQSL does not know, TQSL missing), and amber when LoTW could not be reached and Costas will try again. A refused login is
+tried again at the usual download time, or at once with **LoTW ▾ › Download new confirmations** in the Log view.
+
 ### eQSL
 
 In **Settings › Logbooks › eQSL**, enter your eQSL.cc username and password, and copy the **QTH nickname** for the

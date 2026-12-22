@@ -51,6 +51,10 @@ public sealed class LotwService : IDisposable
     private int _autoUploading;
     private readonly SemaphoreSlim _downloadLock = new(1, 1);
     private readonly SemaphoreSlim _uploadLock = new(1, 1);
+    private readonly Lock _lightGate = new();
+    // What the light says about downloads and about TQSL uploads; Light() shows the one that needs a look.
+    private ServiceStatus? _downloadLight;
+    private ServiceStatus? _uploadLight;
 
     /// <summary>Creates the service. <paramref name="allowed"/> is false in simulation.</summary>
     public LotwService(Session session, AppSettingsAccessor settings, ISecretStore secrets, QsoRepository qsos, SyncStateRepository sync,
@@ -153,7 +157,7 @@ public sealed class LotwService : IDisposable
     /// <summary>Downloads new confirmations now. Returns a message for the status line.</summary>
     public async Task<string> DownloadNowAsync(CancellationToken ct) => (await DownloadAsync(ct).ConfigureAwait(false)).Text;
 
-    // The status-line message, and whether LoTW answered with a report (false when it failed and should be tried sooner).
+    // The status-line message, and whether to wait the usual interval (false when LoTW failed and should be tried sooner).
     private async Task<(string Text, bool Ok)> DownloadAsync(CancellationToken ct)
     {
         var o = _settings.Current.Profile.Lotw;
@@ -172,15 +176,17 @@ public sealed class LotwService : IDisposable
             var since = last?.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
             // The report client keeps its own, longer deadlines (LoTW can take many minutes to start sending).
             using var http = HttpFactory.Create(call, timeout: LotwReportClient.TotalTimeout + TimeSpan.FromMinutes(1));
-            _session.SetService(ServiceNames.Lotw, new ServiceStatus(ServiceHealth.Ok, Loc.T("Downloading LoTW confirmations"), _clock.UtcNow));
+            SetDownloadLight(new ServiceStatus(ServiceHealth.Ok, Loc.T("Downloading LoTW confirmations"), _clock.UtcNow));
             var report = await new LotwReportClient(http).FetchAsync(o.Username!, password, since, call, ct).ConfigureAwait(false);
             _session.ReportIntegrationOperation(ServiceNames.Lotw, "sync", report.Ok ? "ok" : "failed");
             if (!report.Ok)
             {
-                _session.SetService(ServiceNames.Lotw, new ServiceStatus(report.Error!.Contains("login", StringComparison.Ordinal) ? ServiceHealth.Down : ServiceHealth.Degraded,
-                    report.Error, _clock.UtcNow));
+                var refused = LoginRefused(report.Error!);
+                SetDownloadLight(new ServiceStatus(refused ? ServiceHealth.Down : ServiceHealth.Degraded, report.Error!, _clock.UtcNow));
                 Log.Warning("LoTW download failed: {Message}", report.Error);
-                return (report.Error!, false);
+                // A refused login is asked again at the usual interval (or when the operator presses Download now), not
+                // sooner: retrying cannot help until the password changes.
+                return (report.Error!, refused);
             }
             var records = report.Records
                 .Select(r => AdifMapper.ToQso(r, ProfileId, call, QsoSource.Lotw, _countries))
@@ -191,7 +197,7 @@ public sealed class LotwService : IDisposable
                 _sync.Set(ProfileId, SyncTarget, lastQsl.AddSeconds(1), null); // qso_qslsince is inclusive: the last one came back every time
             LastDownloadUtc = _clock.UtcNow;
             var text = records.Count == 0 ? Loc.T("No new LoTW confirmations") : records.Count == 1 ? Loc.T("1 new LoTW confirmation") : Loc.F("{0} new LoTW confirmations", records.Count);
-            _session.SetService(ServiceNames.Lotw, new ServiceStatus(ServiceHealth.Ok, text, _clock.UtcNow));
+            SetDownloadLight(new ServiceStatus(ServiceHealth.Ok, text, _clock.UtcNow));
             Log.Information("LoTW download: {Count} confirmations ({Matched} matched, {Added} added)", records.Count, matched, added);
             if (records.Count > 0) LogChanged?.Invoke();
             return (added > 0 ? Loc.F("{0}; {1} were not in the log and were added.", text, added) : text + ".", true);
@@ -211,13 +217,22 @@ public sealed class LotwService : IDisposable
     {
         if (!_allowed) return (Loc.T("Nothing is uploaded to LoTW in simulation."), false);
         var tqsl = TqslPath;
-        if (tqsl is null) return (Remember(Loc.T("TQSL not found. Install TQSL from ARRL or set its path in Settings.")), false);
+        if (tqsl is null)
+        {
+            var missing = Remember(Loc.T("TQSL not found. Install TQSL from ARRL or set its path in Settings."));
+            SetUploadLight(new ServiceStatus(ServiceHealth.Down, missing, _clock.UtcNow));
+            return (missing, false);
+        }
         if (!await _uploadLock.WaitAsync(0, ct).ConfigureAwait(false)) return (Loc.T("A LoTW upload is already running."), true);
         string? file = null;
         try
         {
             var pending = _qsos.PendingLotw(_settings.Current.Profile.Callsign);
-            if (pending.Count == 0) return (Remember(Loc.T("Every contact is already on LoTW.")), false);
+            if (pending.Count == 0)
+            {
+                SetUploadLight(null);
+                return (Remember(Loc.T("Every contact is already on LoTW.")), false);
+            }
             Directory.CreateDirectory(_uploadFolder);
             file = Path.Combine(_uploadFolder, $"upload-{_clock.UtcNow:yyyyMMddHHmmss}.adi");
             await File.WriteAllTextAsync(file, AdifWriter.Document(pending.Select(AdifMapper.ToAdif), _clock.UtcNow), ct).ConfigureAwait(false);
@@ -225,11 +240,15 @@ public sealed class LotwService : IDisposable
             _session.ReportIntegrationOperation(ServiceNames.Lotw, "upload", r.Uploaded ? "ok" : "failed");
             if (r.Uploaded) _qsos.SetLotwUploadState(pending.Select(q => q.Id), UploadState.Uploaded);
             Log.Information("TQSL upload of {Count} contacts: {Message}", pending.Count, r.Message);
-            return (Remember(r.Uploaded ? Loc.F("{0} ({1} contacts).", r.Message, pending.Count) : r.Message + "."), !r.Uploaded);
+            var said = Remember(r.Uploaded ? Loc.F("{0} ({1} contacts).", r.Message, pending.Count) : r.Message + ".");
+            SetUploadLight(new ServiceStatus(UploadHealth(r), said, _clock.UtcNow));
+            return (said, !r.Uploaded);
         }
         catch (IOException ex)
         {
-            return (Remember(Loc.F("Could not write the file for TQSL: {0}", ex.Message)), true);
+            var said = Remember(Loc.F("Could not write the file for TQSL: {0}", ex.Message));
+            SetUploadLight(new ServiceStatus(ServiceHealth.Degraded, said, _clock.UtcNow));
+            return (said, true);
         }
         finally
         {
@@ -256,8 +275,51 @@ public sealed class LotwService : IDisposable
     private void ShowStatus(string? text)
     {
         var o = _settings.Current.Profile.Lotw;
-        if (!_allowed || !o.Enabled) _session.SetService(ServiceNames.Lotw, ServiceStatus.Off(Loc.T("LoTW off")));
-        else if (text is not null) _session.SetService(ServiceNames.Lotw, new ServiceStatus(ServiceHealth.Ok, text, _clock.UtcNow));
+        if (!_allowed || !o.Enabled) SetDownloadLight(null);
+        else if (text is not null) SetDownloadLight(new ServiceStatus(ServiceHealth.Ok, text, _clock.UtcNow));
+    }
+
+    /// <summary>
+    /// How a TQSL run that did not upload shows on the light: red when nothing changes until the operator fixes something
+    /// (TQSL could not start or read the file, no usable certificate or Station Location, a command TQSL did not take),
+    /// amber when a later run can work (LoTW unreachable, refused or odd, TQSL cancelled or too slow).
+    /// </summary>
+    internal static ServiceHealth UploadHealth(TqslResult r) => r.Uploaded ? ServiceHealth.Ok
+        : r.Code is -1 && r.Message.StartsWith("Could not start", StringComparison.Ordinal) ? ServiceHealth.Down
+        : r.Code is 4 or 5 or 6 or 7 or 10 ? ServiceHealth.Down
+        : ServiceHealth.Degraded;
+
+    /// <summary>True when LoTW's answer to a download says it did not take the login name or password.</summary>
+    internal static bool LoginRefused(string error) => error.Contains("login", StringComparison.Ordinal);
+
+    /// <summary>
+    /// What the LoTW light shows from the latest download and upload outcomes: a problem with either before good news,
+    /// red before amber, otherwise the download's news (or the upload's when downloads are off). Off when neither has
+    /// anything to say.
+    /// </summary>
+    internal static ServiceStatus Light(ServiceStatus? download, ServiceStatus? upload)
+    {
+        static int Rank(ServiceStatus? s) => s?.Health switch { ServiceHealth.Down => 2, ServiceHealth.Degraded => 1, _ => 0 };
+        if (Rank(upload) > Rank(download)) return upload!;
+        return download ?? upload ?? ServiceStatus.Off(Loc.T("LoTW off"));
+    }
+
+    private void SetDownloadLight(ServiceStatus? status)
+    {
+        lock (_lightGate)
+        {
+            _downloadLight = status;
+            _session.SetService(ServiceNames.Lotw, Light(_downloadLight, _uploadLight));
+        }
+    }
+
+    private void SetUploadLight(ServiceStatus? status)
+    {
+        lock (_lightGate)
+        {
+            _uploadLight = status;
+            _session.SetService(ServiceNames.Lotw, Light(_downloadLight, _uploadLight));
+        }
     }
 
     // Downloads every DownloadHours; after a failed download (LoTW slow or down) tries again sooner, from 30 minutes up.

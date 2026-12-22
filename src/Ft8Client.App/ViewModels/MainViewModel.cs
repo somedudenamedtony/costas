@@ -759,6 +759,9 @@ public sealed partial class MainViewModel : ObservableObject, IOperateCommands, 
         // Shown only once set up: most operators have no Wavelog or Cloudlog site.
         if (s.Services.TryGetValue(ServiceNames.Cloudlog, out var logbook) && logbook.Health != ServiceHealth.Off)
             lights.Add(Indicator(Loc.N("Wavelog/Cloudlog"), s, ServiceNames.Cloudlog));
+        // LoTW downloads and TQSL uploads: shown once set up, so a refused login or a failed signing is not only in Diagnostics.
+        if (s.Services.TryGetValue(ServiceNames.Lotw, out var lotw) && lotw.Health != ServiceHealth.Off)
+            lights.Add(Indicator("LoTW", s, ServiceNames.Lotw));
         if (s.Services.TryGetValue(ServiceNames.ClubLog, out var clubLog) && clubLog.Health != ServiceHealth.Off)
             lights.Add(Indicator("Club Log", s, ServiceNames.ClubLog));
         if (s.Services.TryGetValue(ServiceNames.HrdLog, out var hrdLog) && hrdLog.Health != ServiceHealth.Off)
