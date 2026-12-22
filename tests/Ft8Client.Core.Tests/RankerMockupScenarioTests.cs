@@ -107,10 +107,11 @@ public class RankerMockupScenarioTests
             Messages.Report.Format(r.Station.LastSnr),
             StationText.Chance(r.Chance))).ToList();
 
+        // KH6TU hears me itself, so it leads JA1QRS (only heard in Japan) within the same need (owner decision 2026-12-22).
         rows.Should().Equal(
             "ZL2RPA | New Zealand | New DXCC | Calling CQ, 6 slots | Yes, -22 | -19 | Fair",
-            "JA1QRS | Japan | New DXCC 20 m | Calling CQ, 3 slots | Japan does, at -17 | -08 | Good",
             "KH6TU | Hawaii | New DXCC 20 m | Calling CQ, 4 slots, fading | Yes, -14 | -21 | Fair",
+            "JA1QRS | Japan | New DXCC 20 m | Calling CQ, 3 slots | Japan does, at -17 | -08 | Good",
             "VK3BMT | Australia | New grid | Calling CQ DX, 2 slots | No reports yet | -11 | Fair",
             "VE7HLB | Canada | New call | Calling CQ, 2 slots | Yes, -10 | -10 | Good",
             "LU8DCM | Argentina | New call | Calling CQ, 2 slots | Yes, -20 | -12 | Fair",
