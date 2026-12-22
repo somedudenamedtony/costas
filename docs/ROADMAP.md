@@ -19,9 +19,9 @@ Make it straightforward to get a real station receiving and ready for a first co
 **Outcome measures:** First-run milestones, setup completion, radio connection outcomes and first decode/QSO; compare across versions and supported platforms without treating anonymous daily IDs as unique operators.
 
 - [#281 First-run activation and guided recovery](https://github.com/somedudenamedtony/costas/issues/281) — P0, Now
-  - [#294 Audit first-run station readiness and setup exits](https://github.com/somedudenamedtony/costas/issues/294)
+  - [#294 Audit first-run station readiness and setup exits](https://github.com/somedudenamedtony/costas/issues/294) — first pass: [audits/2026-12-first-run-readiness.md](audits/2026-12-first-run-readiness.md)
 - [#285 Radio and audio compatibility & recovery](https://github.com/somedudenamedtony/costas/issues/285) — P0, Now
-  - [#297 Build a rig compatibility and connection-fault triage matrix](https://github.com/somedudenamedtony/costas/issues/297)
+  - [#297 Build a rig compatibility and connection-fault triage matrix](https://github.com/somedudenamedtony/costas/issues/297) — first pass: [audits/2026-12-rig-compatibility.md](audits/2026-12-rig-compatibility.md)
 
 ### [#276 Assisted Operating](https://github.com/somedudenamedtony/costas/issues/276) — P1, Now
 
