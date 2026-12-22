@@ -51,6 +51,7 @@ Make Costas a trustworthy home for station logs, external services and establish
 - [#286 Logbook transaction reliability](https://github.com/somedudenamedtony/costas/issues/286) — P1, Now
   - [#298 Audit integration operation outcomes and unresolved status](https://github.com/somedudenamedtony/costas/issues/298)
 - [#287 Log migration, backup and interoperability](https://github.com/somedudenamedtony/costas/issues/287) — P1, Next
+  - Findings: [log portability check, December 2026](audits/2026-12-log-portability.md)
 
 ### [#278 Expanded Capabilities](https://github.com/somedudenamedtony/costas/issues/278) — P2, Later
 

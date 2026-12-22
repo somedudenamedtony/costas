@@ -172,7 +172,9 @@ Once a day Costas copies the log and your settings into the `backups` folder in 
 last 14 days. The copy is taken while Costas runs, so there is nothing to do.
 
 To go back to a copy: close Costas, rename `costas.db` in the data folder to keep it, copy the backup you want in as
-`costas.db`, and start Costas again. Contacts made after that backup are in your QRZ logbook, LoTW or your other
+`costas.db`, and start Costas again. If `costas.db-wal` and `costas.db-shm` are also in the folder (they are left
+there when Costas or Windows stopped without closing it properly), move them out together with the old `costas.db`:
+left in place they would be applied to the backup, and you would get your current log back instead of the copy. Contacts made after that backup are in your QRZ logbook, LoTW or your other
 logger if uploads were on, and an ADIF import brings them back.
 
 ### ADIF copy of the log {#adif-copy}

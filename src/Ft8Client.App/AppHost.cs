@@ -2092,6 +2092,15 @@ public sealed class AppHost : IAsyncDisposable
         await PowerOffOnExitAsync().ConfigureAwait(false);
         await _rig.DisposeAsync().ConfigureAwait(false);
         foreach (var d in _disposables) d.Dispose();
+        try
+        {
+            // After everything that writes to the log has stopped: costas.db is then complete on its own.
+            Database.Checkpoint();
+        }
+        catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or IOException)
+        {
+            Log.Warning(ex, "Writing the log's journal into the database on exit failed");
+        }
         // Last: an update starts the new version as soon as this returns, and it must be able to take the lock.
         Instance?.Dispose();
         _decoder?.Dispose();
