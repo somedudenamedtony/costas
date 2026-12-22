@@ -379,7 +379,8 @@
       </DockPanel>
     </Border>
     <!-- An old all-users classic install whose shortcuts reopen it (owner report 2026-11-25: an update with no splash was
-         that old copy reinstalling Costas). Same look as the update bar. -->
+         that old copy reinstalling Costas), or on Linux the .deb left beside the AppImage (2026-12-22). Same look as the
+         update bar. -->
     <Border x:Name="OldCopyBar" IsVisible="{Binding Update.OldCopyVisible}" Classes.slim="{Binding Operate.Compact}" CornerRadius="6"
             Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1">
       <Border.Styles>
@@ -400,7 +401,7 @@
       <DockPanel LastChildFill="True">
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
           <Button Content="{l:Tr 'Remove old copy'}" Classes="accent" Command="{Binding Update.RemoveOldCopyCommand}" IsEnabled="{Binding !Update.OldCopyBusy}"
-                  ToolTip.Tip="{l:Tr 'Uninstalls the old copy and its shortcuts. Windows asks for an administrator\'s OK. Your log and settings are kept.'}" />
+                  ToolTip.Tip="{Binding Update.OldCopyTip}" />
           <Button Content="{l:Tr 'Not now'}" Command="{Binding Update.DismissOldCopyCommand}" IsEnabled="{Binding !Update.OldCopyBusy}" />
         </StackPanel>
         <DockPanel VerticalAlignment="Center" Margin="0,0,12,0">

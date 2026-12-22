@@ -113,7 +113,7 @@ public sealed class OldClassicInstallTests : IDisposable
     {
         var (updates, bar) = Bar();
         using var _ = updates;
-        var removed = new List<OldClassicInstall>();
+        var removed = new List<IOldInstall>();
         updates.RemoveOldCopy = old =>
         {
             removed.Add(old);

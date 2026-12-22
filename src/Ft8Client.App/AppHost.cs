@@ -662,6 +662,10 @@ public sealed class AppHost : IAsyncDisposable
 
         Updates = new UpdateService(Settings, Path.Combine(Paths.Temp, "updates"), Paths.Logs) { RestartArgs = RadioLauncher.Arguments(Args.Radio, Args.Home) };
         Updates.Start();
+        // The AppImage adds itself to the desktop's menu, in place of an old .deb's entry (LinuxMenuEntry). The main window
+        // only: radio windows run from the same AppImage.
+        if (OperatingSystem.IsLinux() && Args.Radio is null && Args.Home is null && Environment.GetEnvironmentVariable("APPIMAGE") is { Length: > 0 } appImage)
+            _ = Task.Run(() => LinuxMenuEntry.Ensure(appImage, Path.Combine(AppContext.BaseDirectory, "costas.png"), LinuxMenuEntry.DataHome()));
 
         StartUsage(log);
 

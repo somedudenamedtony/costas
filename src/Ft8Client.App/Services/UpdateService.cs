@@ -162,22 +162,23 @@ public sealed class UpdateService : IDisposable
     public string? FailedUpdate { get; private set; }
 
     /// <summary>
-    /// An old classic Costas installed for all users beside this Velopack install, whose shortcuts still open the old
-    /// version; the update bar offers to remove it. Null when there is none, or once it has been removed.
+    /// An old install beside this one whose shortcuts still open an old version: on Windows a classic Costas installed for
+    /// all users beside this Velopack install, on Linux the .deb beside an AppImage or tarball. The update bar offers to
+    /// remove it. Null when there is none, or once it has been removed.
     /// </summary>
-    public OldClassicInstall? OldCopy { get; private set; }
+    public IOldInstall? OldCopy { get; private set; }
 
     /// <summary>Shows the old copy notice without one installed (tests).</summary>
-    internal void ShowOldCopyForTests(OldClassicInstall old)
+    internal void ShowOldCopyForTests(IOldInstall old)
     {
         OldCopy = old;
         Changed?.Invoke();
     }
 
-    /// <summary>Runs the old copy's uninstaller; replaced in tests, which cannot answer Windows' administrator prompt.</summary>
-    internal Func<OldClassicInstall, Task<string?>> RemoveOldCopy { get; set; } = old => old.RemoveAsync();
+    /// <summary>Runs the old copy's removal; replaced in tests, which cannot answer the administrator or password prompt.</summary>
+    internal Func<IOldInstall, Task<string?>> RemoveOldCopy { get; set; } = old => old.RemoveAsync();
 
-    /// <summary>Removes <see cref="OldCopy"/> (Windows' administrator prompt). Returns null when done, or what went wrong.</summary>
+    /// <summary>Removes <see cref="OldCopy"/> (Windows' administrator prompt, Linux's password prompt). Returns null when done, or what went wrong.</summary>
     public async Task<string?> RemoveOldCopyAsync()
     {
         if (OldCopy is not { } old) return null;
@@ -265,7 +266,7 @@ public sealed class UpdateService : IDisposable
         _followedDevelopment = _settings.Current.Updates.DevelopmentBuilds;
         _settings.Changed += OnSettingsChanged;
         _timer.Change(TimeSpan.Zero, Interval);
-        if (_velopack is not null)
+        if (_velopack is not null && OperatingSystem.IsWindows())
         {
             _ = Task.Run(() =>
             {
@@ -277,6 +278,32 @@ public sealed class UpdateService : IDisposable
                     Changed?.Invoke();
                 }
             });
+        }
+        // Linux: the .deb's copy beside an AppImage or unpacked tarball. Not the .deb itself, and only when Costas runs as
+        // its own program (as the AppImage and tarball do), not inside a test host or "dotnet Costas.dll" while developing.
+        if (OperatingSystem.IsLinux() && _handler is null && IsCostasProgram(Environment.ProcessPath) && OldDebInstall.IsSeparateFrom(AppContext.BaseDirectory))
+            _ = FindOldDebAsync(OldDebInstall.FindAsync);
+    }
+
+    /// <summary>True when <paramref name="processPath"/> is Costas's own program rather than a host such as dotnet or a test runner.</summary>
+    internal static bool IsCostasProgram(string? processPath) =>
+        processPath is not null && string.Equals(Path.GetFileName(processPath), "Costas", StringComparison.Ordinal);
+
+    /// <summary>Looks for the .deb with <paramref name="find"/> and offers to remove it when it is installed.</summary>
+    internal async Task FindOldDebAsync(Func<OldDebInstall.CommandRun?, Task<OldDebInstall?>> find)
+    {
+        try
+        {
+            if (await find(null).ConfigureAwait(false) is { } old)
+            {
+                Log.Information("The .deb copy {Version} is still installed beside this one", old.Version);
+                OldCopy = old;
+                Changed?.Invoke();
+            }
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            Log.Information("Could not look for the .deb copy: {Error}", ex.Message);
         }
     }
 

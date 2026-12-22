@@ -293,6 +293,14 @@ shortcut: it is too old to have that window, and it reinstalls the current Costa
 in the bar Costas shows, or remove the Costas with the old version number in **Settings › Apps**. Unpin any taskbar
 icon that opened the old copy and pin Costas again once it is running.
 
+## Linux: an old Costas keeps opening
+
+You moved to the AppImage, but the menu or the `costas` command still opens an older version that never offers to
+update. That is the .deb's copy in `/opt/costas`. Start the AppImage once: it puts its own **Costas** entry in the menu
+in place of the .deb's, and shows a bar offering **Remove old copy**. Click it and type your password, or run
+`sudo apt remove costas` in a terminal. Your log and settings are kept. If an old tarball folder is the one opening,
+delete that folder.
+
 ## Costas does not open after an update {#costas-does-not-open-after-an-update}
 
 The *Updating Costas* window changes to **Costas did not open** and brings you here when the new version has not

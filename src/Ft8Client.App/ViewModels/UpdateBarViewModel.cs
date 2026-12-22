@@ -60,7 +60,7 @@ public sealed partial class UpdateBarViewModel : ObservableObject
     [ObservableProperty]
     public partial string Detail { get; set; } = string.Empty;
 
-    /// <summary>Shown while an old all-users classic install is still there beside this one.</summary>
+    /// <summary>Shown while an old install (Windows' all-users classic copy, Linux's .deb) is still there beside this one.</summary>
     [ObservableProperty]
     public partial bool OldCopyVisible { get; set; }
 
@@ -78,18 +78,22 @@ public sealed partial class UpdateBarViewModel : ObservableObject
 
     private bool _oldCopyDismissed;
 
-    /// <summary>The old copy notice: where it is, and that its shortcuts reinstall Costas the slow way.</summary>
-    internal static string OldCopyMessage(OldClassicInstall old) =>
-        (old.Version.Length > 0
-            ? Loc.F("An old copy of Costas ({0}) is still installed in {1}. ", old.Version, old.Folder)
-            : Loc.F("An old copy of Costas is still installed in {0}. ", old.Folder))
-        + Loc.T("Its shortcuts open that old version, which reinstalls Costas in full each time, without the update screen.");
+    /// <summary>The old copy notice: where it is, and why it matters.</summary>
+    internal static string OldCopyMessage(IOldInstall old) => old.Notice;
+
+    /// <summary>The Remove old copy button's tooltip for the old copy shown.</summary>
+    [ObservableProperty]
+    public partial string OldCopyTip { get; set; } = string.Empty;
 
     private void Refresh()
     {
         var old = _updates.OldCopy;
         OldCopyVisible = old is not null && !_oldCopyDismissed;
-        if (old is not null) OldCopyText = OldCopyMessage(old);
+        if (old is not null)
+        {
+            OldCopyText = OldCopyMessage(old);
+            OldCopyTip = old.RemoveTip;
+        }
         var r = _updates.Available;
         Visible = r is not null;
         if (r is not null) Text = BarText(r, AppInfo.Version, DownloadSize(r.InstallerSize));
@@ -215,13 +219,13 @@ public sealed partial class UpdateBarViewModel : ObservableObject
         splash.Dispose();
     }
 
-    /// <summary>Removes the old all-users copy; Windows asks for an administrator's OK first.</summary>
+    /// <summary>Removes the old copy; Windows asks for an administrator's OK first, Linux for the password.</summary>
     [RelayCommand]
     private async Task RemoveOldCopy()
     {
-        if (OldCopyBusy) return;
+        if (OldCopyBusy || _updates.OldCopy is not { } old) return;
         OldCopyBusy = true;
-        OldCopyDetail = Loc.T("Removing; Windows asks for an administrator's OK…");
+        OldCopyDetail = old.Removing;
         try
         {
             OldCopyDetail = await _updates.RemoveOldCopyAsync() ?? string.Empty;
