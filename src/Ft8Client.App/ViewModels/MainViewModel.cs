@@ -44,6 +44,11 @@ public sealed partial class MainViewModel : ObservableObject, IOperateCommands, 
     public MainViewModel(AppHost host)
     {
         _host = host;
+        if (host.RestoredAtStart is { } restored)
+        {
+            StatusText = LogRestoreText.Outcome(restored);
+            StatusKind = restored.Restored ? TextKind.Success : TextKind.Caution;
+        }
         Operate = new OperateViewModel(this, () => host.Clock.UtcNow)
         {
             Countries = host.Countries,
