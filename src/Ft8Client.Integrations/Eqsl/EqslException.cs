@@ -8,5 +8,12 @@
 
 namespace Ft8Client.Integrations.Eqsl;
 
-/// <summary>An eQSL failure whose message is safe to show the operator: it never holds credentials.</summary>
-public sealed class EqslException(string message) : InvalidOperationException(message);
+/// <summary>
+/// An eQSL failure whose message is safe to show the operator: it never holds credentials. <paramref name="loginRefused"/>
+/// is true when eQSL refused the account itself (username, password or QTH nickname), which retrying cannot fix.
+/// </summary>
+public sealed class EqslException(string message, bool loginRefused = false) : InvalidOperationException(message)
+{
+    /// <summary>True when eQSL refused the username, password or QTH nickname.</summary>
+    public bool LoginRefused { get; } = loginRefused;
+}

@@ -252,6 +252,12 @@ eQSL but whose reply was lost was retried every 5 minutes for good (one of Tony'
 eQSL light sat on "waiting to retry". A duplicate now counts as uploaded; other "Bad ..." and "in Future" warnings
 refuse the record itself and are not retried. Still to verify against a real account: QTH nickname selection.
 
+Upload with a wrong login, seen live 2026-12-22 (ticket #298 audit, a made-up username and password): HTTP 200 with
+"Error: No match on eQSL_User/eQSL_Pswd". The inbox with an unknown username still answers "Error: No such Callsign
+found". Both, and the inbox's wrong-password sentence, now pause the login for 6 hours instead of retrying every 5
+minutes. The wording for a QTH nickname eQSL does not know has not been seen; any "QTH Nickname" error is treated as a
+login problem.
+
 Inbox download, confirmed 2026-10-31 from eQSL's `https://www.eqsl.cc/qslcard/DownloadInBox.txt` (revised 12 Oct 2025)
 and live replies with a wrong password: `DownloadInBox.cfm` accepts `UserName`, `Password` and `QTHNickname` as POST
 form fields as well as in the URL (both gave the same reply). Success says "Your ADIF log file has been built" and links
@@ -396,3 +402,16 @@ Linux against a port that does not exist.
 - **VERIFY:** the exact text and RPRT code Windows users see for a COM port held by another program (expected "IO
   error" or "Access denied", RPRT -6). Until a real capture, both are read as "another program may have it open".
 
+### SBOM and third-party source offers (read 2026-12-22)
+
+- The CycloneDX .NET tool is the NuGet package `cyclonedx` (6.3.2 on 2026-12-22, `dotnet tool search`), command
+  `dotnet-CycloneDX`. Run on `src/Ft8Client.App/Ft8Client.App.csproj` it reads the App's `project.assets.json`, which
+  already holds every package its project references bring in, so `--recursive` is not needed (the tool says so).
+  Output for the App: 59 NuGet components, CycloneDX 1.7 JSON. Two packages carry only a licence file, so the tool
+  reports no licence: MQTTnet 5.2.0.1603 (its LICENSE is MIT) and Avalonia.Angle.Windows.Natives (its LICENSE is
+  ANGLE's BSD 3-clause). Both are filled in from `licenceOverrides` in `third_party/native-components.json`.
+- Source offers (GPLv3 section 6) for what we ship, checked by fetching each URL on 2026-12-22: WSJT-X 3.0.1 source
+  `wsjtx-3.0.1-src.tar.gz` is served from the SourceForge folder `wsjt/files/wsjtx-3.0.1/`; Hamlib 4.6.5 and 4.7.2
+  source tarballs are served from the GitHub release assets `Hamlib/Hamlib/releases/download/<v>/hamlib-<v>.tar.gz`.
+- WSJT-X's COPYING is GPL version 3. The notices say "GNU General Public License version 3", as upstream does, rather
+  than an SPDX id that would claim "only" or "or later".

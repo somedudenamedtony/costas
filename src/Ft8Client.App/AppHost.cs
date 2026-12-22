@@ -57,6 +57,8 @@ public sealed class AppHost : IAsyncDisposable
     private readonly SemaphoreSlim _deviceLock = new(1, 1);
     private IAudioInput? _input;
     private volatile bool _inputDown;
+    private bool _settledReadinessSent;
+    private bool _fullSlotReceived;
     private SlotRecorder? _recorder;
     private DateTime _inputRetryUtc;
     private DateTime _outputRetryUtc;
@@ -133,6 +135,7 @@ public sealed class AppHost : IAsyncDisposable
         Spots = new SpotRepository(Database);
         WsprSpots = new WsprSpotRepository(Database);
         BandStats = new BandStatRepository(Database);
+        BandWatch = new BandWatchRepository(Database);
         Countries = ReferenceData.LoadCountries(paths);
         Frequencies = ReferenceData.LoadFrequencies(paths);
         Frequencies.Licence = SettingsMapper.Licence(Settings.Current);
@@ -204,6 +207,9 @@ public sealed class AppHost : IAsyncDisposable
 
     /// <summary>Per-slot decode counts.</summary>
     public BandStatRepository BandStats { get; }
+
+    /// <summary>Which bands the operator listened on, by UTC hour, for "when to look" (real receive only).</summary>
+    public BandWatchRepository BandWatch { get; }
 
     /// <summary>Country file.</summary>
     public CountryFile Countries { get; }
@@ -384,6 +390,9 @@ public sealed class AppHost : IAsyncDisposable
     /// <summary>This copy's hold on the data folder; released last on shutdown.</summary>
     public SingleInstance? Instance { get; private init; }
 
+    /// <summary>What happened at start to a backup copy the operator chose to restore, or null when none was waiting.</summary>
+    public LogRestoreOutcome? RestoredAtStart { get; private init; }
+
     /// <summary>
     /// Builds everything and starts receiving. Throws <see cref="AlreadyRunningException"/> if another copy has the data
     /// folder, and <see cref="RadioNameException"/> when <c>--radio</c> gives a name that is not allowed.
@@ -424,6 +433,18 @@ public sealed class AppHost : IAsyncDisposable
             .CreateLogger();
         if (migrated is not null) Log.Information("{Note}", migrated);
         if (migrationError is not null) Log.Warning(migrationError, "Could not bring data across from {Legacy}", AppPaths.LegacyRoot());
+        // A backup copy the operator chose to restore is swapped in now, before anything opens the log.
+        LogRestoreOutcome? restored = null;
+        try
+        {
+            restored = new LogRestore(paths.Database).ApplyPending();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            restored = new LogRestoreOutcome(false, LogRestoreProblem.CouldNotSwap, 0, null, ex.Message);
+        }
+        if (restored is { Restored: true }) Log.Information("Restored the log from a backup copy ({Contacts} contacts); the log from before is kept as {Kept}", restored.Contacts, restored.KeptAs);
+        else if (restored is not null) Log.Warning("A backup copy waiting to be restored was not: {Problem} {Error}", restored.Problem, restored.Error);
         var store = new SettingsStore(paths.Settings);
         var settings = new AppSettingsAccessor(store, store.Load());
         if (store.LoadProblem is { } settingsProblem) Log.Warning("{Problem}", settingsProblem);
@@ -433,7 +454,7 @@ public sealed class AppHost : IAsyncDisposable
         // once the host has read its plan; until then the command line says.
         AppHost? started = null;
         var crashes = StartCrashReports(paths, settings, () => started?.Simulating ?? args.SimulateFolder is not null);
-        var host = new AppHost(args, paths, settings) { Crashes = crashes, Instance = instance, Radios = folders };
+        var host = new AppHost(args, paths, settings) { Crashes = crashes, Instance = instance, Radios = folders, RestoredAtStart = restored };
         started = host;
         await host.InitializeAsync().ConfigureAwait(false);
         return host;
@@ -566,11 +587,16 @@ public sealed class AppHost : IAsyncDisposable
         // the decode, the late transmit plan, or a contact waiting to be logged), and a save that still fails is logged
         // and skipped instead of escaping the decode task (Sentry COSTAS-6).
         _stats = new WorkQueue("BandStats", ex => Log.Warning(ex, "Band activity statistic not saved"));
+        // The hours listened on each band (band_watch) let "when to look" tell "not heard" from "not listening". Replayed
+        // recordings are not real receive, so simulation records nothing.
+        var watch = new BandWatchRecorder(BandWatch, realReceive: !Simulating, _stats.Post);
+        watch.Prune(Clock.UtcNow);
         Session.SlotDecoded += (slot, mode, decodes) =>
         {
             var band = Settings.Current.Operating.Band;
             var count = decodes.Count;
             _stats.Post(() => BandStats.Add(slot, band, ModeInfo.Name(mode), count));
+            watch.OnSlotDecoded(slot, band, ModeInfo.Name(mode));
         };
         Session.SetLogIndex(LogIndexBuilder.Build(Qsos, config.MyCall, Countries, SettingsMapper.ConfirmationSource(s)));
         Session.SetService(ServiceNames.Decoder, Jt9Path is null
@@ -885,6 +911,7 @@ public sealed class AppHost : IAsyncDisposable
             });
             if (elapsed is not null)
             {
+                Volatile.Write(ref _fullSlotReceived, true);
                 _operatingUsage.Received(mode);
                 TrackActivation("receive_ready");
                 if (count > 0)
@@ -958,10 +985,7 @@ public sealed class AppHost : IAsyncDisposable
     private void TrackReadiness()
     {
         if (!Usage.Allowed) return;
-        var radio = Session.Snapshot.Services.GetValueOrDefault(ServiceNames.Radio)?.Health == ServiceHealth.Ok;
-        var input = _input is not null && !_inputDown;
-        var output = _output is not null && Transmitter.OutputFault is null;
-        var decoder = Jt9Path is not null;
+        var (radio, input, output, decoder) = ReadinessNow();
         var p = new Dictionary<string, object>
         {
             ["radio"] = radio ? "ready" : "not_ready",
@@ -971,6 +995,24 @@ public sealed class AppHost : IAsyncDisposable
         };
         Usage.TrackOnce("readiness:" + UsageReporter.GroupKey("station_readiness", p), "station_readiness", p);
         if (radio) TrackActivation("rig_ready");
+    }
+
+    private (bool Radio, bool Input, bool Output, bool Decoder) ReadinessNow() => (
+        Session.Snapshot.Services.GetValueOrDefault(ServiceNames.Radio)?.Health == ServiceHealth.Ok,
+        _input is not null && !_inputDown,
+        _output is not null && Transmitter.OutputFault is null,
+        Jt9Path is not null);
+
+    // station_readiness above records every combination a run passes through, start-up moments included, so "input not
+    // ready" there is mostly the second before audio opened. This one is the state once start-up is over: one report a
+    // run, a fixed time after the statistics started.
+    private void TrackSettledReadiness()
+    {
+        if (Usage is not { Allowed: true } || !UsageEvents.SettledReadinessDue(_settledReadinessSent, Clock.UtcNow, _usageStartedUtc)) return;
+        _settledReadinessSent = true;
+        var (radio, input, output, decoder) = ReadinessNow();
+        Usage.TrackOnce("readiness_settled", "station_readiness_settled",
+            UsageEvents.SettledReadiness(Settings.Current.Profile.Rig.Mode, radio, input, output, decoder, Volatile.Read(ref _fullSlotReceived)));
     }
 
     // Report non-overlapping windows rather than elapsed open time as "active". No per-minute/slot event.
@@ -1513,6 +1555,7 @@ public sealed class AppHost : IAsyncDisposable
             {
                 await Task.Delay(RecoveryInterval, _cts.Token).ConfigureAwait(false);
                 if (Simulating) continue;
+                TrackSettledReadiness();
                 await _deviceLock.WaitAsync(_cts.Token).ConfigureAwait(false);
                 try
                 {
@@ -1566,10 +1609,8 @@ public sealed class AppHost : IAsyncDisposable
     private void RecoverInput()
     {
         var id = Settings.Current.Profile.Audio.InputId;
-        // Only the device in use comes back (Station setup switches to a new one itself).
-        if (id is null || !string.Equals(id, _inputId, StringComparison.Ordinal)) return;
-        if ((_input is not null && !_inputDown) || DateTime.UtcNow < _inputRetryUtc) return;
-        if (!AudioBackend.ListInputs().Any(d => string.Equals(d.Id, id, StringComparison.Ordinal))) return;
+        if (!DeviceRecoveryRules.ReopenInput(id, _inputId, _input is not null, _inputDown, DateTime.UtcNow, _inputRetryUtc,
+                () => AudioBackend.ListInputs().Select(d => d.Id))) return;
         var (oldPump, oldInput) = (_pump, _input);
         (_pump, _input) = (null, null);
         oldPump?.Dispose();
@@ -1587,12 +1628,10 @@ public sealed class AppHost : IAsyncDisposable
     private void RecoverOutput()
     {
         var id = Settings.Current.Profile.Audio.OutputId;
-        if (id is null || !string.Equals(id, _outputId, StringComparison.Ordinal)) return;
         var lost = Transmitter.OutputFault;
-        if ((_output is not null && lost is null) || DateTime.UtcNow < _outputRetryUtc) return;
         // A fault mid-transmission halts it; the swap waits until PTT is down.
-        if (Transmitter.Transmitting) return;
-        if (!AudioBackend.ListOutputs().Any(d => string.Equals(d.Id, id, StringComparison.Ordinal))) return;
+        if (!DeviceRecoveryRules.ReopenOutput(id, _outputId, _output is not null, lost is not null, Transmitter.Transmitting, DateTime.UtcNow,
+                _outputRetryUtc, () => AudioBackend.ListOutputs().Select(d => d.Id))) return;
         IAudioOutput fresh;
         try
         {
@@ -2111,6 +2150,15 @@ public sealed class AppHost : IAsyncDisposable
         await PowerOffOnExitAsync().ConfigureAwait(false);
         await _rig.DisposeAsync().ConfigureAwait(false);
         foreach (var d in _disposables) d.Dispose();
+        try
+        {
+            // After everything that writes to the log has stopped: costas.db is then complete on its own.
+            Database.Checkpoint();
+        }
+        catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or IOException)
+        {
+            Log.Warning(ex, "Writing the log's journal into the database on exit failed");
+        }
         // Last: an update starts the new version as soon as this returns, and it must be able to take the lock.
         Instance?.Dispose();
         _decoder?.Dispose();

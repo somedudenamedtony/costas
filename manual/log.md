@@ -118,7 +118,9 @@ ARRL's Logbook of the World is where DXCC and WAS credit comes from. Set it up i
   log adds it. LoTW is often slow to answer, above all the first download, which holds every confirmation you have:
   Costas waits up to 15 minutes for LoTW to start sending. If a download fails, Costas tries again after 30 minutes,
   then 1 hour, 2 hours and so on up to the usual 12 hours, and a download that was cut off part way is fetched again
-  in full next time, so no confirmation is skipped.
+  in full next time, so no confirmation is skipped. If your first download is too big to arrive in time, Costas
+  fetches it a year at a time instead, carrying on from the year it reached if one fails or you restart. When LoTW refuses the login, Costas waits the usual 12 hours (or
+  until you download now) and the **LoTW** light in the top bar turns red.
 - **Uploads.** Costas signs and uploads contacts through TQSL, ARRL's signing program, which holds your callsign
   certificate. Choose **LoTW ▾ › Upload new contacts with TQSL**, or turn on uploading each contact as it is logged.
   TQSL skips contacts LoTW already has. Contacts brought in with **From WSJT-X…** are never sent to LoTW. Install TQSL first and set up your Station Location in it. With uploading as
@@ -171,9 +173,20 @@ Once a day Costas copies the log and your settings into the `backups` folder in 
 (`%LOCALAPPDATA%\Costas\backups` on Windows), as `costas-2026-11-15.db` and `settings-2026-11-15.json`. It keeps the
 last 14 days. The copy is taken while Costas runs, so there is nothing to do.
 
-To go back to a copy: close Costas, rename `costas.db` in the data folder to keep it, copy the backup you want in as
-`costas.db`, and start Costas again. Contacts made after that backup are in your QRZ logbook, LoTW or your other
-logger if uploads were on, and an ADIF import brings them back.
+To go back to a copy, open [Settings › Logbooks › Backups](settings.md#backups), pick the day under **Restore the
+log** and press **Restore** twice. Costas checks that the copy is a readable log, then swaps it in the next time it
+starts: press **Close Costas now** and open it again. Your current log is not deleted. It is kept in the data folder
+as `costas-before-restore-<date and time>.db`, with everything in it, so you can still put it back by hand (see below). If the copy
+turns out to be damaged, or the files cannot be swapped, your log stays as it was and the status line says why.
+Settings are not restored; the `settings-….json` copies are there if you need one.
+
+Contacts made after that backup are in your QRZ logbook, LoTW or your other logger if uploads were on, and an ADIF
+import brings them back.
+
+To restore by hand instead: close Costas, move `costas.db` out of the data folder, together with `costas.db-wal` and
+`costas.db-shm` if they are there (they are left behind when Costas or Windows stopped without closing it properly),
+copy the backup in as `costas.db`, and start Costas again. Left in place, those two files would be applied to the
+backup, and you would get your current log back instead of the copy.
 
 ### ADIF copy of the log {#adif-copy}
 

@@ -117,6 +117,9 @@ const sent = p => p.evaluate(() => window.SENT.filter(m => m.type !== 'ping' && 
   await p.evaluate(() => { const st = structuredClone(MOCK); st.callingCq = true; st.contact = null; push(st); });
   const hBusy = await p.evaluate(() => document.getElementById('halt').offsetHeight);
   ok(hIdle < hBusy && hIdle >= 36, `HALT slim when idle (${hIdle}px) and full when CQ runs (${hBusy}px)`);
+  await p.evaluate(() => { const st = structuredClone(MOCK); st.contact = null; st.autoCall = true; push(st); });
+  ok(!(await p.evaluate(() => document.getElementById('halt').classList.contains('idle'))), 'HALT full while Auto-call waits for its next call');
+  ok((await p.textContent('#halt span')).startsWith('Stops Auto-call'), 'HALT says it stops Auto-call');
   await p.evaluate(() => window.SENT.length = 0);
   await p.click('#halt');
   ok((await sent(p)).some(m => m.type === 'halt'), 'HALT still sends halt');

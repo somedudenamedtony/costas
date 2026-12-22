@@ -7,6 +7,7 @@
 // see the GNU General Public License in LICENSE for details.
 
 using Ft8Client.App.Engine;
+using Ft8Client.App.ViewModels;
 using Ft8Client.Audio.Backends;
 using Ft8Client.Core;
 using Ft8Client.Core.Decoding;
@@ -200,6 +201,7 @@ public class SessionNeighbourTests
 
         d.Session.Snapshot.BandOpenings.Should().BeEmpty();
         d.Session.Snapshot.SampledBandOpenings.Should().BeEmpty();
+        d.Session.Snapshot.BandLastSampledUtc.Should().BeEmpty();
     }
 
     [Fact]
@@ -212,5 +214,70 @@ public class SessionNeighbourTests
         d.Session.Publish();
 
         d.Session.Snapshot.SampledBandOpenings.Should().BeEmpty();
+        d.Session.Snapshot.BandLastSampledUtc.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void AddBandSample_SampleOlderThanWindow_KeepsWhenTheBandWasLastSampled()
+    {
+        var d = new Driver();
+        var first = d.Clock.UtcNow.AddMinutes(-3);
+        var latest = d.Clock.UtcNow.AddMinutes(-1);
+        d.Session.AddBandSample(new BandSample("15m", "FT8", latest.AddSeconds(-30), latest, []));
+        d.Session.AddBandSample(new BandSample("15m", "FT8", first.AddSeconds(-30), first, []));
+        d.Session.AddBandSample(new BandSample("17m", "FT8", latest, latest, []));
+
+        d.Clock.Advance(TimeSpan.FromMinutes(40));
+        d.Session.Publish();
+
+        d.Session.Snapshot.SampledBandOpenings.Should().BeEmpty();
+        d.Session.Snapshot.BandLastSampledUtc.Should().ContainSingle().Which.Should().Be(new KeyValuePair<string, DateTime>("15m", latest));
+    }
+
+    [Fact]
+    public void ApplyBandActivity_FreshOldAndNeverSampledBands_SaysWhatWasWatched()
+    {
+        var d = new Driver();
+        var now = d.Clock.UtcNow;
+        var end = now.AddMinutes(-2);
+        d.Session.AddBandSample(new BandSample("15m", "FT8", end.AddSeconds(-30), end,
+            [new NeighbourReport("K7BBB", "DN41", "PY2ABC", "15m", "FT8", -15, end)]));
+        d.Session.AddBandSample(new BandSample("10m", "FT8", end.AddSeconds(-30), end, []));
+        d.Session.AddBandSample(new BandSample("17m", "FT8", now.AddMinutes(-40).AddSeconds(-30), now.AddMinutes(-40), []));
+        d.Session.Publish();
+        var bands = new[] { "20m", "17m", "15m", "12m", "10m" }.Select(b => new BandChoiceViewModel(b)).ToDictionary(b => b.Band);
+
+        MainViewModel.ApplyBandActivity(bands.Values, d.Session.Snapshot, BandActivityFeed.CurrentBandOnly, DistanceUnit.Miles, now);
+
+        bands["15m"].SpotsText.Should().Be("~30 spots");
+        bands["15m"].Tip.Should().Contain("Sampled 30 seconds, 2 min ago.");
+        bands["10m"].SpotsText.Should().Be("No spots");
+        bands["10m"].Tip.Should().Contain("Sampled 30 seconds, 2 min ago.");
+        bands["17m"].SpotsText.Should().Be("Last checked 40 min ago");
+        bands["17m"].NotFollowed.Should().BeTrue();
+        bands["17m"].SpotsCount.Should().BeEmpty();
+        bands["12m"].SpotsText.Should().Be("Not checked yet");
+        // The band I am on is followed all the time, so its "No spots" is measured too; unwatched bands stay off the quiet line.
+        bands["20m"].SpotsText.Should().Be("No spots");
+        Ft8Client.Core.Neighbours.BandOpeningText.Quiet([.. bands.Values.Where(b => b.IsQuiet).Select(b => b.Name)])
+            .Should().Be("No spots on 20 m and 10 m.");
+    }
+
+    [Fact]
+    public void ApplyBandActivity_EmptySampleAgesPastWindow_NoLongerSaysNoSpots()
+    {
+        var d = new Driver();
+        var end = d.Clock.UtcNow.AddMinutes(-2);
+        d.Session.AddBandSample(new BandSample("15m", "FT8", end.AddSeconds(-30), end,
+            [new NeighbourReport("K7BBB", "DN41", "PY2ABC", "15m", "FT8", -15, end)]));
+        d.Session.AddBandSample(new BandSample("10m", "FT8", end.AddSeconds(-30), end, []));
+        var band = new BandChoiceViewModel("10m");
+
+        d.Clock.Advance(TimeSpan.FromMinutes(14));
+        d.Session.Publish();
+        MainViewModel.ApplyBandActivity([band], d.Session.Snapshot, BandActivityFeed.CurrentBandOnly, DistanceUnit.Miles, d.Clock.UtcNow);
+
+        band.SpotsText.Should().Be("Last checked 16 min ago");
+        band.IsQuiet.Should().BeFalse();
     }
 }
