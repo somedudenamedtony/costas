@@ -279,6 +279,24 @@ login and save (or test it) rather than waiting for a retry.
 | A message about QTH or multiple accounts | Copy the **QTH nickname** exactly from your eQSL account. It is needed when one callsign has several locations |
 | *eQSL: 0 inbox cards* | The login worked and your eQSL inbox is empty |
 
+## LoTW
+
+The **LoTW** light in the top bar shows once [LoTW downloads](settings.md#lotw) are on or a TQSL upload has run. Click
+the lights to read what the last download or upload said. Red means something on your side needs fixing before it can
+work; amber means LoTW could not be reached or was slow, and Costas tries again by itself.
+
+| The LoTW light says | What to do |
+| --- | --- |
+| *LoTW did not accept the login name or password* | Use your LoTW **website** login (usually your callsign) and password, not the TQSL certificate password. Check them by signing in at lotw.arrl.org. Costas asks again at the next download time, or at once with **LoTW ▾ › Download new confirmations** in the Log view |
+| *LoTW unreachable*, *LoTW did not answer in 15 minutes* or *The LoTW download was cut off* | LoTW is often slow. Nothing to do: Costas tries again after 30 minutes. A first download that is too big to arrive in time is fetched a year at a time instead |
+| *TQSL not found* | Install TQSL from ARRL, or set where `tqsl.exe` is in Settings › Logbooks › LoTW |
+| *TQSL reported an error (check the callsign certificate and Station Location)* | Open TQSL and check that it has a certificate for the callsign you logged the contacts under, and that the **Station Location** named in Settings exists (or leave it blank if TQSL has only one) |
+| *TQSL did not understand the command (check the Station Location name)* | Copy the Station Location name from TQSL exactly into Settings › Logbooks › LoTW |
+| *TQSL's signing library reported an error*, *TQSL could not open the log file* or *could not write its output file* | Run the upload once from TQSL itself to see its full message; a missing or expired certificate, or a folder TQSL may not write to, are the usual causes |
+| *LoTW rejected the upload* or *LoTW gave an unexpected answer* | LoTW had a problem with that upload. Try **LoTW ▾ › Upload new contacts with TQSL** again later |
+
+*Every contact is already on LoTW* and *LoTW already had all of these contacts* are good news: nothing was missing.
+
 ## PSK Reporter shows "unavailable"
 
 The live feed uses MQTT over TLS on TCP port 1884 (`mqtt.pskreporter.info`). Some networks and firewalls block it.

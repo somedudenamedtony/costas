@@ -16,8 +16,9 @@ bundled. You do not need WSJT-X installed.
     Chrome may also say the download "isn't commonly downloaded": choose **Keep** (in Edge, **⋯ › Keep**, then
     **Keep anyway**). Each release also has a `.sha256` file if you want to check the download, and a
     `costas-<version>.sbom.cdx.json` file: a CycloneDX list of every library and program inside that release, with its
-    version and licence. Once releases are signed, the warning names the publisher, and it stops appearing as the
-    signature builds a download history with Microsoft.
+    version and licence (inside Costas, **☰ › About › Third-party notices** shows the same list). Once releases are
+    signed, the warning names the publisher, and it stops appearing as the signature builds a download history with
+    Microsoft.
 
     Windows 11's **Smart App Control** is stricter: it blocks unsigned programs with no **Run anyway**. See
     [Troubleshooting](troubleshooting.md#smart-app-control).
