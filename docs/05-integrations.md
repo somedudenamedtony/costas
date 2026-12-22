@@ -548,6 +548,12 @@ are kept in the secret store; QTH nickname and enable switches are non-secret pr
   Accept direct ADIF or follow a same-origin HTTPS ADIF download link under `/qslcard/`. Credentials never
   go in URLs; redirects are disabled. Replies are not logged or persisted as diagnostics.
 - Full inbox sync hourly (five-minute retry after failure), so recently received cards for old QSOs are included.
+- A refused login (upload "Error: No match on eQSL_User/eQSL_Pswd", inbox "No such Username/Password found" or
+  "No such Callsign found", "not yet logged in", or an unknown QTH nickname; upload and unknown-callsign wording seen
+  live 2026-12-22) shows the indicator red with eQSL's sentence and pauses both the inbox sync and uploads for that
+  login for 6 hours (`EqslService.RefusedLoginPause`), logged once per login. Changed login details, a sync from
+  Settings that works, or the end of the pause tries again. The contact stays queued (it is not the record's fault).
+  Before 2026-12-22 a refused login was asked every 5 minutes, plus once per queued contact, for as long as Costas ran.
   Store valid cards idempotently by profile/call/band/mode/UTC minute. Mark only unique local matches confirmed;
   keep unmatched cards in the inbox. Preserve eQSL confirmations across later QRZ refreshes.
 - Incoming cards are available on the eQSL Settings page, including a manual sync/account test. Simulation

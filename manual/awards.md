@@ -73,6 +73,15 @@ Next to each country is a note from your own receive history: every decode Costa
 - "Heard 14 times, mostly on 20 m, usually 13:00–15:00 UTC, last heard yesterday."
 - "Not heard in your decodes yet."
 
+Costas can only hear a band while you are on it, so once it has a record of when you listened it adds a second
+sentence that compares the two, for the band and hours the country is heard most:
+
+- "Heard on 20 m on 6 of the 9 days you listened there between 13:00 and 15:00 UTC."
+- "You have not listened on 20 m between 13:00 and 15:00 UTC since 8 Dec, so Costas cannot tell whether it is heard there."
+
+Costas starts recording which band you listen on, hour by hour, when you update to this version, so the second
+sentence counts only days since then. Replayed recordings are not counted. The record is kept for two years.
+
 A **time** is an hour in which you decoded at least one station from that country on one band, so a station calling
 CQ for half an hour counts once. Times are UTC. The countries you hear most often come first in the list, because those
 are the ones you have a real chance of working from your station.

@@ -343,7 +343,9 @@ available. Each station profile has its own account settings.
 Enable **Upload each new contact** for automatic uploads. Contacts queue locally and retry after failures,
 even after restarting Costas. The Log view shows eQSL delivery independently of QRZ. A contact eQSL already has
 (it calls it a duplicate) counts as uploaded. A contact eQSL turns down for its date, callsign, mode or band is not
-retried: the Log shows it as failed with eQSL's own reason.
+retried: the Log shows it as failed with eQSL's own reason. When eQSL refuses the username, password or QTH nickname,
+the eQSL light turns red with eQSL's reason and Costas stops asking for 6 hours; contacts wait in the queue. Fixing the
+login on this page and saving, or a **Sync inbox now / test login** that works, starts again at once.
 
 Enable **Read my eQSL inbox** to fetch incoming cards hourly. **Sync inbox now / test login** reads the inbox
 with the values entered on this page, even before saving them. A sync stores incoming cards and confirms a
