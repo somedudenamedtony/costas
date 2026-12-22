@@ -56,6 +56,8 @@ public sealed class AppHost : IAsyncDisposable
     private readonly SemaphoreSlim _deviceLock = new(1, 1);
     private IAudioInput? _input;
     private volatile bool _inputDown;
+    private bool _settledReadinessSent;
+    private bool _fullSlotReceived;
     private SlotRecorder? _recorder;
     private DateTime _inputRetryUtc;
     private DateTime _outputRetryUtc;
@@ -908,6 +910,7 @@ public sealed class AppHost : IAsyncDisposable
             });
             if (elapsed is not null)
             {
+                Volatile.Write(ref _fullSlotReceived, true);
                 _operatingUsage.Received(mode);
                 TrackActivation("receive_ready");
                 if (count > 0)
@@ -981,10 +984,7 @@ public sealed class AppHost : IAsyncDisposable
     private void TrackReadiness()
     {
         if (!Usage.Allowed) return;
-        var radio = Session.Snapshot.Services.GetValueOrDefault(ServiceNames.Radio)?.Health == ServiceHealth.Ok;
-        var input = _input is not null && !_inputDown;
-        var output = _output is not null && Transmitter.OutputFault is null;
-        var decoder = Jt9Path is not null;
+        var (radio, input, output, decoder) = ReadinessNow();
         var p = new Dictionary<string, object>
         {
             ["radio"] = radio ? "ready" : "not_ready",
@@ -994,6 +994,24 @@ public sealed class AppHost : IAsyncDisposable
         };
         Usage.TrackOnce("readiness:" + UsageReporter.GroupKey("station_readiness", p), "station_readiness", p);
         if (radio) TrackActivation("rig_ready");
+    }
+
+    private (bool Radio, bool Input, bool Output, bool Decoder) ReadinessNow() => (
+        Session.Snapshot.Services.GetValueOrDefault(ServiceNames.Radio)?.Health == ServiceHealth.Ok,
+        _input is not null && !_inputDown,
+        _output is not null && Transmitter.OutputFault is null,
+        Jt9Path is not null);
+
+    // station_readiness above records every combination a run passes through, start-up moments included, so "input not
+    // ready" there is mostly the second before audio opened. This one is the state once start-up is over: one report a
+    // run, a fixed time after the statistics started.
+    private void TrackSettledReadiness()
+    {
+        if (Usage is not { Allowed: true } || !UsageEvents.SettledReadinessDue(_settledReadinessSent, Clock.UtcNow, _usageStartedUtc)) return;
+        _settledReadinessSent = true;
+        var (radio, input, output, decoder) = ReadinessNow();
+        Usage.TrackOnce("readiness_settled", "station_readiness_settled",
+            UsageEvents.SettledReadiness(Settings.Current.Profile.Rig.Mode, radio, input, output, decoder, Volatile.Read(ref _fullSlotReceived)));
     }
 
     // Report non-overlapping windows rather than elapsed open time as "active". No per-minute/slot event.
@@ -1534,6 +1552,7 @@ public sealed class AppHost : IAsyncDisposable
             {
                 await Task.Delay(RecoveryInterval, _cts.Token).ConfigureAwait(false);
                 if (Simulating) continue;
+                TrackSettledReadiness();
                 await _deviceLock.WaitAsync(_cts.Token).ConfigureAwait(false);
                 try
                 {

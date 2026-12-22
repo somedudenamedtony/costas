@@ -93,4 +93,45 @@ public class UsageEventsTests
     [InlineData("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120", "computer")]
     [InlineData(null, "computer")]
     public void DeviceKind_UserAgent_GivesKindOnly(string? ua, string expected) => UsageEvents.DeviceKind(ua).Should().Be(expected);
+
+    [Fact]
+    public void SettledReadiness_StationParts_OnlyFixedCategories()
+    {
+        var p = UsageEvents.SettledReadiness("hamlib", radio: true, input: false, output: true, decoder: true, fullSlot: false);
+
+        p.Should().BeEquivalentTo(new Dictionary<string, object>
+        {
+            ["rig"] = "hamlib", ["radio"] = "ready", ["input"] = "not_ready", ["output"] = "ready", ["jt9"] = "found", ["received"] = "no",
+        });
+    }
+
+    [Fact]
+    public void SettledReadiness_NothingWorking_SaysSo()
+    {
+        var p = UsageEvents.SettledReadiness("none", radio: false, input: false, output: false, decoder: false, fullSlot: false);
+
+        p["radio"].Should().Be("not_ready");
+        p["output"].Should().Be("not_ready");
+        p["jt9"].Should().Be("missing");
+        p["received"].Should().Be("no");
+    }
+
+    [Fact]
+    public void SettledReadiness_SlotReceived_Yes()
+    {
+        UsageEvents.SettledReadiness("vox", true, true, true, true, fullSlot: true)["received"].Should().Be("yes");
+    }
+
+    [Theory]
+    [InlineData(false, 89, false)]
+    [InlineData(false, 90, true)]
+    [InlineData(false, 3600, true)]
+    [InlineData(true, 90, false)]
+    [InlineData(true, 3600, false)]
+    public void SettledReadinessDue_AfterStartUpOnceARun(bool sent, int secondsSinceStart, bool due)
+    {
+        var started = new DateTime(2026, 12, 22, 3, 0, 0, DateTimeKind.Utc);
+
+        UsageEvents.SettledReadinessDue(sent, started.AddSeconds(secondsSinceStart), started).Should().Be(due);
+    }
 }
