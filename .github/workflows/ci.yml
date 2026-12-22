@@ -141,29 +141,6 @@ jobs:
         run: |
           echo "COSTAS_TEST_HAMLIB47_DIR=$GITHUB_WORKSPACE/third_party/hamlib47/bin" >> "$GITHUB_ENV"
           echo "COSTAS_REQUIRE_HAMLIB47=1" >> "$GITHUB_ENV"
-      - name: Time the FTX-1 open (temporary diagnostic)
-        continue-on-error: true
-        run: |
-          python3 - <<'PY'
-          import socket, subprocess, sys, time, tempfile, os
-          for model, emu, exe in [(1051, 'ftx1.py', 'third_party/hamlib47/bin/rigctld'), (1049, 'ft710.py', 'third_party/hamlib/bin/rigctld')]:
-              log = tempfile.mktemp()
-              e = subprocess.Popen([sys.executable, 'tests/Ft8Client.Rig.Tests/Emulators/' + emu, log], stdout=subprocess.PIPE, text=True)
-              pty = e.stdout.readline().strip()
-              t0 = time.time()
-              r = subprocess.Popen([exe, '-m', str(model), '-r', pty, '-s', '38400', '-t', '45123', '-vvvv'], stderr=subprocess.PIPE, text=True)
-              while True:
-                  try:
-                      socket.create_connection(('127.0.0.1', 45123), 0.2).close(); break
-                  except OSError:
-                      if time.time() - t0 > 30: break
-                      time.sleep(0.02)
-              print(emu, 'listening after', round(time.time() - t0, 2), 's')
-              r.terminate(); e.terminate()
-              err = r.stderr.read()
-              print(open(log).read().replace(chr(10), ' '))
-              print(chr(10).join(l for l in err.splitlines() if 'read_string' in l or 'timeout' in l.lower() or 'retry' in l.lower())[:6000])
-          PY
       - run: scripts/ci.sh
       - name: Build the Mac app
         env:

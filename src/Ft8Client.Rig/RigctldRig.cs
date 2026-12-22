@@ -687,6 +687,13 @@ public sealed class RigctldRig : IRig
         return Run(c => c.SetAsync($"X {mode} 0", ct), ct);
     }
 
+    /// <summary>
+    /// How long start-up waits for rigctld to open a serial radio it is not switching on. Hamlib's FTX-1 driver tells a
+    /// field head from an Optima by setting the power and putting it back, a dozen commands that take 1.5 s on Linux and
+    /// 2.6 s on a Mac against the CAT emulator, so it gets longer than the usual 3 s.
+    /// </summary>
+    public static TimeSpan OpenWait(int model) => model == Find.RadioIds.FtxOneModel ? TimeSpan.FromSeconds(8) : TimeSpan.FromSeconds(3);
+
     /// <summary>How long start-up waits for rigctld when it is also switching the radio on.</summary>
     public static TimeSpan PowerOnWait { get; } = TimeSpan.FromSeconds(30);
 
@@ -921,7 +928,7 @@ public sealed class RigctldRig : IRig
         // Switching a radio on takes Hamlib several seconds (the FT-710's driver sends PS1, waits 1.2 s, sends it again and
         // waits 3 s; Icom radios need their wake-up preamble and boot), and rigctld only listens after that.
         var deadline = DateTime.UtcNow + (HamlibModel.IsNetworkModel(_options.Model) ? TimeSpan.FromSeconds(40)
-            : _options.PowersOn ? PowerOnWait : TimeSpan.FromSeconds(3));
+            : _options.PowersOn ? PowerOnWait : OpenWait(_options.Model));
         while (true)
         {
             try

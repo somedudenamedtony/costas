@@ -71,9 +71,9 @@ plutil -lint "$app/Contents/Info.plist" > /dev/null
 # Ad hoc signatures, innermost first: every library and program, then the bundle, which seals the rest.
 find "$app/Contents/MacOS" -type f \( -name '*.dylib' -o -perm -u+x \) ! -path "$app/Contents/MacOS/Costas" -print0 |
   while IFS= read -r -d '' f; do
-    if file -b "$f" | grep -q Mach-O; then codesign --force --sign - "$f"; fi
+    if file -b "$f" | grep -q Mach-O; then codesign --force --timestamp=none --sign - "$f"; fi
   done
-codesign --force --sign - "$app"
+codesign --force --timestamp=none --sign - "$app"
 codesign --verify --deep --strict "$app"
 
 # The disk image: Costas.app and a link to Applications to drag it onto.
