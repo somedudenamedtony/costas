@@ -1120,6 +1120,26 @@ public sealed partial class SetupViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// Sends the 2-second test tone and says which guard refused it, as the same fixed kinds the transmit refusals report
+    /// ("radio_fault", "no_audio", "band_edge", …), "key_failed" when keying was tried and failed, or "none" when it was sent.
+    /// </summary>
+    internal static async Task<(string? Why, string RefusedBy)> TuneNamingRefusalAsync(Engine.Transmitter tx, Engine.TxGuardInput guard)
+    {
+        string? kind = null;
+        void OnRefused(string k) => kind ??= k;
+        tx.Refused += OnRefused;
+        try
+        {
+            var why = await tx.TuneAsync(1500, 2.0, guard);
+            return (why, why is null ? "none" : kind ?? "key_failed");
+        }
+        finally
+        {
+            tx.Refused -= OnRefused;
+        }
+    }
+
     private static string HamlibMissing =>
         Loc.T("Hamlib (rigctl and rigctld), which Costas uses to talk to the radio, was not found. Reinstall Costas, or set the Hamlib folder in Settings › Advanced.");
 
@@ -1148,10 +1168,10 @@ public sealed partial class SetupViewModel : ObservableObject
             // Check the band limits against the dial the radio is on now, not the band last chosen in the app.
             var dial = state?.FrequencyHz ?? s.DialHz;
             var band = Core.Bands.BandPlan.BandOf(dial) ?? s.Band;
-            var why = await _host.Transmitter.TuneAsync(1500, 2.0, new Engine.TxGuardInput(band, dial, s.ClockOffsetSeconds, 100, rigFault, true));
+            var (why, refusedBy) = await TuneNamingRefusalAsync(_host.Transmitter, new Engine.TxGuardInput(band, dial, s.ClockOffsetSeconds, 100, rigFault, true));
             if (why is not null)
             {
-                Track("setup_tone", "result", "refused");
+                Track("setup_tone", new Dictionary<string, object> { ["result"] = "refused", ["reason"] = refusedBy });
                 Message = Loc.T("No tone was sent. ") + why;
                 return;
             }
