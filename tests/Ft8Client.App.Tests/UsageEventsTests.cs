@@ -93,4 +93,17 @@ public class UsageEventsTests
     [InlineData("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120", "computer")]
     [InlineData(null, "computer")]
     public void DeviceKind_UserAgent_GivesKindOnly(string? ua, string expected) => UsageEvents.DeviceKind(ua).Should().Be(expected);
+
+    [Theory]
+    [InlineData("menu")]
+    [InlineData("radio")]
+    [InlineData("remote")]
+    [InlineData("hunt")]
+    public void BandChanged_Via_BandModeAndWhereOnly(string via)
+    {
+        UsageEvents.BandChanged("20m", "FT8", via).Should().BeEquivalentTo(new Dictionary<string, object>
+        {
+            ["band"] = "20m", ["mode"] = "FT8", ["via"] = via,
+        });
+    }
 }

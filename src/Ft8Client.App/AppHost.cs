@@ -686,7 +686,7 @@ public sealed class AppHost : IAsyncDisposable
         Session.PowerFloor = () => RadioPower.Power is { } p ? (BeaconPowerService.FloorPercent(p), p.MinWatts) : null;
         Session.RadioPowerRange = () => RadioPower.Power is { } r ? (r.MaxWatts, r.MinWatts) : null;
         Session.BeaconPower = new BeaconPowerService(RadioPower);
-        Session.HopBand = (band, mode) => SetBandAsync(band, mode);
+        Session.HopBand = (band, mode) => SetBandAsync(band, mode, "wspr_hop");
         // Read only while a phone has its Radio tab open, so the radio is not asked about them otherwise.
         RadioControls = new RadioControlsService(() => _rig, () => Transmitter.Transmitting || Session.Snapshot.Transmitting,
             () => Remote?.Control.RadioWanted == true);
@@ -1136,13 +1136,16 @@ public sealed class AppHost : IAsyncDisposable
         ? null
         : new RttyPowerCapOptions { Restore = cap.Restore, Capped = cap.Capped, RigKey = _rigKey ?? RigKey(s.Profile.Rig) });
 
-    /// <summary>Changes band and mode: sets the dial through the radio.</summary>
-    public async Task SetBandAsync(string band, Mode mode)
+    /// <summary>
+    /// Changes band and mode: sets the dial through the radio. <paramref name="via"/> says where the change came from, for
+    /// the usage count only (see <see cref="UsageEvents.BandChanged"/>).
+    /// </summary>
+    public async Task SetBandAsync(string band, Mode mode, string via = "menu")
     {
         Interlocked.Increment(ref _retunesRunning);
         try
         {
-            await SetBandCoreAsync(band, mode).ConfigureAwait(false);
+            await SetBandCoreAsync(band, mode, via).ConfigureAwait(false);
         }
         finally
         {
@@ -1151,7 +1154,7 @@ public sealed class AppHost : IAsyncDisposable
         }
     }
 
-    private async Task SetBandCoreAsync(string band, Mode mode)
+    private async Task SetBandCoreAsync(string band, Mode mode, string via)
     {
         var oldMode = Session.Config.Mode;
         var modeChanged = mode != oldMode;
@@ -1166,7 +1169,7 @@ public sealed class AppHost : IAsyncDisposable
             });
             SlotClock.SetMode(mode);
             Session.SetBand(band, mode);
-            Usage?.Count("band_changed", UsageEvents.BandMode(band, ModeInfo.Name(mode)));
+            Usage?.Count("band_changed", UsageEvents.BandChanged(band, ModeInfo.Name(mode), via));
             await StopTransmitterForRetuneAsync().ConfigureAwait(false);
             if (Frequencies.Find(band, mode) is { } e)
             {
@@ -1844,7 +1847,7 @@ public sealed class AppHost : IAsyncDisposable
         Log.Information("Radio changed band to {Band} ({Dial} Hz); following it", band, dialHz);
         Settings.Update(s => s.Operating.Band = band);
         Session.SetBand(band, mode, dialHz);
-        Usage?.Count("band_changed", UsageEvents.BandMode(band, ModeInfo.Name(mode)));
+        Usage?.Count("band_changed", UsageEvents.BandChanged(band, ModeInfo.Name(mode), "radio"));
         await StopTransmitterForRetuneAsync().ConfigureAwait(false);
     }
 

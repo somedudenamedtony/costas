@@ -47,6 +47,9 @@
   when a request completes, or its handled failure. Does not count idle polling or imply coverage of all integration
   transactions. More service-specific uploads, keyboard exchange outcomes, Reach subviews, and detailed remote
   reliability are follow-ups.
+- `band_changed` (counted, existing) carries `via`: menu, mode, radio (the radio's own dial), remote, cluster, hunt,
+  wspr (leaving WSPR) or wspr_hop. Roadmap #280 needs this to tell whether a band insight led to a change; it names no
+  station or frequency.
 
 All new events use the existing privacy switch and reporter; local milestone dates/names do not become a tracking ID.
 Frequently repeated results use the same six-hour aggregate counters, with the existing bounded tally/overflow policy.
