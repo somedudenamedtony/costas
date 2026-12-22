@@ -27,7 +27,8 @@
   autocall, callwhenfree, cq, answer, answerafter, resumed. Manual calls are classified by membership in the current
   station-list snapshot; this is not necessarily the originating UI view (Raw Decodes and remote are explicit).
   Terminal outcomes: log_requested (engine asked the log to save), complete_unlogged (automatic logging off),
-  no_reply, answered_other, watchdog, abandoned, guard_refused, tx_fault. Actual successful database writes are
+  no_reply, answered_other, watchdog, abandoned, guard_refused, tx_fault, and (from December 2026) replaced: a new call,
+  answer or resumed contact replaced the attempt; earlier builds report that as abandoned. Actual successful database writes are
   still measured by contact_logged. A resumed contact is a new attempt segment; a replaced attempt ends even though
   the engine does not run its normal Abandon command. Late signoffs and manual logging after a terminal outcome can
   still create a log entry; no second terminal event is created. In-progress attempts lost to crash/exit may have no

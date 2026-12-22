@@ -82,6 +82,19 @@ public class UsageEventsTests
         JsonSerializer.Serialize(new[] { p, rank }).Should().NotContain("W7LIT").And.NotContain("DN40");
     }
 
+    [Theory]
+    [InlineData(ContactAttemptInterruption.Replaced, false, "replaced")]
+    [InlineData(ContactAttemptInterruption.None, false, "abandoned")]
+    [InlineData(ContactAttemptInterruption.Replaced, true, "log_requested")]
+    public void AttemptEnded_ReplacedByANewCall_CountedApartFromAbandon(ContactAttemptInterruption interruption, bool logged, string expected)
+    {
+        // An attempt that had already asked for its log entry stays a success, whatever came after it.
+        var result = new ContactAttemptResult(ContactAttemptSource.Ranked, ContactFlow.AnswerCq, ContactOutcome.Abandoned, logged, false,
+            TimeSpan.FromSeconds(20), interruption);
+
+        UsageEvents.AttemptEnded(new ContactAttemptTelemetry("20m", Mode.Ft8, result, "unknown", null))["outcome"].Should().Be(expected);
+    }
+
     [Fact]
     public void Capped_LargeCount_IsCapped() => UsageEvents.Capped(250).Should().Be(100);
 

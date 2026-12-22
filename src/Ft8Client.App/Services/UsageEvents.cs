@@ -126,7 +126,8 @@ public static class UsageEvents
         var r = attempt.Result;
         p["outcome"] = r.Logged ? "log_requested" :
             r.Interruption == ContactAttemptInterruption.GuardRefused ? "guard_refused" :
-            r.Interruption == ContactAttemptInterruption.TxFault ? "tx_fault" : r.Outcome switch
+            r.Interruption == ContactAttemptInterruption.TxFault ? "tx_fault" :
+            r.Interruption == ContactAttemptInterruption.Replaced ? "replaced" : r.Outcome switch
         {
             ContactOutcome.Logged => "complete_unlogged",
             ContactOutcome.NoReply => "no_reply",
