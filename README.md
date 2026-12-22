@@ -4,7 +4,7 @@
 
 **A free FT8, FT4, PSK31, PSK63 and RTTY program for Windows and Linux that shows you stations, not messages.**
 
-Costas uses the same decoder as WSJT-X, so it decodes as well and sounds identical on the air. What changes is the
+Costas decodes FT8 and FT4 with WSJT-X's own decoder (jt9) and sends standard FT8/FT4. What changes is the
 screen: instead of a scrolling list of decoded lines, you get one row per station, ranked by what you need for your
 log, whether the station is free to call, and whether it can hear you.
 
@@ -32,8 +32,8 @@ log, whether the station is free to call, and whether it can hear you.
   SpotCollector), Reverse Beacon Network spots, and radio control through Hamlib, FLRig or FlexRadio SmartSDR.
 - **Operate from a phone or tablet** on your home network, or away from home through Tailscale.
 - **Transmit level that sets itself** per band from the radio's ALC, with live power, ALC and SWR meters.
-- **Safe by design**: it never transmits without you, never changes a message silently, and has a watchdog,
-  band-edge check, clock check, SWR stop and PTT release on any fault.
+- **Safe by design**: it only transmits after you start a contact, a CQ or Auto-call, never changes a message
+  silently, and has a watchdog, band-edge check, clock check, SWR stop and PTT release on any fault.
 - **Updates itself** with small downloads that keep your log and settings.
 
 The [manual](https://costasdigi.com/introduction/) covers every screen and setting, with screenshots.
@@ -95,8 +95,10 @@ settings. Testers can follow [development builds](https://costasdigi.com/install
 
 ## Status
 
-Costas is young software. FT8 and FT4 are in daily use on the author's Yaesu FT-710; other radios, PSK and RTTY
-have had less time on the air. Use low power at first and
+Costas is young software. FT8 and FT4 are in daily use on the author's Yaesu FT-710, and users have reported it
+working with an Icom IC-7300, a FlexRadio FLEX-8600 and a Yaesu FTDX10 (see
+[Radios people use with Costas](https://costasdigi.com/setup/#radios-people-use-with-costas)). Other radios, PSK and
+RTTY have had less time on the air. Use low power at first and
 [report what you find](https://github.com/somedudenamedtony/costas/issues), or use **☰ › Report a problem…** in the
 app.
 

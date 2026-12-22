@@ -1,8 +1,8 @@
 # Introduction
 
-Costas is an FT8 and FT4 program for Windows, with [PSK31, PSK63 and RTTY](keyboard-modes.md) on the same screen.
-For FT8 and FT4 it does the same job as WSJT-X, and uses the same decoder, but shows you **stations instead of
-messages**: one row per station, ranked by what you need for your log, whether the station is free to call, and
+Costas is an FT8 and FT4 program for Windows and Linux, with [PSK31, PSK63 and RTTY](keyboard-modes.md) on the same
+screen and a [WSPR](wspr.md) beacon. For FT8 and FT4 it does the same job as WSJT-X: it decodes with WSJT-X's own
+decoder (jt9) and sends standard FT8/FT4. What it shows you is **stations instead of messages**: one row per station, ranked by what you need for your log, whether the station is free to call, and
 whether it can hear you.
 
 ![The Operate screen while receiving](images/operate-idle.png)
@@ -47,13 +47,14 @@ If something does not work, see [Troubleshooting](troubleshooting.md).
 | Item | Notes |
 | --- | --- |
 | Windows 10 or 11, 64-bit, or 64-bit Linux | See [Install](install.md) for each. [Linux](install.md#linux) has its own AppImage, .deb and tarball; macOS is not offered |
-| An HF radio with USB audio (or a sound card interface) | Tested design target: Icom IC-7300 over one USB cable |
+| An HF radio with USB audio (or a sound card interface) | Used daily on a Yaesu FT-710 over one USB cable; see [Radios people use with Costas](setup.md#radios-people-use-with-costas) |
 | CAT control (optional) | Lets Costas set the frequency and key the radio. Without it, use audio and VOX only |
 | An accurate PC clock | Within about one second of UTC. Costas checks it for you |
 | A QRZ.com account (optional) | For your worked/confirmed history and uploads. Name lookups are free without it; QRZ lookups need a paid QRZ XML subscription |
 
 ## Status
 
-Costas is young software. It has been built and tested against recorded audio, a simulated radio and Hamlib's test
-radio, but has not yet had long on-air use. Use a dummy load or low power for your first transmissions, and keep an
+Costas is young software. It is used on the air every day on the author's Yaesu FT-710 and by other operators on
+their own radios, and every change runs an automated test suite against recorded audio, a simulated radio and
+Hamlib's test radio. Radios other than the FT-710 have had less time on the air. Use a dummy load or low power for your first transmissions, and keep an
 eye on the radio.
