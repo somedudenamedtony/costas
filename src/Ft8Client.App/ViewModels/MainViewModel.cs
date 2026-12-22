@@ -44,6 +44,11 @@ public sealed partial class MainViewModel : ObservableObject, IOperateCommands, 
     public MainViewModel(AppHost host)
     {
         _host = host;
+        if (host.RestoredAtStart is { } restored)
+        {
+            StatusText = LogRestoreText.Outcome(restored);
+            StatusKind = restored.Restored ? TextKind.Success : TextKind.Caution;
+        }
         Operate = new OperateViewModel(this, () => host.Clock.UtcNow)
         {
             Countries = host.Countries,
@@ -759,6 +764,9 @@ public sealed partial class MainViewModel : ObservableObject, IOperateCommands, 
         // Shown only once set up: most operators have no Wavelog or Cloudlog site.
         if (s.Services.TryGetValue(ServiceNames.Cloudlog, out var logbook) && logbook.Health != ServiceHealth.Off)
             lights.Add(Indicator(Loc.N("Wavelog/Cloudlog"), s, ServiceNames.Cloudlog));
+        // LoTW downloads and TQSL uploads: shown once set up, so a refused login or a failed signing is not only in Diagnostics.
+        if (s.Services.TryGetValue(ServiceNames.Lotw, out var lotw) && lotw.Health != ServiceHealth.Off)
+            lights.Add(Indicator("LoTW", s, ServiceNames.Lotw));
         if (s.Services.TryGetValue(ServiceNames.ClubLog, out var clubLog) && clubLog.Health != ServiceHealth.Off)
             lights.Add(Indicator("Club Log", s, ServiceNames.ClubLog));
         if (s.Services.TryGetValue(ServiceNames.HrdLog, out var hrdLog) && hrdLog.Health != ServiceHealth.Off)
@@ -853,7 +861,7 @@ public sealed partial class MainViewModel : ObservableObject, IOperateCommands, 
             FollowBand(_host.Session.Config.Band);
             return;
         }
-        _ = _host.SetBandAsync(band, mode);
+        _ = _host.SetBandAsync(band, mode, "menu");
     }
 
     // The band menu shows the band the session is on, whoever changed it (the operator turning the radio's band knob too).
@@ -887,7 +895,7 @@ public sealed partial class MainViewModel : ObservableObject, IOperateCommands, 
         RefreshBands(mode);
         var band = SelectedBand?.Replace(" ", string.Empty, StringComparison.Ordinal) ?? "20m";
         if (_host.Frequencies.Find(band, mode) is null) band = _host.Frequencies.Bands(mode).FirstOrDefault() ?? band;
-        _ = _host.SetBandAsync(band, mode);
+        _ = _host.SetBandAsync(band, mode, "mode");
         _updatingBand = true;
         SelectedBand = BandPlan.Display(band);
         _updatingBand = false;
@@ -930,7 +938,7 @@ public sealed partial class MainViewModel : ObservableObject, IOperateCommands, 
     void IWsprCommands.LeaveWspr(string band, Mode mode)
     {
         _host.Session.StopBeacon(Loc.T("Beacon stopped: you changed band or mode."));
-        _ = _host.SetBandAsync(band, mode);
+        _ = _host.SetBandAsync(band, mode, "wspr");
     }
 
     private LoggedContact? _lastLogged;
@@ -1177,7 +1185,7 @@ public sealed partial class MainViewModel : ObservableObject, IOperateCommands, 
             RefreshBands(mode);
             _updatingBand = false;
         }
-        _ = _host.SetBandAsync(band, mode);
+        _ = _host.SetBandAsync(band, mode, usage == "hunt_go" ? "hunt" : "cluster");
         _host.Usage.Count(usage);
         return true;
     }

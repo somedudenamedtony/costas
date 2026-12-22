@@ -20,6 +20,7 @@ using Ft8Client.Core.Bands;
 using Ft8Client.Core.Decoding;
 using Ft8Client.Core.Geo;
 using Ft8Client.Core.Services;
+using Ft8Client.Core.Radio;
 using Ft8Client.Core.Time;
 using Ft8Client.Core.Transmit;
 using Ft8Client.Data;
@@ -56,6 +57,8 @@ public sealed class AppHost : IAsyncDisposable
     private readonly SemaphoreSlim _deviceLock = new(1, 1);
     private IAudioInput? _input;
     private volatile bool _inputDown;
+    private bool _settledReadinessSent;
+    private bool _fullSlotReceived;
     private SlotRecorder? _recorder;
     private DateTime _inputRetryUtc;
     private DateTime _outputRetryUtc;
@@ -387,6 +390,9 @@ public sealed class AppHost : IAsyncDisposable
     /// <summary>This copy's hold on the data folder; released last on shutdown.</summary>
     public SingleInstance? Instance { get; private init; }
 
+    /// <summary>What happened at start to a backup copy the operator chose to restore, or null when none was waiting.</summary>
+    public LogRestoreOutcome? RestoredAtStart { get; private init; }
+
     /// <summary>
     /// Builds everything and starts receiving. Throws <see cref="AlreadyRunningException"/> if another copy has the data
     /// folder, and <see cref="RadioNameException"/> when <c>--radio</c> gives a name that is not allowed.
@@ -427,6 +433,18 @@ public sealed class AppHost : IAsyncDisposable
             .CreateLogger();
         if (migrated is not null) Log.Information("{Note}", migrated);
         if (migrationError is not null) Log.Warning(migrationError, "Could not bring data across from {Legacy}", AppPaths.LegacyRoot());
+        // A backup copy the operator chose to restore is swapped in now, before anything opens the log.
+        LogRestoreOutcome? restored = null;
+        try
+        {
+            restored = new LogRestore(paths.Database).ApplyPending();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            restored = new LogRestoreOutcome(false, LogRestoreProblem.CouldNotSwap, 0, null, ex.Message);
+        }
+        if (restored is { Restored: true }) Log.Information("Restored the log from a backup copy ({Contacts} contacts); the log from before is kept as {Kept}", restored.Contacts, restored.KeptAs);
+        else if (restored is not null) Log.Warning("A backup copy waiting to be restored was not: {Problem} {Error}", restored.Problem, restored.Error);
         var store = new SettingsStore(paths.Settings);
         var settings = new AppSettingsAccessor(store, store.Load());
         if (store.LoadProblem is { } settingsProblem) Log.Warning("{Problem}", settingsProblem);
@@ -436,7 +454,7 @@ public sealed class AppHost : IAsyncDisposable
         // once the host has read its plan; until then the command line says.
         AppHost? started = null;
         var crashes = StartCrashReports(paths, settings, () => started?.Simulating ?? args.SimulateFolder is not null);
-        var host = new AppHost(args, paths, settings) { Crashes = crashes, Instance = instance, Radios = folders };
+        var host = new AppHost(args, paths, settings) { Crashes = crashes, Instance = instance, Radios = folders, RestoredAtStart = restored };
         started = host;
         await host.InitializeAsync().ConfigureAwait(false);
         return host;
@@ -695,7 +713,7 @@ public sealed class AppHost : IAsyncDisposable
         Session.PowerFloor = () => RadioPower.Power is { } p ? (BeaconPowerService.FloorPercent(p), p.MinWatts) : null;
         Session.RadioPowerRange = () => RadioPower.Power is { } r ? (r.MaxWatts, r.MinWatts) : null;
         Session.BeaconPower = new BeaconPowerService(RadioPower);
-        Session.HopBand = (band, mode) => SetBandAsync(band, mode);
+        Session.HopBand = (band, mode) => SetBandAsync(band, mode, "wspr_hop");
         // Read only while a phone has its Radio tab open, so the radio is not asked about them otherwise.
         RadioControls = new RadioControlsService(() => _rig, () => Transmitter.Transmitting || Session.Snapshot.Transmitting,
             () => Remote?.Control.RadioWanted == true);
@@ -893,6 +911,7 @@ public sealed class AppHost : IAsyncDisposable
             });
             if (elapsed is not null)
             {
+                Volatile.Write(ref _fullSlotReceived, true);
                 _operatingUsage.Received(mode);
                 TrackActivation("receive_ready");
                 if (count > 0)
@@ -966,10 +985,7 @@ public sealed class AppHost : IAsyncDisposable
     private void TrackReadiness()
     {
         if (!Usage.Allowed) return;
-        var radio = Session.Snapshot.Services.GetValueOrDefault(ServiceNames.Radio)?.Health == ServiceHealth.Ok;
-        var input = _input is not null && !_inputDown;
-        var output = _output is not null && Transmitter.OutputFault is null;
-        var decoder = Jt9Path is not null;
+        var (radio, input, output, decoder) = ReadinessNow();
         var p = new Dictionary<string, object>
         {
             ["radio"] = radio ? "ready" : "not_ready",
@@ -979,6 +995,24 @@ public sealed class AppHost : IAsyncDisposable
         };
         Usage.TrackOnce("readiness:" + UsageReporter.GroupKey("station_readiness", p), "station_readiness", p);
         if (radio) TrackActivation("rig_ready");
+    }
+
+    private (bool Radio, bool Input, bool Output, bool Decoder) ReadinessNow() => (
+        Session.Snapshot.Services.GetValueOrDefault(ServiceNames.Radio)?.Health == ServiceHealth.Ok,
+        _input is not null && !_inputDown,
+        _output is not null && Transmitter.OutputFault is null,
+        Jt9Path is not null);
+
+    // station_readiness above records every combination a run passes through, start-up moments included, so "input not
+    // ready" there is mostly the second before audio opened. This one is the state once start-up is over: one report a
+    // run, a fixed time after the statistics started.
+    private void TrackSettledReadiness()
+    {
+        if (Usage is not { Allowed: true } || !UsageEvents.SettledReadinessDue(_settledReadinessSent, Clock.UtcNow, _usageStartedUtc)) return;
+        _settledReadinessSent = true;
+        var (radio, input, output, decoder) = ReadinessNow();
+        Usage.TrackOnce("readiness_settled", "station_readiness_settled",
+            UsageEvents.SettledReadiness(Settings.Current.Profile.Rig.Mode, radio, input, output, decoder, Volatile.Read(ref _fullSlotReceived)));
     }
 
     // Report non-overlapping windows rather than elapsed open time as "active". No per-minute/slot event.
@@ -1039,9 +1073,11 @@ public sealed class AppHost : IAsyncDisposable
 
     // The radio's connection result for the usage statistics: the kind of radio and Hamlib model, ok or why not. A
     // result from before the statistics started (the first open at start-up) waits for them.
-    private void TrackRadio(string mode, int? model, string result, TimeSpan? duration = null)
+    private void TrackRadio(string mode, int? model, string result, TimeSpan? duration = null, string? reason = null)
     {
         var p = new Dictionary<string, object> { ["rig"] = mode, ["result"] = result };
+        // A fixed category from RadioProblemAdvice.UsageName, never the error text or the port.
+        if (reason is not null) p["reason"] = reason;
         if (model is { } m) p["rig_model"] = m.ToString(CultureInfo.InvariantCulture);
         if (duration is { } elapsed) p["duration"] = UsageEvents.ShortDuration(elapsed);
         p["link"] = mode == RigModes.Hamlib && model is { } id ? HamlibModel.IsNetworkModel(id) ? "network" : "serial"
@@ -1145,13 +1181,16 @@ public sealed class AppHost : IAsyncDisposable
         ? null
         : new RttyPowerCapOptions { Restore = cap.Restore, Capped = cap.Capped, RigKey = _rigKey ?? RigKey(s.Profile.Rig) });
 
-    /// <summary>Changes band and mode: sets the dial through the radio.</summary>
-    public async Task SetBandAsync(string band, Mode mode)
+    /// <summary>
+    /// Changes band and mode: sets the dial through the radio. <paramref name="via"/> says where the change came from, for
+    /// the usage count only (see <see cref="UsageEvents.BandChanged"/>).
+    /// </summary>
+    public async Task SetBandAsync(string band, Mode mode, string via = "menu")
     {
         Interlocked.Increment(ref _retunesRunning);
         try
         {
-            await SetBandCoreAsync(band, mode).ConfigureAwait(false);
+            await SetBandCoreAsync(band, mode, via).ConfigureAwait(false);
         }
         finally
         {
@@ -1160,7 +1199,7 @@ public sealed class AppHost : IAsyncDisposable
         }
     }
 
-    private async Task SetBandCoreAsync(string band, Mode mode)
+    private async Task SetBandCoreAsync(string band, Mode mode, string via)
     {
         var oldMode = Session.Config.Mode;
         var modeChanged = mode != oldMode;
@@ -1175,7 +1214,7 @@ public sealed class AppHost : IAsyncDisposable
             });
             SlotClock.SetMode(mode);
             Session.SetBand(band, mode);
-            Usage?.Count("band_changed", UsageEvents.BandMode(band, ModeInfo.Name(mode)));
+            Usage?.Count("band_changed", UsageEvents.BandChanged(band, ModeInfo.Name(mode), via));
             await StopTransmitterForRetuneAsync().ConfigureAwait(false);
             if (Frequencies.Find(band, mode) is { } e)
             {
@@ -1519,6 +1558,7 @@ public sealed class AppHost : IAsyncDisposable
             {
                 await Task.Delay(RecoveryInterval, _cts.Token).ConfigureAwait(false);
                 if (Simulating) continue;
+                TrackSettledReadiness();
                 await _deviceLock.WaitAsync(_cts.Token).ConfigureAwait(false);
                 try
                 {
@@ -1572,10 +1612,8 @@ public sealed class AppHost : IAsyncDisposable
     private void RecoverInput()
     {
         var id = Settings.Current.Profile.Audio.InputId;
-        // Only the device in use comes back (Station setup switches to a new one itself).
-        if (id is null || !string.Equals(id, _inputId, StringComparison.Ordinal)) return;
-        if ((_input is not null && !_inputDown) || DateTime.UtcNow < _inputRetryUtc) return;
-        if (!AudioBackend.ListInputs().Any(d => string.Equals(d.Id, id, StringComparison.Ordinal))) return;
+        if (!DeviceRecoveryRules.ReopenInput(id, _inputId, _input is not null, _inputDown, DateTime.UtcNow, _inputRetryUtc,
+                () => AudioBackend.ListInputs().Select(d => d.Id))) return;
         var (oldPump, oldInput) = (_pump, _input);
         (_pump, _input) = (null, null);
         oldPump?.Dispose();
@@ -1593,12 +1631,10 @@ public sealed class AppHost : IAsyncDisposable
     private void RecoverOutput()
     {
         var id = Settings.Current.Profile.Audio.OutputId;
-        if (id is null || !string.Equals(id, _outputId, StringComparison.Ordinal)) return;
         var lost = Transmitter.OutputFault;
-        if ((_output is not null && lost is null) || DateTime.UtcNow < _outputRetryUtc) return;
         // A fault mid-transmission halts it; the swap waits until PTT is down.
-        if (Transmitter.Transmitting) return;
-        if (!AudioBackend.ListOutputs().Any(d => string.Equals(d.Id, id, StringComparison.Ordinal))) return;
+        if (!DeviceRecoveryRules.ReopenOutput(id, _outputId, _output is not null, lost is not null, Transmitter.Transmitting, DateTime.UtcNow,
+                _outputRetryUtc, () => AudioBackend.ListOutputs().Select(d => d.Id))) return;
         IAudioOutput fresh;
         try
         {
@@ -1623,7 +1659,7 @@ public sealed class AppHost : IAsyncDisposable
         _rigRetryUtc = DateTime.UtcNow + RecoveryRetry;
         // A serial port that is not there yet would only start rigctld to fail; wait for Windows to list it.
         var port = RigctldRig.CleanSerialPort(Settings.Current.Profile.Rig.Port, OperatingSystem.IsWindows());
-        if (port is not null && IsSerialPortName(port) && !RigctldRig.SerialPorts().Contains(port, StringComparer.OrdinalIgnoreCase)) return;
+        if (SerialPortPresent(port) == false) return;
         await OpenRigAsync(track: false).ConfigureAwait(false);
         if (!_rigRetry)
         {
@@ -1632,14 +1668,26 @@ public sealed class AppHost : IAsyncDisposable
         }
     }
 
-    private static bool IsSerialPortName(string port) =>
-        port.StartsWith("COM", StringComparison.OrdinalIgnoreCase) || port.StartsWith("/dev/", StringComparison.Ordinal);
+    /// <summary>
+    /// Whether the radio's serial port is on this computer now, without opening it: a Windows COM name must be in the
+    /// system's port list, and a Unix device path must exist (a /dev/serial/by-id link is not in .NET's port list, but it
+    /// exists exactly while the radio is plugged in). Null for anything else, such as a network address.
+    /// </summary>
+    internal static bool? SerialPortPresent(string? port, bool? windows = null, Func<IReadOnlyList<string>>? listed = null, Func<string, bool>? exists = null)
+    {
+        if (string.IsNullOrWhiteSpace(port)) return null;
+        if ((windows ?? OperatingSystem.IsWindows()) && port.StartsWith("COM", StringComparison.OrdinalIgnoreCase))
+            return (listed ?? RigctldRig.SerialPorts)().Contains(port, StringComparer.OrdinalIgnoreCase);
+        if (port.StartsWith("/dev/", StringComparison.Ordinal)) return (exists ?? File.Exists)(port);
+        return null;
+    }
 
     private async Task OpenRigAsync(bool track = true)
     {
         var started = System.Diagnostics.Stopwatch.GetTimestamp();
         _rigRetry = false;
         string? usage = null;
+        string? reason = null;
         var r = Settings.Current.Profile.Rig;
         var old = _rig;
         IRig rig;
@@ -1733,9 +1781,9 @@ public sealed class AppHost : IAsyncDisposable
                     await old.DisposeAsync().ConfigureAwait(false);
                     old = placeholder;
                 }
+                var port = RigctldRig.CleanSerialPort(r.Port, OperatingSystem.IsWindows());
                 try
                 {
-                    var port = RigctldRig.CleanSerialPort(r.Port, OperatingSystem.IsWindows());
                     var pttPort = RigctldRig.CleanSerialPort(r.PttPort, OperatingSystem.IsWindows());
                     var opened = await RigctldRig.StartAsync(new RigctldOptions(exe, r.Model.Value, port, r.Baud, r.Ptt, pttPort, r.Config, r.PowerOnAtStart), Guard, Clock, _cts.Token)
                         .ConfigureAwait(false);
@@ -1746,15 +1794,19 @@ public sealed class AppHost : IAsyncDisposable
                 }
                 catch (RigException ex)
                 {
+                    // Name the likely cause and the next step; Hamlib's own words stay as the detail.
+                    var network = HamlibModel.IsNetworkModel(r.Model.Value);
+                    var problem = RadioProblemAdvice.Classify(ex.Message, network, network ? null : SerialPortPresent(port), OperatingSystem.IsWindows());
                     rig = new VoxRig(dialHz);
-                    status = new ServiceStatus(ServiceHealth.Down, ex.Message, Clock.UtcNow);
+                    status = new ServiceStatus(ServiceHealth.Down, RadioProblemAdvice.Describe(problem, ex.Message, network ? null : port), Clock.UtcNow);
                     _rigRetry = true;
                     usage = "failed";
+                    reason = RadioProblemAdvice.UsageName(problem);
                 }
             }
         }
         _rigKey = RigKey(r);
-        if (track && usage is not null) TrackRadio(r.Mode, r.Mode == RigModes.Hamlib ? r.Model : null, usage, System.Diagnostics.Stopwatch.GetElapsedTime(started));
+        if (track && usage is not null) TrackRadio(r.Mode, r.Mode == RigModes.Hamlib ? r.Model : null, usage, System.Diagnostics.Stopwatch.GetElapsedTime(started), reason);
         rig.Faulted += (sender, f) =>
         {
             // A radio already replaced can still report a late fault while it shuts down; that is not this radio's state.
@@ -1853,7 +1905,7 @@ public sealed class AppHost : IAsyncDisposable
         Log.Information("Radio changed band to {Band} ({Dial} Hz); following it", band, dialHz);
         Settings.Update(s => s.Operating.Band = band);
         Session.SetBand(band, mode, dialHz);
-        Usage?.Count("band_changed", UsageEvents.BandMode(band, ModeInfo.Name(mode)));
+        Usage?.Count("band_changed", UsageEvents.BandChanged(band, ModeInfo.Name(mode), "radio"));
         await StopTransmitterForRetuneAsync().ConfigureAwait(false);
     }
 
@@ -2101,6 +2153,15 @@ public sealed class AppHost : IAsyncDisposable
         await PowerOffOnExitAsync().ConfigureAwait(false);
         await _rig.DisposeAsync().ConfigureAwait(false);
         foreach (var d in _disposables) d.Dispose();
+        try
+        {
+            // After everything that writes to the log has stopped: costas.db is then complete on its own.
+            Database.Checkpoint();
+        }
+        catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or IOException)
+        {
+            Log.Warning(ex, "Writing the log's journal into the database on exit failed");
+        }
         // Last: an update starts the new version as soon as this returns, and it must be able to take the lock.
         Instance?.Dispose();
         _decoder?.Dispose();

@@ -17,6 +17,10 @@
   Never report the validation text. Only the first close of a wizard instance records abandonment.
 - `station_readiness` (once per distinct combination per run) reports only observed radio service readiness,
   opened input/output and whether jt9 was found. This is component availability, not proof of TX safety or audio signal.
+  Because it records every combination a run passes through, start-up moments included, it over-counts "not ready".
+  `station_readiness_settled` (added December 2026) is sent once a run, 90 s after statistics start, with the same
+  radio/input/output/jt9 values, the rig kind (`hamlib`, `vox`, `none`, …) and `received` (yes once a full FT8/FT4 slot
+  finished, empty or not). Use it, not `station_readiness`, to count stations that stay without a working part.
   `receive_startup` reports the first finished full FT8/FT4 slot per mode (failed/empty/decoded); first_signal_decoded
   records first nonempty full slot per mode. Both carry a current-run elapsed bucket. Existing hourly decode health
   remains; no additional per-slot events. Radio connection results now also include link category and duration bucket
@@ -27,7 +31,8 @@
   autocall, callwhenfree, cq, answer, answerafter, resumed. Manual calls are classified by membership in the current
   station-list snapshot; this is not necessarily the originating UI view (Raw Decodes and remote are explicit).
   Terminal outcomes: log_requested (engine asked the log to save), complete_unlogged (automatic logging off),
-  no_reply, answered_other, watchdog, abandoned, guard_refused, tx_fault. Actual successful database writes are
+  no_reply, answered_other, watchdog, abandoned, guard_refused, tx_fault, and (from December 2026) replaced: a new call,
+  answer or resumed contact replaced the attempt; earlier builds report that as abandoned. Actual successful database writes are
   still measured by contact_logged. A resumed contact is a new attempt segment; a replaced attempt ends even though
   the engine does not run its normal Abandon command. Late signoffs and manual logging after a terminal outcome can
   still create a log entry; no second terminal event is created. In-progress attempts lost to crash/exit may have no
@@ -47,7 +52,20 @@
   when a request completes, or its handled failure. Does not count idle polling or imply coverage of all integration
   transactions. More service-specific uploads, keyboard exchange outcomes, Reach subviews, and detailed remote
   reliability are follow-ups.
+- `band_changed` (counted, existing) carries `via`: menu, mode, radio (the radio's own dial), remote, cluster, hunt,
+  wspr (leaving WSPR) or wspr_hop. Roadmap #280 needs this to tell whether a band insight led to a change; it names no
+  station or frequency.
 
 All new events use the existing privacy switch and reporter; local milestone dates/names do not become a tracking ID.
 Frequently repeated results use the same six-hour aggregate counters, with the existing bounded tally/overflow policy.
 The Sentry mirror receives the same sanitized categories. No new traces or telemetry SDKs are enabled.
+
+### Additions after schema 2 (December 2026)
+
+- `radio_connect` with `result=failed` also carries `reason`, one fixed category from `RadioProblemAdvice.UsageName`:
+  port_missing, port_busy, port_permission, no_answer, powered_off, bad_setting, unknown_model, hamlib_wont_start,
+  network_not_answering or unknown. It is worked out from the error text and the computer's port list; never the
+  text or the port itself. Older builds send `failed` with no reason.
+- `setup_tone` with `result=refused` carries `reason`: the same kinds as `tx_refused` (radio_fault, no_audio,
+  output_dead, output_muted, band_edge, disabled) or key_failed when keying was tried and failed.
+
