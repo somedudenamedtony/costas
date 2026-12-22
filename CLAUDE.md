@@ -43,6 +43,9 @@ third_party/                  jt9 and Hamlib binaries with their licences (not c
 ```
 
 `Core` references nothing but the base class library. `App` is the only project that references Avalonia.
+`tests/Ft8Client.Architecture.Tests` checks these layout rules, the allowed project references, Core's doc comments,
+sample callsigns in `src/` and the GPL header, so CI fails when one is broken. A new project reference or a new I/O use
+in Core goes on that project's allow-list on purpose, with the reason.
 
 ## Rules that are not negotiable
 
