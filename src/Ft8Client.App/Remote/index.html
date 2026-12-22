@@ -754,12 +754,23 @@ function render() {
   layoutBoard();
   awakeUpdate();
 
-  const busy = s.transmitting || s.callingCq || (s.contact && s.contact.active);
+  const halt = haltState(s);
   const h = $("halt");
-  h.classList.toggle("idle", !busy);
-  $("haltTop").classList.toggle("idle", !busy);
+  h.classList.toggle("idle", !halt.busy);
+  $("haltTop").classList.toggle("idle", !halt.busy);
   h.firstChild.textContent = "HALT TX";
-  h.lastChild.textContent = busy ? "Stops transmitting now. Receive keeps running." : "Radio is receiving only";
+  h.lastChild.textContent = halt.text;
+}
+
+// What HALT TX shows. It is not idle while anything would go on air without another tap: a transmission, CQ, a contact,
+// or Auto-call and Call when free waiting to make their next call (Halt stops those too).
+function haltState(s) {
+  const onAir = !!(s.transmitting || s.callingCq || (s.contact && s.contact.active));
+  if (onAir) return { busy: true, text: "Stops transmitting now. Receive keeps running." };
+  if (s.autoCall && s.callWhenFreeArmed) return { busy: true, text: "Stops Auto-call and Call when free before they call. Receive keeps running." };
+  if (s.autoCall) return { busy: true, text: "Stops Auto-call before its next call. Receive keeps running." };
+  if (s.callWhenFreeArmed) return { busy: true, text: "Stops Call when free before it calls. Receive keeps running." };
+  return { busy: false, text: "Radio is receiving only" };
 }
 
 // The meter warning in one line. The station's tip already names the reading ("ALC 80% on the last transmission: ..."),

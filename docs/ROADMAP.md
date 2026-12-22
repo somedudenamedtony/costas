@@ -32,6 +32,7 @@ Improve the workflows that operators already use: calling, answering, Auto-call 
 - [#282 Contact and automation outcome quality](https://github.com/somedudenamedtony/costas/issues/282) — P1, Now
   - [#296 Define successful-contact and automation KPI baseline](https://github.com/somedudenamedtony/costas/issues/296)
 - [#284 Operator control and clear automation feedback](https://github.com/somedudenamedtony/costas/issues/284) — P1, Next
+  - Findings: [automation states, December 2026](audits/2026-12-automation-states.md)
 
 ### [#279 Station Intelligence](https://github.com/somedudenamedtony/costas/issues/279) — P1, Next
 
