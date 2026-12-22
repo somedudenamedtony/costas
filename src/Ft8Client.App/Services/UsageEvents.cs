@@ -9,6 +9,7 @@ using System.Globalization;
 using Ft8Client.Data.Settings;
 using Ft8Client.Core;
 using Ft8Client.Core.Contacts;
+using Ft8Client.Core.Keyboard;
 using Ft8Client.Core.Logbook;
 using Ft8Client.App.Engine;
 
@@ -117,6 +118,21 @@ public static class UsageEvents
         ["band"] = SafeBand(band),
         ["mode"] = ModeInfo.Name(mode),
         ["source"] = source.ToString().ToLowerInvariant(),
+    };
+
+    /// <summary>How a PSK or RTTY contact ended: workflow and outcome only, never the station, its text or the frequency.</summary>
+    public static Dictionary<string, object> KeyboardContactEnded(string band, Mode mode, KeyboardContactEnd end) => new()
+    {
+        ["band"] = SafeBand(band),
+        ["mode"] = ModeInfo.Name(mode),
+        ["flow"] = end.TailEnder ? "tail_ender" : end.Flow == ContactFlow.AnswerCq ? "answer_cq" : "called_cq",
+        ["outcome"] = end.Replaced ? "replaced" : end.Outcome switch
+        {
+            ContactOutcome.Logged => "logged",
+            ContactOutcome.Watchdog => "watchdog",
+            _ => "abandoned",
+        },
+        ["sent"] = end.Sent,
     };
 
     /// <summary>Terminal exchange outcome; "logged" means the engine requested a log write, not database persistence.</summary>

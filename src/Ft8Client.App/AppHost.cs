@@ -841,6 +841,8 @@ public sealed class AppHost : IAsyncDisposable
                 Core.Contacts.ContactAttemptSource.CallWhenFree)
                 Usage.Count("recommendation_outcome", UsageEvents.Recommendation(attempt));
         };
+        Session.KeyboardContactEnded += (band, mode, end) =>
+            Usage.Count("keyboard_contact_outcome", UsageEvents.KeyboardContactEnded(band, mode, end));
         Session.OperatorInteraction += () =>
         {
             if (Usage.Allowed) _operatingUsage.Operator(Clock.UtcNow);

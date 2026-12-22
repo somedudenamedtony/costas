@@ -242,6 +242,24 @@ public class KeyboardContactSessionTests : IDisposable
     }
 
     [Fact]
+    public async Task AbandonAsync_DuringFirstOver_ReportedOnceAsAbandonedNotSent()
+    {
+        var ended = new List<(string Band, Mode Mode, KeyboardContactEnd End)>();
+        _session.KeyboardContactEnded += (band, mode, end) => ended.Add((band, mode, end));
+        Hear("CQ CQ CQ DE KP4JRS KP4JRS KP4JRS PSE K\n");
+        _session.CallStation(Partner);
+        _clock.Advance(TimeSpan.FromMilliseconds(300));
+        _tx.Poll();
+
+        await _session.AbandonAsync();
+        await _session.AbandonAsync();
+
+        // The answer was cut off mid-over, so none of mine counts as sent.
+        ended.Should().ContainSingle().Which.Should().Be(("20m", Mode.Psk31,
+            new KeyboardContactEnd(ContactFlow.AnswerCq, false, ContactOutcome.Abandoned, false, false)));
+    }
+
+    [Fact]
     public async Task AbandonAsync_DuringOver_ReleasesPttAndEndsContact()
     {
         Hear("CQ CQ CQ DE KP4JRS KP4JRS KP4JRS PSE K\n");

@@ -154,6 +154,7 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
         _tx.Fault += OnTxFault;
         _kbd = new KeyboardContactEngine(config.MyCall);
         _kbd.Logged += OnKeyboardLogged;
+        _kbd.Ended += OnKeyboardContactEnded;
         _keys = new KeyboardTransmitter(tx, clock);
         _keys.OverEnded += OnKeyboardOverEnded;
         _keys.Changed += Publish;
@@ -207,6 +208,17 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
         if (ContactAttemptEnded is null) return;
         var report = new ContactAttemptTelemetry(_attemptBand, _attemptMode, result, _attemptRank, _attemptHears, _attemptNeed);
         Defer(() => Listeners.Raise(ContactAttemptEnded, report, nameof(ContactAttemptEnded)));
+    }
+
+    /// <summary>A PSK or RTTY contact stops being under way; band, mode and how it ended, never the station.</summary>
+    public event Action<string, Mode, KeyboardContactEnd>? KeyboardContactEnded;
+
+    private void OnKeyboardContactEnded(KeyboardContactEnd end)
+    {
+        if (KeyboardContactEnded is null) return;
+        var band = _config.Band;
+        var mode = _config.Mode;
+        Defer(() => Listeners.Raise(KeyboardContactEnded, band, mode, end, nameof(KeyboardContactEnded)));
     }
 
     /// <summary>Raised after every change, on the thread that made it. Subscribers marshal to the UI thread.</summary>

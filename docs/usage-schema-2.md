@@ -45,8 +45,12 @@
   merged and skipped on import), and elapsed bucket; never file name/path, contact, or exception. The
   `integration_operation` event counts actual QRZ lookup/sync, eQSL and Wavelog sync, and LoTW sync/upload results
   when a request completes, or its handled failure. Does not count idle polling or imply coverage of all integration
-  transactions. More service-specific uploads, keyboard exchange outcomes, Reach subviews, and detailed remote
-  reliability are follow-ups.
+  transactions. More service-specific uploads, Reach subviews, and detailed remote reliability are follow-ups.
+- `keyboard_contact_outcome` counts each PSK/RTTY contact once, when it stops being under way. It carries band, mode,
+  flow (answer_cq, called_cq, tail_ender: they called right after my last contact with no CQ of mine out), outcome
+  (logged, abandoned, watchdog, replaced: a new contact or a CQ took its place) and sent (at least one of my overs
+  finished going out). Nothing per character, line or over; no call, text, name, QTH or audio offset. A contact
+  logged with Log now after the watchdog stopped it stays counted as watchdog; contact_logged still counts the save.
 
 All new events use the existing privacy switch and reporter; local milestone dates/names do not become a tracking ID.
 Frequently repeated results use the same six-hour aggregate counters, with the existing bounded tally/overflow policy.
