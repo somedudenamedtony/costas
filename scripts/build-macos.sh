@@ -68,19 +68,17 @@ iconutil -c icns "$iconset" -o "$app/Contents/Resources/costas.icns"
 sed "s/@VERSION@/$version/g" packaging/macos/Info.plist > "$app/Contents/Info.plist"
 plutil -lint "$app/Contents/Info.plist" > /dev/null
 
-# .NET assemblies are not native code, but some (ASP.NET's) arrive marked executable, and codesign then takes them for
-# unsigned programs inside the bundle ("code object is not signed at all").
-find "$app/Contents/MacOS" -type f -name '*.dll' -perm -u+x -exec chmod a-x {} +
-
-# Ad hoc signatures, innermost first: every library and program, then the bundle, which seals the rest.
-find "$app/Contents/MacOS" -type f \( -name '*.dylib' -o -perm -u+x \) ! -path "$app/Contents/MacOS/Costas" -print0 |
+# Ad hoc signatures, innermost first: every file in Contents/MacOS, then the program, then the bundle, which seals the
+# rest. codesign counts every file in Contents/MacOS as code, .NET assemblies too, so each is signed on its own (as
+# Avalonia's macOS deployment guide does); a file that is not Mach-O keeps its signature in extended attributes.
+find "$app/Contents/MacOS" -type f ! -path "$app/Contents/MacOS/Costas" -print0 |
   while IFS= read -r -d '' f; do
     if file -b "$f" | grep -q Mach-O; then
         # Remove the old signature first: some .NET runtime libraries carry one whose Apple timestamp and signing time
         # are about three minutes apart, and codesign refuses to replace that ("timestamps differ by 182 seconds").
         codesign --remove-signature "$f" 2>/dev/null || true  # an unsigned file has nothing to remove
-        codesign --force --timestamp=none --sign - "$f"
     fi
+    codesign --force --timestamp=none --sign - "$f"
   done
 # The program itself carries only the linker's signature, which has no timestamp, so it is replaced in place.
 codesign --force --timestamp=none --sign - "$app/Contents/MacOS/Costas"
