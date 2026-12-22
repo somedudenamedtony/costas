@@ -93,6 +93,19 @@ public static class UsageEvents
         ["mode"] = mode,
     };
 
+    /// <summary>
+    /// A band change and where it came from (<paramref name="via"/>): <c>menu</c>, <c>mode</c> (the mode list moved the
+    /// band), <c>radio</c> (the operator turned the radio's own dial), <c>remote</c>, <c>cluster</c>, <c>hunt</c>,
+    /// <c>wspr</c> (leaving WSPR) or <c>wspr_hop</c> (the beacon's band hopping). Lets a band insight be tied to the
+    /// change it led to, without saying which station or frequency.
+    /// </summary>
+    public static Dictionary<string, object> BandChanged(string band, string mode, string via)
+    {
+        var p = BandMode(band, mode);
+        p["via"] = via;
+        return p;
+    }
+
     /// <summary>How long a run lasted, as a range such as "30-60m".</summary>
     public static string RunLength(TimeSpan t) => t.TotalMinutes switch
     {
