@@ -72,7 +72,7 @@ public static class BandOpenings
                            .Where(r => r.Mode == mode && !Callsign.EqualsCall(r.SenderCall, myCall) && NeighbourComparison.IsNeighbour(me, r.SenderGrid))
                            .ToList();
             var scale = Math.Max(1, Window / listened);
-            result[band.Key] = Opening(band.Key, near, scale, listened, countries, log);
+            result[band.Key] = Opening(band.Key, near, scale, listened, countries, log) with { SampledUtc = band.Max(s => s.EndUtc) };
         }
         return result;
     }

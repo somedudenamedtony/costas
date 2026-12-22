@@ -89,6 +89,12 @@ public sealed record SessionSnapshot
     /// </summary>
     public IReadOnlyDictionary<string, BandOpening> SampledBandOpenings { get; init; } = new Dictionary<string, BandOpening>(StringComparer.Ordinal);
 
+    /// <summary>
+    /// Per band (ADIF, lower case): when its last sample ended, UTC, however old, for "Last checked 40 min ago". A band
+    /// that has never been sampled in this mode is absent.
+    /// </summary>
+    public IReadOnlyDictionary<string, DateTime> BandLastSampledUtc { get; init; } = new Dictionary<string, DateTime>(StringComparer.Ordinal);
+
     /// <summary>Which bands <see cref="BandOpenings"/> are being received for.</summary>
     public BandActivityFeed BandActivityFeed { get; init; }
 

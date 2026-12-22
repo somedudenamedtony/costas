@@ -60,17 +60,36 @@ public static class BandOpeningText
         needed.Count == 0 ? string.Empty : Loc.F("Stations near you are heard in these countries, which you have no contact with on this band: {0}.", string.Join(", ", needed));
 
     /// <summary>
-    /// What a band's row says when it has no reports to show yet: "Checking soon" while it waits for its turn to be sampled,
-    /// "Set your grid in Settings", or empty when its reports are being received.
+    /// What a band's row says when it has no reports to show yet: "Not checked yet" while it waits for its first sample,
+    /// "Last checked 40 min ago" when its last sample is older than the band menu's window, "Set your grid in Settings",
+    /// or empty when its reports are being received. Never "No spots": that would read as a measured, closed band.
     /// </summary>
     /// <param name="feed">How the reports are followed.</param>
-    /// <param name="followed">True when this band's reports are being received.</param>
-    public static string NotFollowed(BandActivityFeed feed, bool followed) => feed switch
+    /// <param name="followed">True when this band's reports are being received (followed, or sampled in the window).</param>
+    /// <param name="lastSampledUtc">When the band's last sample ended, UTC, or null when it has not been sampled.</param>
+    /// <param name="nowUtc">Now.</param>
+    public static string NotFollowed(BandActivityFeed feed, bool followed, DateTime? lastSampledUtc = null, DateTime nowUtc = default) => feed switch
     {
         _ when followed => string.Empty,
         BandActivityFeed.WaitingForGrid => Loc.T("Set your grid in Settings"),
-        BandActivityFeed.CurrentBandOnly or BandActivityFeed.Stopped => Loc.T("Checking soon"),
+        BandActivityFeed.CurrentBandOnly or BandActivityFeed.Stopped => LastChecked(lastSampledUtc, nowUtc),
         _ => string.Empty,
+    };
+
+    /// <summary>"Not checked yet" for a band never sampled, otherwise "Last checked 40 min ago" or "Last checked 3 h ago".</summary>
+    /// <param name="lastSampledUtc">When the band's last sample ended, UTC, or null.</param>
+    /// <param name="nowUtc">Now.</param>
+    public static string LastChecked(DateTime? lastSampledUtc, DateTime nowUtc) =>
+        lastSampledUtc is { } t ? Loc.F("Last checked {0} ago", Ago(nowUtc - t)) : Loc.T("Not checked yet");
+
+    /// <summary>A short age: "under 1 min", "6 min", "3 h", "2 d".</summary>
+    /// <param name="age">How long ago.</param>
+    public static string Ago(TimeSpan age) => age switch
+    {
+        _ when age < TimeSpan.FromMinutes(1) => Loc.T("under 1 min"),
+        _ when age < TimeSpan.FromHours(2) => Loc.F("{0} min", (int)age.TotalMinutes),
+        _ when age < TimeSpan.FromDays(2) => Loc.F("{0} h", (int)age.TotalHours),
+        _ => Loc.F("{0} d", (int)age.TotalDays),
     };
 
     /// <summary>The tooltip for <see cref="NotFollowed"/>.</summary>
@@ -80,17 +99,20 @@ public static class BandOpeningText
         BandActivityFeed.WaitingForGrid =>
             Loc.T("Set a valid grid square in Settings › Station. Band activity uses stations within 300 miles of that grid and follows changes to it."),
         BandActivityFeed.CurrentBandOnly or BandActivityFeed.Stopped =>
-            Loc.T("PSK Reporter sends too many reports to follow every band at once, so Costas listens to the other bands one at a time, 30 seconds each. This band's turn comes within a few minutes."),
+            Loc.T("PSK Reporter sends too many reports to follow every band at once, so Costas listens to the other bands one at a time, 30 seconds each. Until this band is checked again, Costas does not know whether anyone near you is heard on it."),
         _ => string.Empty,
     };
 
     /// <summary>The tooltip: where the numbers come from.</summary>
     /// <param name="units">For the radius.</param>
     /// <param name="sampledFor">How long the band was listened to, when its numbers are estimated from samples.</param>
-    public static string Basis(DistanceUnit units, TimeSpan? sampledFor = null) =>
+    /// <param name="sampledUtc">When the band's latest sample ended, UTC, for its age ("Sampled 30 seconds, 6 min ago.").</param>
+    /// <param name="nowUtc">Now, for the age.</param>
+    public static string Basis(DistanceUnit units, TimeSpan? sampledFor = null, DateTime? sampledUtc = null, DateTime nowUtc = default) =>
         Loc.F("PSK Reporter spots of stations within {0} of you, last 15 minutes. ", (units == DistanceUnit.Miles ? Loc.T("300 miles") : Loc.T("480 km")))
         + (sampledFor is { } t
             ? Loc.F("Estimated: PSK Reporter sends too many reports to follow every band at once, so Costas listens to each band in turn and scales up what it heard (this band: {0} in the last 15 minutes). ", Listened(t))
+              + (sampledUtc is { } at ? Loc.F("Sampled {0}, {1} ago. ", Listened(t), Ago(nowUtc - at)) : string.Empty)
             : string.Empty)
         + Loc.T("Darker continents heard them more. \"You need\" means no contact with that country on that band in your log.");
 

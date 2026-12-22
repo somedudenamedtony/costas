@@ -72,8 +72,14 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
     private BandActivityFeed _bandFeed;
     private bool _openingsDirty;
     private readonly List<BandSample> _samples = [];
+    // When each band's last sample ended, kept past the band menu's window so an old sample reads "Last checked 40 min
+    // ago" rather than "No spots" or "Not checked yet". Same mode only: cleared with _samples.
+    private readonly Dictionary<string, DateTime> _lastSampled = new(StringComparer.Ordinal);
     private IReadOnlyDictionary<string, BandOpening> _sampledOpenings = new Dictionary<string, BandOpening>(StringComparer.Ordinal);
     private bool _samplesDirty;
+    // When _sampledOpenings was built: its own clock, because Openings() resets _openingsUtc first in the same publish
+    // and samples older than the window would otherwise never age out while no new sample arrives.
+    private DateTime _sampledOpeningsUtc;
     private StationTracker _tracker;
     private PileupTracker _pileups;
     private readonly List<NeighbourReport> _neighbours = [];
@@ -1452,6 +1458,7 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
             {
                 _neighbours.Clear();
                 _samples.Clear();
+                _lastSampled.Clear();
                 _samplesDirty = true;
                 _openingsUtc = default;
             }
@@ -1533,6 +1540,7 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
                 _receptionHistory.Clear();
                 _neighbours.Clear();
                 _samples.Clear();
+                _lastSampled.Clear();
                 _samplesDirty = true;
                 _openingsUtc = default;
                 _tracker.SetMyStation(config.MyCall, config.MyGrid);
@@ -1757,6 +1765,8 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
         {
             if (sample.Mode != ModeInfo.Name(_config.Mode)) return;
             _samples.Add(sample);
+            var band = sample.Band.ToLowerInvariant();
+            if (sample.Length > TimeSpan.Zero && (!_lastSampled.TryGetValue(band, out var last) || sample.EndUtc > last)) _lastSampled[band] = sample.EndUtc;
             var since = _clock.UtcNow - BandOpenings.Window;
             _samples.RemoveAll(x => x.EndUtc < since);
             _samplesDirty = true;
@@ -1768,9 +1778,10 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
     // Under _gate.
     private IReadOnlyDictionary<string, BandOpening> SampledOpenings(DateTime now)
     {
-        if (!_samplesDirty && now - _openingsUtc < (ModeInfo.IsSlotted(_config.Mode) ? ModeInfo.SlotLength(_config.Mode) : TimeSpan.FromSeconds(15)))
+        if (!_samplesDirty && now - _sampledOpeningsUtc < (ModeInfo.IsSlotted(_config.Mode) ? ModeInfo.SlotLength(_config.Mode) : TimeSpan.FromSeconds(15)))
             return _sampledOpenings;
         _samplesDirty = false;
+        _sampledOpeningsUtc = now;
         _sampledOpenings = BandOpenings.BuildSampled(_samples, _config.MyCall, _config.MyGrid, ModeInfo.Name(_config.Mode), _countries, _logIndex, now);
         return _sampledOpenings;
     }
@@ -1907,6 +1918,7 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
                 Neighbours = NeighbourComparison.Compare(_hearsMe.Reports, _neighbours, _config.MyCall, _config.MyGrid, _config.Band,
                     ModeInfo.Name(_config.Mode), _countries, now),
                 SampledBandOpenings = sampledOpenings,
+                BandLastSampledUtc = new Dictionary<string, DateTime>(_lastSampled, StringComparer.Ordinal),
                 BandOpenings = openings,
                 BandActivityFeed = _bandFeed,
                 Services = new Dictionary<string, ServiceStatus>(_services),

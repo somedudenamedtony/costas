@@ -132,6 +132,7 @@ public sealed class AppHost : IAsyncDisposable
         Spots = new SpotRepository(Database);
         WsprSpots = new WsprSpotRepository(Database);
         BandStats = new BandStatRepository(Database);
+        BandWatch = new BandWatchRepository(Database);
         Countries = ReferenceData.LoadCountries(paths);
         Frequencies = ReferenceData.LoadFrequencies(paths);
         Frequencies.Licence = SettingsMapper.Licence(Settings.Current);
@@ -203,6 +204,9 @@ public sealed class AppHost : IAsyncDisposable
 
     /// <summary>Per-slot decode counts.</summary>
     public BandStatRepository BandStats { get; }
+
+    /// <summary>Which bands the operator listened on, by UTC hour, for "when to look" (real receive only).</summary>
+    public BandWatchRepository BandWatch { get; }
 
     /// <summary>Country file.</summary>
     public CountryFile Countries { get; }
@@ -565,11 +569,16 @@ public sealed class AppHost : IAsyncDisposable
         // the decode, the late transmit plan, or a contact waiting to be logged), and a save that still fails is logged
         // and skipped instead of escaping the decode task (Sentry COSTAS-6).
         _stats = new WorkQueue("BandStats", ex => Log.Warning(ex, "Band activity statistic not saved"));
+        // The hours listened on each band (band_watch) let "when to look" tell "not heard" from "not listening". Replayed
+        // recordings are not real receive, so simulation records nothing.
+        var watch = new BandWatchRecorder(BandWatch, realReceive: !Simulating, _stats.Post);
+        watch.Prune(Clock.UtcNow);
         Session.SlotDecoded += (slot, mode, decodes) =>
         {
             var band = Settings.Current.Operating.Band;
             var count = decodes.Count;
             _stats.Post(() => BandStats.Add(slot, band, ModeInfo.Name(mode), count));
+            watch.OnSlotDecoded(slot, band, ModeInfo.Name(mode));
         };
         Session.SetLogIndex(LogIndexBuilder.Build(Qsos, config.MyCall, Countries, SettingsMapper.ConfirmationSource(s)));
         Session.SetService(ServiceNames.Decoder, Jt9Path is null
