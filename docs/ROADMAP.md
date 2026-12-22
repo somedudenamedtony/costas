@@ -43,6 +43,7 @@ Help technically minded operators decide whom to call and when, with understated
 - [#283 Evidence-based station ranking](https://github.com/somedudenamedtony/costas/issues/283) — P1, Next
   - Findings: [ranking evidence, December 2026](audits/2026-12-ranking-evidence.md)
 - [#280 Reach and propagation intelligence](https://github.com/somedudenamedtony/costas/issues/280) — P1, Next
+  - Findings: [Reach, awards and spots review, December 2026](audits/2026-12-reach-review.md)
 
 ### [#277 Integrations & Logging](https://github.com/somedudenamedtony/costas/issues/277) — P1, Now
 
