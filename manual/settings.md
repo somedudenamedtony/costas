@@ -441,6 +441,9 @@ Nothing to set: Costas keeps copies of your log on its own. This section shows:
 - **ADIF log copy**: the file names (one per station callsign) and when they were last written. If a write failed it
   says why and when Costas tries again. See [ADIF copy of the log](log.md#adif-copy).
 - **Daily copies**: the newest daily copy of the database. In simulation none are taken, as the picture above shows.
+- **Restore the log**: pick a daily copy and press **Restore** twice. The copy becomes your log the next time Costas
+  starts; **Close Costas now** closes it for you, and **Cancel restore** drops the copy before then. See
+  [Backups](log.md#backups). Not shown in simulation.
 
 ## Callsign lookup {#callsign-lookup}
 

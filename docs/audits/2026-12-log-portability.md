@@ -39,8 +39,11 @@ this: a 200-contact backup came back with 2,150 contacts. The fix:
 - The manual's restore steps now say to move `costas.db-wal` and `costas.db-shm` out together with the old log.
   Those files can still be there after a crash or a power cut.
 
-**Proposed, not built:** a Restore button on Settings › Logbooks › Backups. It would set the current log aside
-whole and copy the chosen backup in on the next start, so nobody has to handle the database files by hand.
+**Follow-up, built:** a Restore button on Settings › Logbooks › Backups (`LogRestore`). It checks the chosen copy
+(integrity check, a Costas log, not from a newer version) and stages it beside the log. On the next start, before the
+log is opened, it sets the current log aside whole with its journal and moves the copy in. Every step is a rename on
+the same disk. A failed move puts back what had moved, a start after a crash part-way finishes the job, and a copy
+damaged after staging is dropped with the log left as it was.
 
 ## Not covered yet
 

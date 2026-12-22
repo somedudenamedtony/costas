@@ -383,6 +383,9 @@ public sealed class AppHost : IAsyncDisposable
     /// <summary>This copy's hold on the data folder; released last on shutdown.</summary>
     public SingleInstance? Instance { get; private init; }
 
+    /// <summary>What happened at start to a backup copy the operator chose to restore, or null when none was waiting.</summary>
+    public LogRestoreOutcome? RestoredAtStart { get; private init; }
+
     /// <summary>
     /// Builds everything and starts receiving. Throws <see cref="AlreadyRunningException"/> if another copy has the data
     /// folder, and <see cref="RadioNameException"/> when <c>--radio</c> gives a name that is not allowed.
@@ -423,6 +426,18 @@ public sealed class AppHost : IAsyncDisposable
             .CreateLogger();
         if (migrated is not null) Log.Information("{Note}", migrated);
         if (migrationError is not null) Log.Warning(migrationError, "Could not bring data across from {Legacy}", AppPaths.LegacyRoot());
+        // A backup copy the operator chose to restore is swapped in now, before anything opens the log.
+        LogRestoreOutcome? restored = null;
+        try
+        {
+            restored = new LogRestore(paths.Database).ApplyPending();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            restored = new LogRestoreOutcome(false, LogRestoreProblem.CouldNotSwap, 0, null, ex.Message);
+        }
+        if (restored is { Restored: true }) Log.Information("Restored the log from a backup copy ({Contacts} contacts); the log from before is kept as {Kept}", restored.Contacts, restored.KeptAs);
+        else if (restored is not null) Log.Warning("A backup copy waiting to be restored was not: {Problem} {Error}", restored.Problem, restored.Error);
         var store = new SettingsStore(paths.Settings);
         var settings = new AppSettingsAccessor(store, store.Load());
         if (store.LoadProblem is { } settingsProblem) Log.Warning("{Problem}", settingsProblem);
@@ -432,7 +447,7 @@ public sealed class AppHost : IAsyncDisposable
         // once the host has read its plan; until then the command line says.
         AppHost? started = null;
         var crashes = StartCrashReports(paths, settings, () => started?.Simulating ?? args.SimulateFolder is not null);
-        var host = new AppHost(args, paths, settings) { Crashes = crashes, Instance = instance, Radios = folders };
+        var host = new AppHost(args, paths, settings) { Crashes = crashes, Instance = instance, Radios = folders, RestoredAtStart = restored };
         started = host;
         await host.InitializeAsync().ConfigureAwait(false);
         return host;
