@@ -26,10 +26,17 @@ public sealed class EqslUploadService(EqslClient client, QsoRepository qsos, Upl
     /// <summary>Visible service status.</summary>
     public ServiceStatus Status { get; private set; } = ServiceStatus.Off("eQSL not set up");
 
-    /// <summary>Processes only contacts belonging to this profile and callsign.</summary>
+    /// <summary>The refusal of the account in the last <see cref="ProcessDueAsync"/> pass; null when eQSL refused no login.</summary>
+    public EqslUploadResult? LoginRefusal { get; private set; }
+
+    /// <summary>
+    /// Processes only contacts belonging to this profile and callsign. Stops at the first failure; when eQSL refused the
+    /// login, <see cref="LoginRefusal"/> says so and the contact stays queued.
+    /// </summary>
     public async Task<int> ProcessDueAsync(string profileId, string callsign, string user, string password, string nickname, CancellationToken ct)
     {
         var done = 0;
+        LoginRefusal = null;
         // Filter before limiting so another profile cannot starve the active station's queue.
         foreach (var item in queue.All().Where(i => i.Target == Target && i.NextTryUtc <= clock.UtcNow))
         {
@@ -55,6 +62,15 @@ public sealed class EqslUploadService(EqslClient client, QsoRepository qsos, Upl
                 qsos.SetEqslUploadState(q.Id, UploadState.Failed, result.Error);
                 queue.Remove(item.Id);
                 Status = new(ServiceHealth.Ok, $"{q.Call}: {result.Error}", clock.UtcNow);
+            }
+            else if (result.LoginRefused)
+            {
+                // Every contact would get the same answer: keep this one queued and stop; the caller pauses the account.
+                LoginRefusal = result;
+                qsos.SetEqslUploadState(q.Id, UploadState.Queued, result.Error);
+                queue.Retry(item.Id, result.Error ?? "eQSL refused the login", clock.UtcNow + _backoff.DelayFor(item.Attempts + 1));
+                Status = new(ServiceHealth.Down, result.Error ?? "eQSL refused the login", clock.UtcNow);
+                break;
             }
             else
             {

@@ -40,6 +40,20 @@ public sealed class LogBackup(SqliteDatabase database, string folder, string? se
         return newest is null ? null : (newest.FullName, newest.LastWriteTimeUtc);
     }
 
+    /// <summary>The daily database copies, newest day first, with the UTC day each one is named after.</summary>
+    public IReadOnlyList<(string Path, DateOnly Day)> Copies()
+    {
+        if (!Directory.Exists(Folder)) return [];
+        var copies = new List<(string, DateOnly)>();
+        foreach (var f in Directory.EnumerateFiles(Folder, DbPrefix + "*" + DbSuffix))
+        {
+            var name = System.IO.Path.GetFileName(f);
+            var day = name[DbPrefix.Length..^DbSuffix.Length];
+            if (DateOnly.TryParseExact(day, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)) copies.Add((f, d));
+        }
+        return copies.OrderByDescending(c => c.Item2).ToList();
+    }
+
     /// <summary>True when no copy was written in the last <see cref="Interval"/>.</summary>
     public bool IsDue(DateTime nowUtc) => Newest() is not { } n || nowUtc - n.WrittenUtc >= Interval;
 

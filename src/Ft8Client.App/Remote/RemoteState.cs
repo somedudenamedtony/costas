@@ -71,6 +71,12 @@ public sealed record RemoteState
     /// <summary>True while Auto-call is calling down Next in line.</summary>
     public bool AutoCall { get; init; }
 
+    /// <summary>
+    /// True while a station is marked Call when free: Costas calls it on its own once it is free, so HALT TX, which
+    /// clears the marks, is not idle.
+    /// </summary>
+    public bool CallWhenFreeArmed { get; init; }
+
     /// <summary>True when the Auto-call button is offered: FT8 and FT4, as on the desk.</summary>
     public bool CanAutoCall { get; init; }
 

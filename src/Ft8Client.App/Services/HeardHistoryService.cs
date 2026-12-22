@@ -27,21 +27,30 @@ public sealed class HeardHistoryService
     private readonly DecodeJournal _journal;
     private readonly CountryFile _countries;
     private readonly IClock _clock;
+    private readonly Func<IReadOnlyList<ListenedHour>>? _listened;
     private int _reading;
 
     /// <summary>Creates the service.</summary>
     /// <param name="journalFolder">The data folder's journal folder.</param>
     /// <param name="countries">Maps each heard station to its country.</param>
     /// <param name="clock">For the age of the cached history.</param>
-    public HeardHistoryService(string journalFolder, CountryFile countries, IClock clock)
+    /// <param name="listened">
+    /// Reads the hours listened on each band (band_watch), read with the journal; null leaves the "days you listened"
+    /// sentence out.
+    /// </param>
+    public HeardHistoryService(string journalFolder, CountryFile countries, IClock clock, Func<IReadOnlyList<ListenedHour>>? listened = null)
     {
         _journal = new DecodeJournal(journalFolder);
         _countries = countries;
         _clock = clock;
+        _listened = listened;
     }
 
     /// <summary>The last history read, or null before the first read finishes. Read-only once published.</summary>
     public ReceiveHistory? Current { get; private set; }
+
+    /// <summary>When the operator listened on each band, read with <see cref="Current"/>; null when not read or not available.</summary>
+    public ListeningHistory? Listening { get; private set; }
 
     /// <summary>When <see cref="Current"/> was read, UTC.</summary>
     public DateTime? ReadUtc { get; private set; }
@@ -75,7 +84,7 @@ public sealed class HeardHistoryService
     {
         var h = Current?.For(entityKey);
         if (h is null) return null;
-        return WhenToLook.Describe(h, _clock.UtcNow, withName ? _countries.FindByKey(entityKey)?.Name : null);
+        return WhenToLook.Describe(h, _clock.UtcNow, withName ? _countries.FindByKey(entityKey)?.Name : null, Listening);
     }
 
     private void Read()
@@ -89,6 +98,7 @@ public sealed class HeardHistoryService
                 history.AddLine(line);
                 lines++;
             }
+            Listening = ReadListening();
             Current = history;
             ReadUtc = _clock.UtcNow;
             Error = null;
@@ -104,6 +114,21 @@ public sealed class HeardHistoryService
         {
             Volatile.Write(ref _reading, 0);
             Changed?.Invoke();
+        }
+    }
+
+    // The listening hours are a refinement: when they cannot be read, the sentence goes without them rather than failing.
+    private ListeningHistory? ReadListening()
+    {
+        if (_listened is null) return null;
+        try
+        {
+            return new ListeningHistory(_listened());
+        }
+        catch (Exception ex) when (ex is Microsoft.Data.Sqlite.SqliteException or InvalidOperationException or FormatException)
+        {
+            Log.Warning(ex, "Could not read the hours listened on each band");
+            return null;
         }
     }
 }

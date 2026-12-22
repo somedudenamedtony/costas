@@ -857,7 +857,24 @@
                   <TextBlock Classes="label" Text="{l:Tr 'Daily copies'}" />
                   <StackPanel Grid.Column="1">
                     <TextBlock Text="{Binding DailyBackup}" TextWrapping="Wrap" />
-                    <TextBlock Classes="help" Text="{l:Tr 'costas-YYYY-MM-DD.db and settings-YYYY-MM-DD.json. To go back to one, see Backups in the manual\'s Log chapter.'}" />
+                    <TextBlock Classes="help" Text="{l:Tr 'costas-YYYY-MM-DD.db and settings-YYYY-MM-DD.json.'}" />
+                  </StackPanel>
+                </Grid>
+                <Grid Classes="field" ColumnDefinitions="210,*" IsVisible="{Binding RestoreBackup.Available}">
+                  <TextBlock Classes="label" Text="{l:Tr 'Restore the log'}" />
+                  <StackPanel Grid.Column="1" Spacing="6">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <ComboBox ItemsSource="{Binding RestoreBackup.Copies}" SelectedItem="{Binding RestoreBackup.Selected}" MinWidth="220"
+                                PlaceholderText="{l:Tr 'No daily copy yet'}" IsEnabled="{Binding !RestoreBackup.Pending}" />
+                      <Button Content="{l:Tr 'Restore'}" Command="{Binding RestoreBackup.RestoreCommand}" />
+                    </StackPanel>
+                    <TextBlock Classes="help" Classes.problem="{Binding RestoreBackup.Problem}" Text="{Binding RestoreBackup.Message}"
+                               IsVisible="{Binding RestoreBackup.Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding RestoreBackup.Pending}">
+                      <Button Content="{l:Tr 'Close Costas now'}" Command="{Binding RestoreBackup.CloseNowCommand}" />
+                      <Button Content="{l:Tr 'Cancel restore'}" Command="{Binding RestoreBackup.CancelCommand}" />
+                    </StackPanel>
+                    <TextBlock Classes="help" Text="{l:Tr 'Puts a daily copy back as your log the next time Costas starts. Your current log is kept in the data folder as costas-before-restore, so nothing is lost. Settings are not changed.'}" />
                   </StackPanel>
                 </Grid>
               </StackPanel>

@@ -334,6 +334,11 @@ account; where TQSL is and the list of LoTW users are shared by all profiles.
 
 The password is kept in Windows Credential Manager, one for each station profile.
 
+Once downloads are on or a TQSL upload has run, a **LoTW** light in the top bar shows how the last download and upload
+went. It turns red when LoTW refuses the login or TQSL cannot sign (no certificate for the callsign, a Station Location
+TQSL does not know, TQSL missing), and amber when LoTW could not be reached and Costas will try again. A refused login is
+tried again at the usual download time, or at once with **LoTW ▾ › Download new confirmations** in the Log view.
+
 ### eQSL
 
 In **Settings › Logbooks › eQSL**, enter your eQSL.cc username and password, and copy the **QTH nickname** for the
@@ -343,7 +348,9 @@ available. Each station profile has its own account settings.
 Enable **Upload each new contact** for automatic uploads. Contacts queue locally and retry after failures,
 even after restarting Costas. The Log view shows eQSL delivery independently of QRZ. A contact eQSL already has
 (it calls it a duplicate) counts as uploaded. A contact eQSL turns down for its date, callsign, mode or band is not
-retried: the Log shows it as failed with eQSL's own reason.
+retried: the Log shows it as failed with eQSL's own reason. When eQSL refuses the username, password or QTH nickname,
+the eQSL light turns red with eQSL's reason and Costas stops asking for 6 hours; contacts wait in the queue. Fixing the
+login on this page and saving, or a **Sync inbox now / test login** that works, starts again at once.
 
 Enable **Read my eQSL inbox** to fetch incoming cards hourly. **Sync inbox now / test login** reads the inbox
 with the values entered on this page, even before saving them. A sync stores incoming cards and confirms a
@@ -441,6 +448,9 @@ Nothing to set: Costas keeps copies of your log on its own. This section shows:
 - **ADIF log copy**: the file names (one per station callsign) and when they were last written. If a write failed it
   says why and when Costas tries again. See [ADIF copy of the log](log.md#adif-copy).
 - **Daily copies**: the newest daily copy of the database. In simulation none are taken, as the picture above shows.
+- **Restore the log**: pick a daily copy and press **Restore** twice. The copy becomes your log the next time Costas
+  starts; **Close Costas now** closes it for you, and **Cancel restore** drops the copy before then. See
+  [Backups](log.md#backups). Not shown in simulation.
 
 ## Callsign lookup {#callsign-lookup}
 
@@ -689,7 +699,8 @@ Additional anonymous counts help understand whether getting started and operatin
   in the second week or month; first observes them with statistics enabled, including after an upgrade;
 - which setup step was advanced, skipped, blocked, revisited or abandoned, with a rough duration and fixed reason
   (not the entered station information or error text);
-- availability of input, output, radio and decoder; whether the first full decode worked, whether it decoded any
+- availability of input, output, radio and decoder, as Costas starts and once more after start-up, with the kind of
+  radio set up; whether the first full decode worked, whether it decoded any
   stations, and rough time since starting Costas;
 - counts of FT8/FT4 exchange starts and how they ended, by band, mode and workflow (manual, ranked, auto-call,
   Call When Free, CQ, etc.), whether transmit started, and approximate duration. For ranked calls only coarse

@@ -73,7 +73,7 @@ public sealed class EqslClient(HttpClient http, Uri? endpoint = null)
             // Do not treat a login page, arbitrary HTML or authentication error as an empty inbox.
             var said = ServerMessage(body, user, password, nickname);
             if (said is null) throw new EqslException("eQSL did not return an inbox file; check the login and QTH nickname.");
-            throw new EqslException($"eQSL said \"{said}\"{Hint(said)}");
+            throw new EqslException($"eQSL said \"{said}\"{Hint(said)}", IsLoginRefusal(said));
         }
         catch (HttpRequestException)
         {
@@ -136,6 +136,15 @@ public sealed class EqslClient(HttpClient http, Uri? endpoint = null)
     private static string Blank(string text, IEnumerable<string> secrets) =>
         secrets.Aggregate(text, (t, secret) => t.Replace(secret, "…", StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>
+    /// True when eQSL's sentence refuses the account rather than one contact: a wrong username or password ("No match on
+    /// eQSL_User/eQSL_Pswd" from the upload, "No such Username/Password found" or "No such Callsign found" from the inbox;
+    /// replies seen live 2026-12-22), a session eQSL says is not logged in, or a QTH nickname it does not know.
+    /// </summary>
+    internal static bool IsLoginRefusal(string said) => Regex.IsMatch(said,
+        @"No\s+match\s+on\s+eQSL_User|eQSL_Pswd|No\s+such\s+(?:User\s*name|Username|Callsign|User)\b|Username\s*/\s*Password|not\s+yet\s+logged\s+in|QTH\s*Nickname",
+        RegexOptions.IgnoreCase);
+
     private static string Hint(string said)
     {
         if (said.Contains("password", StringComparison.OrdinalIgnoreCase) || said.Contains("pswd", StringComparison.OrdinalIgnoreCase)
@@ -169,7 +178,7 @@ public sealed class EqslClient(HttpClient http, Uri? endpoint = null)
         }
         if (!error) return new(false, "eQSL did not acknowledge the contact; waiting to retry.");
         var said = ServerMessage(body, user, password, nickname);
-        if (said is not null) return new(false, $"eQSL said \"{said}\"{Hint(said)}");
+        if (said is not null) return new(false, $"eQSL said \"{said}\"{Hint(said)}", LoginRefused: IsLoginRefusal(said));
         return new(false, "eQSL refused the contact; check the account and contact details.");
     }
 }

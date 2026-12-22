@@ -65,6 +65,28 @@ public static class UsageEvents
         return p;
     }
 
+    /// <summary>How long after the statistics start <see cref="SettledReadiness"/> is reported: start-up is over by then.</summary>
+    public static readonly TimeSpan ReadinessSettleTime = TimeSpan.FromSeconds(90);
+
+    /// <summary>True when the settled readiness is still to be sent this run and start-up is over.</summary>
+    public static bool SettledReadinessDue(bool alreadySent, DateTime nowUtc, DateTime statisticsStartedUtc) =>
+        !alreadySent && nowUtc - statisticsStartedUtc >= ReadinessSettleTime;
+
+    /// <summary>
+    /// "station_readiness_settled": which parts of the station work once start-up is over, the kind of radio set up, and
+    /// whether a full FT8/FT4 slot has been received (an empty slot counts: it says audio and the decoder ran, not that
+    /// anyone was on the air). Component availability only, not proof that transmitting works.
+    /// </summary>
+    public static Dictionary<string, object> SettledReadiness(string rigMode, bool radio, bool input, bool output, bool decoder, bool fullSlot) => new()
+    {
+        ["rig"] = rigMode,
+        ["radio"] = radio ? "ready" : "not_ready",
+        ["input"] = input ? "ready" : "not_ready",
+        ["output"] = output ? "ready" : "not_ready",
+        ["jt9"] = decoder ? "found" : "missing",
+        ["received"] = fullSlot ? "yes" : "no",
+    };
+
     /// <summary>A band and mode, such as 20m and FT8.</summary>
     public static Dictionary<string, object> BandMode(string band, string mode) => new()
     {
@@ -142,7 +164,8 @@ public static class UsageEvents
         var r = attempt.Result;
         p["outcome"] = r.Logged ? "log_requested" :
             r.Interruption == ContactAttemptInterruption.GuardRefused ? "guard_refused" :
-            r.Interruption == ContactAttemptInterruption.TxFault ? "tx_fault" : r.Outcome switch
+            r.Interruption == ContactAttemptInterruption.TxFault ? "tx_fault" :
+            r.Interruption == ContactAttemptInterruption.Replaced ? "replaced" : r.Outcome switch
         {
             ContactOutcome.Logged => "complete_unlogged",
             ContactOutcome.NoReply => "no_reply",

@@ -100,9 +100,40 @@ public class ContactEngineTests
         ended.Should().HaveCount(3);
         ended[0].Source.Should().Be(ContactAttemptSource.CallWhenFree);
         ended[1].Outcome.Should().Be(ContactOutcome.Abandoned);
+        ended[1].Interruption.Should().Be(ContactAttemptInterruption.Replaced, "the second call replaced the first");
         ended[2].Interruption.Should().Be(ContactAttemptInterruption.GuardRefused);
         ended[2].Source.Should().Be(ContactAttemptSource.Raw);
         ended[2].Transmitted.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Attempt_OperatorAbandons_NotCountedAsReplaced()
+    {
+        var s = new Sim();
+        var ended = new List<ContactAttemptResult>();
+        s.E.AttemptEnded += ended.Add;
+        s.E.CallStation("ZL2RPA", "RF70", -19, SlotParity.Odd, 1500, Sim.T0, source: ContactAttemptSource.Ranked);
+        s.Step();
+
+        s.E.Abandon(s.Now);
+
+        var result = ended.Should().ContainSingle().Which;
+        result.Outcome.Should().Be(ContactOutcome.Abandoned);
+        result.Interruption.Should().Be(ContactAttemptInterruption.None, "Esc is the operator's choice, not a replacement");
+    }
+
+    [Fact]
+    public void Attempt_ReplacedByANewCall_SendsNothingDifferent()
+    {
+        // The replaced count is telemetry only: the second call goes out exactly as it did before it was counted apart.
+        var s = new Sim();
+        s.E.CallStation("ZL2RPA", "RF70", -19, SlotParity.Odd, 1500, Sim.T0);
+        s.Step();
+        var before = s.Sent.Count;
+        s.E.CallStation("K1ABC", "FN31", -12, SlotParity.Odd, 1500, s.Now);
+        s.Steps(2);
+
+        s.Sent.Skip(before).Select(x => x.Message).Should().Contain("K1ABC W7LIT DN40").And.NotContain(m => m.StartsWith("ZL2RPA", StringComparison.Ordinal));
     }
 
     [Fact]

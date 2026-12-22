@@ -19,9 +19,9 @@ Make it straightforward to get a real station receiving and ready for a first co
 **Outcome measures:** First-run milestones, setup completion, radio connection outcomes and first decode/QSO; compare across versions and supported platforms without treating anonymous daily IDs as unique operators.
 
 - [#281 First-run activation and guided recovery](https://github.com/somedudenamedtony/costas/issues/281) — P0, Now
-  - [#294 Audit first-run station readiness and setup exits](https://github.com/somedudenamedtony/costas/issues/294)
+  - [#294 Audit first-run station readiness and setup exits](https://github.com/somedudenamedtony/costas/issues/294) — first pass: [audits/2026-12-first-run-readiness.md](audits/2026-12-first-run-readiness.md)
 - [#285 Radio and audio compatibility & recovery](https://github.com/somedudenamedtony/costas/issues/285) — P0, Now
-  - [#297 Build a rig compatibility and connection-fault triage matrix](https://github.com/somedudenamedtony/costas/issues/297)
+  - [#297 Build a rig compatibility and connection-fault triage matrix](https://github.com/somedudenamedtony/costas/issues/297) — first pass: [audits/2026-12-rig-compatibility.md](audits/2026-12-rig-compatibility.md)
 
 ### [#276 Assisted Operating](https://github.com/somedudenamedtony/costas/issues/276) — P1, Now
 
@@ -30,8 +30,9 @@ Improve the workflows that operators already use: calling, answering, Auto-call 
 **Outcome measures:** Attempt outcomes by source and mode, recovery reasons, time to complete, and explicit cancellation/stop outcomes; review safety regressions.
 
 - [#282 Contact and automation outcome quality](https://github.com/somedudenamedtony/costas/issues/282) — P1, Now
-  - [#296 Define successful-contact and automation KPI baseline](https://github.com/somedudenamedtony/costas/issues/296)
+  - [#296 Define successful-contact and automation KPI baseline](https://github.com/somedudenamedtony/costas/issues/296) — first pass: [audits/2026-12-contact-outcome-baseline.md](audits/2026-12-contact-outcome-baseline.md)
 - [#284 Operator control and clear automation feedback](https://github.com/somedudenamedtony/costas/issues/284) — P1, Next
+  - Findings: [automation states, December 2026](audits/2026-12-automation-states.md)
 
 ### [#279 Station Intelligence](https://github.com/somedudenamedtony/costas/issues/279) — P1, Next
 
@@ -40,7 +41,9 @@ Help technically minded operators decide whom to call and when, with understated
 **Outcome measures:** Recommendation outcomes and feature use, quality of signal/propagation evidence, and operator feedback; no causal claims from unadjusted observational comparisons.
 
 - [#283 Evidence-based station ranking](https://github.com/somedudenamedtony/costas/issues/283) — P1, Next
+  - Findings: [ranking evidence, December 2026](audits/2026-12-ranking-evidence.md)
 - [#280 Reach and propagation intelligence](https://github.com/somedudenamedtony/costas/issues/280) — P1, Next
+  - Findings: [Reach, awards and spots review, December 2026](audits/2026-12-reach-review.md)
 
 ### [#277 Integrations & Logging](https://github.com/somedudenamedtony/costas/issues/277) — P1, Now
 
@@ -51,6 +54,7 @@ Make Costas a trustworthy home for station logs, external services and establish
 - [#286 Logbook transaction reliability](https://github.com/somedudenamedtony/costas/issues/286) — P1, Now
   - [#298 Audit integration operation outcomes and unresolved status](https://github.com/somedudenamedtony/costas/issues/298)
 - [#287 Log migration, backup and interoperability](https://github.com/somedudenamedtony/costas/issues/287) — P1, Next
+  - Findings: [log portability check, December 2026](audits/2026-12-log-portability.md)
 
 ### [#278 Expanded Capabilities](https://github.com/somedudenamedtony/costas/issues/278) — P2, Later
 
@@ -61,6 +65,7 @@ Expand supported workflows and modes selectively where community demand and evid
 - [#290 Mode and contest validation](https://github.com/somedudenamedtony/costas/issues/290) — P2, Next
   - December 2026 fixture inventory, on-air checklist and demand: [audit](audits/2026-12-mode-validation.md)
 - [#288 Community-requested modes and capabilities discovery](https://github.com/somedudenamedtony/costas/issues/288) — P2, Later
+  - December 2026 requests and proposed go/no-go: [audit](audits/2026-12-mode-requests.md)
 - [#302 macOS build (Apple Silicon)](https://github.com/somedudenamedtony/costas/issues/302) — P2, Later
 
 ### [#274 Costas Blackbox](https://github.com/somedudenamedtony/costas/issues/274) — P1, Next
