@@ -17,7 +17,7 @@ Costas is evolving into a more reliable, capable digital-mode station companion.
 
 ### Costas Blackbox: your radio, your tablet
 
-The first milestone is proving ARM64 decoding, radio control and audio on real Raspberry Pi hardware. If that succeeds, the next milestones are Wi-Fi onboarding and device discovery, a tablet-friendly installable web app (PWA), and a repeatable appliance installation with updates and recovery.
+The first milestone is proving ARM64 decoding, radio control and audio on real Raspberry Pi hardware. A first check that needs no Pi has passed: on a 64-bit ARM Linux machine in GitHub's cloud, Costas builds, its receive and radio tests pass, and it decodes FT8 and FT4 recordings in time. That machine is faster than a Pi, so real Pi hardware is still the test that counts. If that succeeds, the next milestones are Wi-Fi onboarding and device discovery, a tablet-friendly installable web app (PWA), and a repeatable appliance installation with updates and recovery.
 
 Blackbox is a proposed project, not an available product. Supported hardware and release timing are not yet established.
 
