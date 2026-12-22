@@ -95,7 +95,7 @@ public sealed partial class MainViewModel : ObservableObject, IOperateCommands, 
         };
         LogView.ExportPlainAscii = host.Settings.Current.LogExport.PlainAscii;
         LogView.ExportWithoutNameQthComment = host.Settings.Current.LogExport.LeaveOutNameQthComment;
-        var heard = new HeardHistoryService(host.Paths.Journal, host.Countries, host.Clock);
+        var heard = new HeardHistoryService(host.Paths.Journal, host.Countries, host.Clock, host.BandWatch.All);
         Awards = new AwardsViewModel(() => host.Session.LogIndex, host.Countries, heard, () => host.Clock.UtcNow, a => Dispatch(a))
         {
             HeardNow = () => (host.Session.Snapshot.Band, host.Session.Snapshot.Stations),

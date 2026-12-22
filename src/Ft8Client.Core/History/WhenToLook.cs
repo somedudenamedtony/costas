@@ -14,7 +14,10 @@ namespace Ft8Client.Core.History;
 
 /// <summary>
 /// Turns a country's receive history into one plain sentence about when to look for it:
-/// "Heard 6 times, always on 20 m between 13:00 and 15:00 UTC, last heard 3 Oct."
+/// "Heard 6 times, always on 20 m between 13:00 and 15:00 UTC, last heard 3 Oct." Costas only hears a band while the
+/// operator is on it, so with a <see cref="ListeningHistory"/> a second sentence says how often it was heard when they
+/// listened: "Heard on 20 m on 6 of the 9 days you listened there between 13:00 and 15:00 UTC." A band and window never
+/// listened to is called unwatched, never empty.
 /// </summary>
 public static class WhenToLook
 {
@@ -28,7 +31,8 @@ public static class WhenToLook
     /// <param name="h">The history.</param>
     /// <param name="nowUtc">Now, to word the last date ("today", or with the year when it was another year).</param>
     /// <param name="entityName">When given, the sentence starts "Mongolia: heard …".</param>
-    public static string? Describe(EntityHeardHistory? h, DateTime nowUtc, string? entityName = null)
+    /// <param name="listening">When the operator listened on each band; null or empty leaves the exposure sentence out.</param>
+    public static string? Describe(EntityHeardHistory? h, DateTime nowUtc, string? entityName = null, ListeningHistory? listening = null)
     {
         if (h is null || h.Times <= 0) return null;
         string body;
@@ -51,6 +55,7 @@ public static class WhenToLook
                 pattern = $"{bandText}, {timeText}";
             }
             body = Loc.F("Heard {0} times, {1}, last heard {2}.", h.Times, pattern, Day(h.LastHeardUtc, nowUtc).Text);
+            if (Exposure(h, listening, nowUtc) is { } exposure) body += " " + exposure;
         }
         return entityName is null ? body : $"{entityName}: {char.ToLowerInvariant(body[0])}{body[1..]}";
     }
@@ -83,11 +88,44 @@ public static class WhenToLook
         return usual is { } u ? (u.Start, u.Hours, false) : null;
     }
 
-    private static (string Text, bool Always) BandPhrase(EntityHeardHistory h)
+    /// <summary>
+    /// How often the country was heard when the operator listened, on its most-heard band and in that band's usual time
+    /// window, counted from the first day with listening data; null without listening data or occasions.
+    /// </summary>
+    private static string? Exposure(EntityHeardHistory h, ListeningHistory? listening, DateTime nowUtc)
+    {
+        if (listening?.Since is not { } since || h.Occasions is not { Count: > 0 } occasions) return null;
+        var top = TopBand(h);
+        var onBand = occasions.Where(o => string.Equals(o.Band, top, StringComparison.OrdinalIgnoreCase)).ToList();
+        var byHour = new int[24];
+        foreach (var o in onBand) byHour[o.HourUtc.Hour]++;
+        var (start, hours) = Window(byHour, onBand.Count) is { } w ? (w.Start, w.Hours) : (0, 24);
+        var band = BandPlan.Display(top);
+        var within = hours >= 24 ? string.Empty : Loc.F(" between {0} and {1} UTC", Hour(start), Hour(start + hours));
+        var listened = listening.DaysListened(top, start, hours);
+        if (listened == 0)
+            return Loc.F("You have not listened on {0}{1} since {2}, so Costas cannot tell whether it is heard there.", band, within,
+                Loc.Date(since.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc), since.Year == nowUtc.Year ? "d MMM" : "d MMM yyyy"));
+        var heard = onBand.Select(o => ListeningHistory.WindowDay(DateOnly.FromDateTime(o.HourUtc), o.HourUtc.Hour, start, hours))
+                          .OfType<DateOnly>().Where(d => d >= since).Distinct().Count();
+        // A decode implies listening, but the journal and band_watch are written apart: never claim more days heard than listened.
+        heard = Math.Min(heard, listened);
+        if (listened == 1)
+            return heard == 1 ? Loc.F("Heard on {0} on the only day you listened there{1}.", band, within)
+                              : Loc.F("Not heard on {0} on the only day you listened there{1}.", band, within);
+        return Loc.F("Heard on {0} on {1} of the {2} days you listened there{3}.", band, heard, listened, within);
+    }
+
+    private static string TopBand(EntityHeardHistory h)
     {
         var order = BandPlan.Bands.Select(b => b.Band).ToList();
-        var ranked = h.ByBand.OrderByDescending(p => p.Value).ThenBy(p => order.IndexOf(p.Key) is var i and >= 0 ? i : int.MaxValue).ToList();
-        var (top, n) = (ranked[0].Key, ranked[0].Value);
+        return h.ByBand.OrderByDescending(p => p.Value).ThenBy(p => order.IndexOf(p.Key) is var i and >= 0 ? i : int.MaxValue).First().Key;
+    }
+
+    private static (string Text, bool Always) BandPhrase(EntityHeardHistory h)
+    {
+        var top = TopBand(h);
+        var n = h.ByBand[top];
         var shown = BandPlan.Display(top);
         if (n >= h.Times) return (shown, true);
         if (n >= MostlyShare * h.Times) return (Loc.F("mostly on {0}", shown), false);

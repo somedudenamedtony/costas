@@ -18,5 +18,6 @@ namespace Ft8Client.Core.History;
 /// <param name="ByHour">Occasions per UTC hour, 24 entries.</param>
 /// <param name="LastHeardUtc">The last decode, UTC.</param>
 /// <param name="LastBand">The band of the last decode.</param>
+/// <param name="Occasions">Each occasion: its ADIF band and the start of its UTC hour. Null when not kept.</param>
 public sealed record EntityHeardHistory(string EntityKey, int Times, IReadOnlyDictionary<string, int> ByBand, IReadOnlyList<int> ByHour,
-                                        DateTime LastHeardUtc, string LastBand);
+                                        DateTime LastHeardUtc, string LastBand, IReadOnlyCollection<(string Band, DateTime HourUtc)>? Occasions = null);
