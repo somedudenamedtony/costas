@@ -510,6 +510,111 @@ public sealed class EqslTests
         qsos.Get(id)!.EqslConfirmed.Should().BeTrue();
     }
 
+    // Live replies 2026-12-22: the upload with a wrong password, and the inbox for an unknown callsign. The inbox's
+    // wrong-password sentence is the one PR #120 recorded.
+    [Theory]
+    [InlineData("<HTML><BODY>Error: No match on eQSL_User/eQSL_Pswd<BR></BODY></HTML>")]
+    [InlineData("<HTML><BODY>Error: No such Username/Password found<BR>Result: 0 out of 1 records added</BODY></HTML>")]
+    [InlineData("<HTML><BODY>Error: You are not yet logged in</BODY></HTML>")]
+    [InlineData("<HTML><BODY>Error: No such QTH Nickname for this account</BODY></HTML>")]
+    public void ParseResponse_LoginRefused_SaysSoAndIsNotARecordRefusal(string body)
+    {
+        var result = EqslClient.ParseResponse(body, "W7LIT", "secret", "Home");
+
+        result.Accepted.Should().BeFalse();
+        result.LoginRefused.Should().BeTrue();
+        result.Permanent.Should().BeFalse("the contact itself is fine and goes once the login is fixed");
+        result.Error.Should().StartWith("eQSL said \"Error:").And.Contain("Settings");
+    }
+
+    [Theory]
+    [InlineData("<HTML><BODY>Error: Server busy, try later</BODY></HTML>")]
+    [InlineData("<html>Sign in to eQSL</html>")]
+    [InlineData("0 out of 1 records added")]
+    public void ParseResponse_OtherFailures_NotALoginRefusal(string body)
+    {
+        EqslClient.ParseResponse(body, "W7LIT", "secret", "").LoginRefused.Should().BeFalse();
+    }
+
+    [Fact]
+    public void ParseResponse_RecordRefusalNamingTheCall_StaysARecordRefusal()
+    {
+        var result = EqslClient.ParseResponse(Refused("Warning: Y=2026 M=01 D=04 K2BAD 20M Bad Callsign"), "W7LIT", "secret", "");
+
+        result.Permanent.Should().BeTrue();
+        result.LoginRefused.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("<html><body>Download InBox Error: No such Callsign found</body></html>", true)]
+    [InlineData("<html><body>Error: No such Username/Password found</body></html>", true)]
+    [InlineData("<html><body>Error: database maintenance</body></html>", false)]
+    public async Task DownloadInbox_ErrorPage_MarksALoginRefusalOnlyForTheAccount(string page, bool refused)
+    {
+        using var handler = new Handler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(page) }));
+        using var http = HttpFactory.Create("W7LIT", handler);
+
+        var act = () => new EqslClient(http).DownloadInboxAsync("W7LIT", "secret", "", TestContext.Current.CancellationToken);
+
+        (await act.Should().ThrowAsync<EqslException>()).Which.LoginRefused.Should().Be(refused);
+    }
+
+    [Fact]
+    public async Task Queue_LoginRefused_StopsAtTheFirstContactKeepsItQueuedAndSaysDown()
+    {
+        var db = SqliteDatabase.InMemory(out var keepAlive);
+        using var connection = keepAlive;
+        var qsos = new QsoRepository(db);
+        var queue = new UploadQueueRepository(db);
+        var clock = new ManualClock(Now);
+        var first = qsos.Insert(Contact("home", "W7LIT", "K2AAA"));
+        var second = qsos.Insert(Contact("home", "W7LIT", "K3BBB"));
+        queue.Enqueue(first, "eqsl", Now);
+        queue.Enqueue(second, "eqsl", Now);
+        var requests = 0;
+        using var handler = new Handler((_, _) =>
+        {
+            requests++;
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("Error: No match on eQSL_User/eQSL_Pswd<BR>") });
+        });
+        using var http = HttpFactory.Create("W7LIT", handler);
+        var worker = new EqslUploadService(new EqslClient(http), qsos, queue, clock);
+
+        (await worker.ProcessDueAsync("home", "W7LIT", "W7LIT", "wrong", "", TestContext.Current.CancellationToken)).Should().Be(0);
+
+        requests.Should().Be(1, "every contact would get the same answer");
+        worker.LoginRefusal.Should().NotBeNull();
+        worker.Status.Health.Should().Be(ServiceHealth.Down);
+        worker.Status.Message.Should().Contain("No match on eQSL_User/eQSL_Pswd");
+        qsos.Get(first)!.EqslUploadState.Should().Be(UploadState.Queued, "it goes once the login is fixed");
+        qsos.Get(second)!.EqslUploadState.Should().Be(UploadState.Queued);
+        queue.All().Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task Queue_LoginAcceptedAfterARefusal_ClearsLoginRefusal()
+    {
+        var db = SqliteDatabase.InMemory(out var keepAlive);
+        using var connection = keepAlive;
+        var qsos = new QsoRepository(db);
+        var queue = new UploadQueueRepository(db);
+        var clock = new ManualClock(Now);
+        queue.Enqueue(qsos.Insert(Contact("home", "W7LIT")), "eqsl", Now);
+        var reply = "Error: No match on eQSL_User/eQSL_Pswd<BR>";
+        using var handler = new Handler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(reply) }));
+        using var http = HttpFactory.Create("W7LIT", handler);
+        var worker = new EqslUploadService(new EqslClient(http), qsos, queue, clock);
+        await worker.ProcessDueAsync("home", "W7LIT", "W7LIT", "wrong", "", TestContext.Current.CancellationToken);
+        worker.LoginRefusal.Should().NotBeNull();
+
+        reply = AddedReply;
+        clock.Advance(TimeSpan.FromHours(1));
+        (await worker.ProcessDueAsync("home", "W7LIT", "W7LIT", "right", "", TestContext.Current.CancellationToken)).Should().Be(1);
+
+        worker.LoginRefusal.Should().BeNull();
+        worker.Status.Health.Should().Be(ServiceHealth.Ok);
+    }
+
     private static QsoRecord Contact(string profile, string station, string call = "K1ABC") => new()
     {
         ProfileId = profile, StationCallsign = station, Call = call, Band = "20m", Mode = "FT8", QsoDateOn = Now,

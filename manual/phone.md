@@ -193,7 +193,8 @@ settings: **Keep screen on** and, with sign-in on, **Sign out**. Below it, five 
 shows, and a sixth, **Radio**, holds the radio's own controls. While someone is calling you and another tab is open,
 the **Operate** tab shows how many in an amber badge. **HALT TX** is always on screen: at the bottom in portrait, at
 the right of the top bar in landscape. At the bottom it is a slim grey bar while nothing is going out, and turns into
-the full red button as soon as you transmit, call CQ or are in a contact.
+the full red button as soon as you transmit, call CQ or are in a contact. It also stays red while Auto-call or Call
+when free is waiting to make its next call, and says so, because Halt stops those too.
 
 The phone's **Operate** tab is a set of tiles built for a small screen rather than a copy of the desk:
 

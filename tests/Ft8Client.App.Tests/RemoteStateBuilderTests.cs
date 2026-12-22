@@ -452,4 +452,14 @@ public class RemoteStateBuilderTests
 
         d.CanPin.Should().BeFalse();
     }
+
+    [Fact]
+    public void Build_StationMarkedCallWhenFree_HaltIsArmed()
+    {
+        RemoteStateBuilder.Build(Snap(), Now, Ctx, "you", null).CallWhenFreeArmed.Should().BeFalse();
+
+        var snap = Snap() with { CallWhenFree = ["K1ABC"] };
+
+        RemoteStateBuilder.Build(snap, Now, Ctx, "you", null).CallWhenFreeArmed.Should().BeTrue();
+    }
 }

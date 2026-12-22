@@ -18,6 +18,7 @@ using Ft8Client.Core.Bands;
 using Ft8Client.Core.Contacts;
 using Ft8Client.Core.Logbook;
 using Ft8Client.Core.Ranking;
+using Ft8Client.Data.Database;
 using Ft8Client.Data.Secrets;
 using Ft8Client.Data.Settings;
 using Ft8Client.Integrations.Crash;
@@ -38,6 +39,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     public SettingsViewModel(AppHost host, bool rankingOnly = false)
     {
         _host = host;
+        RestoreBackup = new BackupRestoreViewModel(() => new LogBackup(host.Database, host.Paths.Backups).Copies(), new LogRestore(host.Paths.Database),
+            () => DateTime.UtcNow, () => MainViewModel.Shutdown(), host.Simulating, host.RestoredAtStart);
         SelectedPage = rankingOnly ? WhoToCallPage : 0;
         var s = host.Settings.Current;
         foreach (var p in s.Profiles)
@@ -1689,6 +1692,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         (FlexStatus, FlexStatusKind) = FlexStatusText.For(_host.Accessories.Status, _host.Accessories.Current);
     }
 
+    /// <summary>Restoring a daily copy of the log.</summary>
+    public BackupRestoreViewModel RestoreBackup { get; }
+
     /// <summary>The backups folder, which holds the daily copies and the ADIF log copy.</summary>
     public string BackupsFolder => _host.Paths.Backups;
 
@@ -1733,6 +1739,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             // Shown as no copy yet.
         }
         DailyBackup = LogCopyText.Daily(newest, _host.Simulating);
+        RestoreBackup.Refresh();
     }
 
     private void RefreshRemote()

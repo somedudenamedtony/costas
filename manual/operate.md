@@ -14,7 +14,7 @@ should not need Settings while operating.
 | Frequency | The dial frequency read from the radio, in MHz. Click it to type another frequency or use one you saved ([below](#typing-a-frequency)). Locked while transmitting |
 | **Operate**, **Raw decodes**, **Reach**, **Log**, **Awards** | The five views. ++ctrl+1++ to ++ctrl+5++, or ++ctrl+tab++ for the next one |
 | Callsign | Only when you have more than one [station profile](settings.md): the callsign and profile in use, such as **K1UTA · Ash**, so everyone at the desk can see whose callsign is on the air. It is also in the window title. It turns amber for a minute after someone [switched to their own profile from the phone](phone.md). Click it to switch profiles; that works only while the station is idle (not transmitting, no contact in progress, CQ and Auto-call off). **Edit profiles…** opens Settings |
-| Status lights | One dot per connection: **Radio**, **Audio**, **QRZ**, **eQSL**, **PSK Reporter**, **RBN**, **POTA**, and **MQTT**, **Club Log**, **Wavelog/Cloudlog** or **DX cluster** once set up. Green is working, amber retrying, red down, grey off. When one is retrying or down its words show beside the dots, such as *eQSL retrying* (*+1* when another needs a look too). Hover to see them all; click for a list with each one's detail and **Open Diagnostics**. On a narrow window the words go first, then the dots fold into one dot in the worst colour |
+| Status lights | One dot per connection: **Radio**, **Audio**, **QRZ**, **eQSL**, **PSK Reporter**, **RBN**, **POTA**, and **MQTT**, **LoTW**, **Club Log**, **Wavelog/Cloudlog** or **DX cluster** once set up. Green is working, amber retrying, red down, grey off. When one is retrying or down its words show beside the dots, such as *eQSL retrying* (*+1* when another needs a look too). Hover to see them all; click for a list with each one's detail and **Open Diagnostics**. On a narrow window the words go first, then the dots fold into one dot in the worst colour |
 | Clock | UTC, corrected from internet time when your PC clock is off (the tooltip says by how much). Turns amber with a tooltip when the clock is still off by more than 0.5 s, red above 2 s |
 | **☰** | Mini mode, Settings, Station setup, Diagnostics, Keyboard shortcuts, About |
 
@@ -235,8 +235,9 @@ narrows **Chance** and **Where** (long text ends in "…"; hover for the full re
 they come back at the widths you set.
 
 How the order works: stations heard in the most recent slot come first, so the top row is one you can call right
-away. Within a slot, stations are grouped by need (new DXCC first), then by chance, then by how well they hear
-you, then by their signal. The **ⓘ** beside the title shows the current rules in one sentence; click it to change
+away. Within a slot, stations are grouped by need (new DXCC first). Within the same need, a station that reports
+hearing you itself on PSK Reporter comes before one only heard by others in its area, then by chance, then by how well
+they hear you, then by their signal. [Auto-call](#auto-call) works down the list in this order. The **ⓘ** beside the title shows the current rules in one sentence; click it to change
 them (the same options as [Settings › Who to call](settings.md#who-to-call)).
 
 The list never reshuffles under your mouse. If it needs to re-rank while you are pointing at it, a **List updated**

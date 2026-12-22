@@ -82,6 +82,19 @@ public class UsageEventsTests
         JsonSerializer.Serialize(new[] { p, rank }).Should().NotContain("W7LIT").And.NotContain("DN40");
     }
 
+    [Theory]
+    [InlineData(ContactAttemptInterruption.Replaced, false, "replaced")]
+    [InlineData(ContactAttemptInterruption.None, false, "abandoned")]
+    [InlineData(ContactAttemptInterruption.Replaced, true, "log_requested")]
+    public void AttemptEnded_ReplacedByANewCall_CountedApartFromAbandon(ContactAttemptInterruption interruption, bool logged, string expected)
+    {
+        // An attempt that had already asked for its log entry stays a success, whatever came after it.
+        var result = new ContactAttemptResult(ContactAttemptSource.Ranked, ContactFlow.AnswerCq, ContactOutcome.Abandoned, logged, false,
+            TimeSpan.FromSeconds(20), interruption);
+
+        UsageEvents.AttemptEnded(new ContactAttemptTelemetry("20m", Mode.Ft8, result, "unknown", null))["outcome"].Should().Be(expected);
+    }
+
     [Fact]
     public void Capped_LargeCount_IsCapped() => UsageEvents.Capped(250).Should().Be(100);
 
@@ -105,5 +118,46 @@ public class UsageEventsTests
         {
             ["band"] = "20m", ["mode"] = "FT8", ["via"] = via,
         });
+    }
+
+    [Fact]
+    public void SettledReadiness_StationParts_OnlyFixedCategories()
+    {
+        var p = UsageEvents.SettledReadiness("hamlib", radio: true, input: false, output: true, decoder: true, fullSlot: false);
+
+        p.Should().BeEquivalentTo(new Dictionary<string, object>
+        {
+            ["rig"] = "hamlib", ["radio"] = "ready", ["input"] = "not_ready", ["output"] = "ready", ["jt9"] = "found", ["received"] = "no",
+        });
+    }
+
+    [Fact]
+    public void SettledReadiness_NothingWorking_SaysSo()
+    {
+        var p = UsageEvents.SettledReadiness("none", radio: false, input: false, output: false, decoder: false, fullSlot: false);
+
+        p["radio"].Should().Be("not_ready");
+        p["output"].Should().Be("not_ready");
+        p["jt9"].Should().Be("missing");
+        p["received"].Should().Be("no");
+    }
+
+    [Fact]
+    public void SettledReadiness_SlotReceived_Yes()
+    {
+        UsageEvents.SettledReadiness("vox", true, true, true, true, fullSlot: true)["received"].Should().Be("yes");
+    }
+
+    [Theory]
+    [InlineData(false, 89, false)]
+    [InlineData(false, 90, true)]
+    [InlineData(false, 3600, true)]
+    [InlineData(true, 90, false)]
+    [InlineData(true, 3600, false)]
+    public void SettledReadinessDue_AfterStartUpOnceARun(bool sent, int secondsSinceStart, bool due)
+    {
+        var started = new DateTime(2026, 12, 22, 3, 0, 0, DateTimeKind.Utc);
+
+        UsageEvents.SettledReadinessDue(sent, started.AddSeconds(secondsSinceStart), started).Should().Be(due);
     }
 }

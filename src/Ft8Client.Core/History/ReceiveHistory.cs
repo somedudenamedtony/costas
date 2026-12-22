@@ -71,7 +71,7 @@ public sealed class ReceiveHistory
             bands[band] = bands.TryGetValue(band, out var n) ? n + 1 : 1;
             hours[hour.Hour]++;
         }
-        return new EntityHeardHistory(entityKey, a.Occasions.Count, bands, hours, a.Last, a.LastBand);
+        return new EntityHeardHistory(entityKey, a.Occasions.Count, bands, hours, a.Last, a.LastBand, [.. a.Occasions]);
     }
 
     private sealed class Acc

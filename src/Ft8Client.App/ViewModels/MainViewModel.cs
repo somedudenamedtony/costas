@@ -44,6 +44,11 @@ public sealed partial class MainViewModel : ObservableObject, IOperateCommands, 
     public MainViewModel(AppHost host)
     {
         _host = host;
+        if (host.RestoredAtStart is { } restored)
+        {
+            StatusText = LogRestoreText.Outcome(restored);
+            StatusKind = restored.Restored ? TextKind.Success : TextKind.Caution;
+        }
         Operate = new OperateViewModel(this, () => host.Clock.UtcNow)
         {
             Countries = host.Countries,
@@ -95,7 +100,7 @@ public sealed partial class MainViewModel : ObservableObject, IOperateCommands, 
         };
         LogView.ExportPlainAscii = host.Settings.Current.LogExport.PlainAscii;
         LogView.ExportWithoutNameQthComment = host.Settings.Current.LogExport.LeaveOutNameQthComment;
-        var heard = new HeardHistoryService(host.Paths.Journal, host.Countries, host.Clock);
+        var heard = new HeardHistoryService(host.Paths.Journal, host.Countries, host.Clock, host.BandWatch.All);
         Awards = new AwardsViewModel(() => host.Session.LogIndex, host.Countries, heard, () => host.Clock.UtcNow, a => Dispatch(a))
         {
             HeardNow = () => (host.Session.Snapshot.Band, host.Session.Snapshot.Stations),
@@ -759,6 +764,9 @@ public sealed partial class MainViewModel : ObservableObject, IOperateCommands, 
         // Shown only once set up: most operators have no Wavelog or Cloudlog site.
         if (s.Services.TryGetValue(ServiceNames.Cloudlog, out var logbook) && logbook.Health != ServiceHealth.Off)
             lights.Add(Indicator(Loc.N("Wavelog/Cloudlog"), s, ServiceNames.Cloudlog));
+        // LoTW downloads and TQSL uploads: shown once set up, so a refused login or a failed signing is not only in Diagnostics.
+        if (s.Services.TryGetValue(ServiceNames.Lotw, out var lotw) && lotw.Health != ServiceHealth.Off)
+            lights.Add(Indicator("LoTW", s, ServiceNames.Lotw));
         if (s.Services.TryGetValue(ServiceNames.ClubLog, out var clubLog) && clubLog.Health != ServiceHealth.Off)
             lights.Add(Indicator("Club Log", s, ServiceNames.ClubLog));
         if (s.Services.TryGetValue(ServiceNames.HrdLog, out var hrdLog) && hrdLog.Health != ServiceHealth.Off)
@@ -1658,25 +1666,35 @@ public sealed partial class MainViewModel : ObservableObject, IOperateCommands, 
     {
         var on = _host.Settings.Current.PskReporter is { FeedEnabled: true, BandActivity: true };
         var feed = on ? s.BandActivityFeed : BandActivityFeed.Off;
-        var current = s.Band.ToLowerInvariant();
-        bool Followed(string band) => BandOpenings.IsFollowed(feed, band, current);
-        var openings = BandOpenings.Shown(s.BandOpenings, s.SampledBandOpenings, feed, current);
-        var live = openings.Values.Any(o => o.Spots > 0);
-        var max = live ? openings.Values.Max(o => o.Spots) : 0;
-        var units = SettingsMapper.Units(_host.Settings.Current);
-        var tip = BandOpeningText.NotFollowedTip(feed);
-        foreach (var b in Bands)
-        {
-            var reason = BandOpeningText.NotFollowed(feed, Followed(b.Band) || openings.ContainsKey(b.Band));
-            if (reason.Length > 0) b.ApplyNotFollowed(reason, tip);
-            else b.Apply(openings.GetValueOrDefault(b.Band), max, live, units);
-            b.IsCurrent = b.Band == current;
-        }
+        ApplyBandActivity(Bands, s, feed, SettingsMapper.Units(_host.Settings.Current), _host.Clock.UtcNow);
         Reach.QuietBands = BandOpeningText.Quiet([.. Bands.Where(b => b.IsQuiet).Select(b => b.Name)]);
         Reach.HasBandActivityRows = Bands.Any(b => b.InGrid);
         Reach.BandActivityStatus = !on ? Loc.T("Turn on live reports and band activity in Settings, PSK Reporter.")
             : Bands.Any(b => b.HasActivity) ? string.Empty : Loc.T("Waiting for reports of nearby stations.");
         ApplyHuntToBands();
+    }
+
+    /// <summary>
+    /// Fills the band rows' activity from a snapshot. A band followed all the time, or sampled in the last 15 minutes,
+    /// shows its numbers ("No spots" only then); a sampled band with an older sample says "Last checked 40 min ago", and
+    /// one never sampled "Not checked yet", so a band Costas was not watching never reads as closed.
+    /// </summary>
+    internal static void ApplyBandActivity(IEnumerable<BandChoiceViewModel> bands, SessionSnapshot s, BandActivityFeed feed, DistanceUnit units,
+                                           DateTime nowUtc)
+    {
+        var current = s.Band.ToLowerInvariant();
+        var openings = BandOpenings.Shown(s.BandOpenings, s.SampledBandOpenings, feed, current);
+        var live = openings.Values.Any(o => o.Spots > 0);
+        var max = live ? openings.Values.Max(o => o.Spots) : 0;
+        var tip = BandOpeningText.NotFollowedTip(feed);
+        foreach (var b in bands)
+        {
+            var followed = BandOpenings.IsFollowed(feed, b.Band, current) || openings.ContainsKey(b.Band);
+            var reason = BandOpeningText.NotFollowed(feed, followed, s.BandLastSampledUtc.TryGetValue(b.Band, out var last) ? last : null, nowUtc);
+            if (reason.Length > 0) b.ApplyNotFollowed(reason, tip);
+            else b.Apply(openings.GetValueOrDefault(b.Band), max, live, units, nowUtc);
+            b.IsCurrent = b.Band == current;
+        }
     }
 
     // The band menu names hunted stations heard in the last 15 minutes on each band.

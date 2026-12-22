@@ -63,7 +63,7 @@ public sealed partial class BandChoiceViewModel : ObservableObject
     /// <summary>True when the band has a row in Reach's activity grid: it has numbers, or a reason it has none yet.</summary>
     public bool InGrid => HasActivity && !IsQuiet;
 
-    /// <summary>True when this band has a reason in place of numbers ("Checking soon").</summary>
+    /// <summary>True when this band has a reason in place of numbers ("Not checked yet", "Last checked 40 min ago").</summary>
     [ObservableProperty]
     public partial bool NotFollowed { get; set; }
 
@@ -134,7 +134,8 @@ public sealed partial class BandChoiceViewModel : ObservableObject
     /// <param name="maxSpots">Spots on the busiest band, for the bar.</param>
     /// <param name="live">True when the feed is delivering reports of nearby stations (some band has spots).</param>
     /// <param name="units">For the tooltip's radius.</param>
-    public void Apply(BandOpening? opening, int maxSpots, bool live, DistanceUnit units)
+    /// <param name="nowUtc">Now, for the age of a sampled band's numbers in the tooltip.</param>
+    public void Apply(BandOpening? opening, int maxSpots, bool live, DistanceUnit units, DateTime nowUtc = default)
     {
         HasActivity = live;
         NotFollowed = false;
@@ -165,11 +166,11 @@ public sealed partial class BandChoiceViewModel : ObservableObject
         NeedText = opening is null ? string.Empty : BandOpeningText.Need(opening.NeededEntities);
         NeedShort = opening is null ? string.Empty : BandOpeningText.NeedShort(opening.NeededEntities);
         NeedTip = opening is null ? string.Empty : BandOpeningText.NeedTip(opening.NeededEntities);
-        Tip = BandOpeningText.Basis(units, opening?.SampledFor);
+        Tip = BandOpeningText.Basis(units, opening?.SampledFor, opening?.SampledUtc, nowUtc);
     }
 
     /// <summary>Says why this band has no numbers yet, in place of them.</summary>
-    /// <param name="text">"Checking soon".</param>
+    /// <param name="text">"Not checked yet", "Last checked 40 min ago".</param>
     /// <param name="tip">The longer reason.</param>
     public void ApplyNotFollowed(string text, string tip)
     {

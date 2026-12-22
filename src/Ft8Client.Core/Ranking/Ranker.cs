@@ -167,6 +167,10 @@ public static class Ranker
         if (c != 0) return c;
         if (settings.PreferHearsMe)
         {
+            // Within the same need, a station that reports hearing me itself comes first: direct reports finished 34%
+            // of attempts against 23% for regional ones (owner decision 2026-12-22, #283). Auto-call follows this order.
+            c = DirectFirst(a).CompareTo(DirectFirst(b));
+            if (c != 0) return c;
             c = a.Chance.CompareTo(b.Chance);
             if (c != 0) return c;
         }
@@ -187,6 +191,8 @@ public static class Ranker
 
     // The first tier (a new country by default) leads, then activators at new parks, then everyone else by tier.
     private static int LineBucket(RankedStation r) => r.Need.Tier == 1 ? 0 : r.NewPark ? 1 : 2;
+
+    private static int DirectFirst(RankedStation r) => r.Hears.Kind == HearsYouKind.Direct ? 0 : 1;
 
     private static int ReportKey(RankedStation r) => r.Hears.HasReport ? r.Hears.Snr ?? -99 : -1000;
 }

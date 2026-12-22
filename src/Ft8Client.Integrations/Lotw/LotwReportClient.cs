@@ -52,7 +52,9 @@ public sealed partial class LotwReportClient
     /// <param name="password">LoTW website password.</param>
     /// <param name="since">The last <c>APP_LoTW_LASTQSL</c> (or a <c>YYYY-MM-DD</c> date); null for every confirmation.</param>
     /// <param name="ownCall">Only contacts made as this call; null for every call on the account.</param>
-    public static string BuildUrl(string login, string password, string? since, string? ownCall)
+    /// <param name="qsoStart">Only contacts made on or after this day (<c>qso_startdate</c>); null for no lower limit.</param>
+    /// <param name="qsoEnd">Only contacts made on or before this day (<c>qso_enddate</c>); null for no upper limit.</param>
+    public static string BuildUrl(string login, string password, string? since, string? ownCall, DateOnly? qsoStart = null, DateOnly? qsoEnd = null)
     {
         var q = new List<string>
         {
@@ -65,14 +67,19 @@ public sealed partial class LotwReportClient
             "qso_qslsince=" + Uri.EscapeDataString(string.IsNullOrWhiteSpace(since) ? "1900-01-01" : since),
         };
         if (!string.IsNullOrWhiteSpace(ownCall)) q.Add("qso_owncall=" + Uri.EscapeDataString(ownCall));
+        if (qsoStart is { } from) q.Add("qso_startdate=" + from.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
+        if (qsoEnd is { } to) q.Add("qso_enddate=" + to.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
         return Url + "?" + string.Join('&', q);
     }
 
     /// <summary>
     /// Downloads confirmations received since <paramref name="since"/>. LoTW gets <see cref="FirstByteTimeout"/> to start
-    /// sending, then <see cref="IdleTimeout"/> between pieces, and <see cref="TotalTimeout"/> in all.
+    /// sending, then <see cref="IdleTimeout"/> between pieces, and <see cref="TotalTimeout"/> in all. With
+    /// <paramref name="qsoStart"/> or <paramref name="qsoEnd"/>, only contacts made in those days (a first download a few
+    /// years at a time).
     /// </summary>
-    public async Task<LotwReport> FetchAsync(string login, string password, string? since, string? ownCall, CancellationToken ct)
+    public async Task<LotwReport> FetchAsync(string login, string password, string? since, string? ownCall, CancellationToken ct,
+        DateOnly? qsoStart = null, DateOnly? qsoEnd = null)
     {
         var started = false;
         using var total = new CancellationTokenSource(TotalTimeout, _time);
@@ -81,7 +88,7 @@ public sealed partial class LotwReportClient
         string text;
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, BuildUrl(login, password, since, ownCall));
+            using var request = new HttpRequestMessage(HttpMethod.Get, BuildUrl(login, password, since, ownCall, qsoStart, qsoEnd));
             using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, linked.Token).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode) return new LotwReport([], null, $"LoTW answered {(int)response.StatusCode}");
             var body = await response.Content.ReadAsStreamAsync(linked.Token).ConfigureAwait(false);
@@ -101,19 +108,20 @@ public sealed partial class LotwReportClient
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
+            // Too slow, whichever deadline it was: a report of fewer years may come in time.
             return new LotwReport([], null, total.IsCancellationRequested
                 ? $"LoTW did not finish sending in {TotalTimeout.TotalMinutes:0} minutes"
                 : started
                     ? $"LoTW stopped sending for {IdleTimeout.TotalMinutes:0} minutes"
-                    : $"LoTW did not answer in {FirstByteTimeout.TotalMinutes:0} minutes");
+                    : $"LoTW did not answer in {FirstByteTimeout.TotalMinutes:0} minutes") { Incomplete = true };
         }
         catch (HttpRequestException)
         {
-            return new LotwReport([], null, started ? "The LoTW download was cut off" : "LoTW unreachable");
+            return new LotwReport([], null, started ? "The LoTW download was cut off" : "LoTW unreachable") { Incomplete = started };
         }
         catch (IOException)
         {
-            return new LotwReport([], null, started ? "The LoTW download was cut off" : "LoTW unreachable");
+            return new LotwReport([], null, started ? "The LoTW download was cut off" : "LoTW unreachable") { Incomplete = started };
         }
         return Parse(text);
     }
@@ -156,7 +164,7 @@ public sealed partial class LotwReportClient
         {
             // Cut off part way (fewer records than the header promised and no end marker): keep the old qso_qslsince so
             // the missing confirmations come next time rather than being skipped for good.
-            return new LotwReport([], null, $"LoTW sent {all.Count} of {expected} confirmations; the rest come with the next download");
+            return new LotwReport([], null, $"LoTW sent {all.Count} of {expected} confirmations; the rest come with the next download") { Incomplete = true };
         }
         var records = all.Where(r => string.Equals(r["qsl_rcvd"], "Y", StringComparison.OrdinalIgnoreCase)).ToList();
         return new LotwReport(records, last?.Trim(), null);
