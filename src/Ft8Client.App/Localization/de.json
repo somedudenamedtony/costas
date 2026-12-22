@@ -2571,5 +2571,15 @@
  "Not removed: the password prompt was cancelled.": "Nicht entfernt: Die Passwortabfrage wurde abgebrochen.",
  "Removes the costas package (dpkg -r). Linux asks for your password. Your log and settings are kept.": "Entfernt das Paket costas (dpkg -r). Linux fragt nach Ihrem Passwort. Ihr Log und Ihre Einstellungen bleiben erhalten.",
  "Removing; Linux asks for your password…": "Entferne; Linux fragt nach Ihrem Passwort…",
- "The old copy is still installed. Remove it in a terminal: {0}": "Die alte Kopie ist noch installiert. Entfernen Sie sie in einem Terminal: {0}"
+ "The old copy is still installed. Remove it in a terminal: {0}": "Die alte Kopie ist noch installiert. Entfernen Sie sie in einem Terminal: {0}",
+ "Costas could not open {0}. Another program may have it open: close WSJT-X, JTDX, Flrig, OmniRig or the radio's own software. Costas keeps trying.": "Costas konnte {0} nicht öffnen. Vielleicht hat ein anderes Programm den Anschluss offen: Schließen Sie WSJT-X, JTDX, Flrig, OmniRig oder die Software des Funkgeräteherstellers. Costas versucht es weiter.",
+ "Costas is not allowed to open {0}. Add your user to the dialout group (sudo usermod -aG dialout $USER), then log out and back in.": "Costas darf {0} nicht öffnen. Fügen Sie Ihren Benutzer der Gruppe dialout hinzu (sudo usermod -aG dialout $USER), dann ab- und wieder anmelden.",
+ "Hamlib refused a setting in the Hamlib settings box. Open Station setup, correct or clear it, and test again.": "Hamlib hat eine Angabe im Feld Hamlib-Einstellungen abgelehnt. Öffnen Sie die Stationseinrichtung, korrigieren oder löschen Sie sie und testen Sie erneut.",
+ "Nothing answered at the radio's network address. Start the program that controls the radio (Flrig, SmartSDR or the other rigctld), then check the address and port in Station setup.": "An der Netzwerkadresse des Funkgeräts hat nichts geantwortet. Starten Sie das Programm, das das Funkgerät steuert (Flrig, SmartSDR oder das andere rigctld), und prüfen Sie dann Adresse und Port in der Stationseinrichtung.",
+ "rigctld (Hamlib) could not be started. Reinstall Costas, and check that security software is not blocking it.": "rigctld (Hamlib) konnte nicht gestartet werden. Installieren Sie Costas neu und prüfen Sie, ob Sicherheitssoftware es blockiert.",
+ "The radio did not answer.": "Das Funkgerät hat nicht geantwortet.",
+ "The radio reports that it is switched off. Switch it on; Costas reconnects by itself.": "Das Funkgerät meldet, dass es ausgeschaltet ist. Schalten Sie es ein; Costas verbindet sich von selbst wieder.",
+ "the radio's port": "den Anschluss des Funkgeräts",
+ "This Hamlib does not know the chosen radio model. Open Station setup and choose the radio again.": "Diese Hamlib-Version kennt das gewählte Funkgerätemodell nicht. Öffnen Sie die Stationseinrichtung und wählen Sie das Funkgerät erneut.",
+ "{0} Details: {1}": "{0} Details: {1}"
 }

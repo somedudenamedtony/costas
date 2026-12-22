@@ -2571,5 +2571,15 @@
  "Not removed: the password prompt was cancelled.": "No se eliminó: se canceló la petición de contraseña.",
  "Removes the costas package (dpkg -r). Linux asks for your password. Your log and settings are kept.": "Elimina el paquete costas (dpkg -r). Linux pide su contraseña. Su registro y sus ajustes se conservan.",
  "Removing; Linux asks for your password…": "Eliminando; Linux pide su contraseña…",
- "The old copy is still installed. Remove it in a terminal: {0}": "La copia antigua sigue instalada. Elimínela en una terminal: {0}"
+ "The old copy is still installed. Remove it in a terminal: {0}": "La copia antigua sigue instalada. Elimínela en una terminal: {0}",
+ "Costas could not open {0}. Another program may have it open: close WSJT-X, JTDX, Flrig, OmniRig or the radio's own software. Costas keeps trying.": "Costas no pudo abrir {0}. Puede que otro programa lo tenga abierto: cierra WSJT-X, JTDX, Flrig, OmniRig o el software del fabricante de la radio. Costas sigue intentándolo.",
+ "Costas is not allowed to open {0}. Add your user to the dialout group (sudo usermod -aG dialout $USER), then log out and back in.": "Costas no tiene permiso para abrir {0}. Añade tu usuario al grupo dialout (sudo usermod -aG dialout $USER) y luego cierra la sesión y vuelve a entrar.",
+ "Hamlib refused a setting in the Hamlib settings box. Open Station setup, correct or clear it, and test again.": "Hamlib rechazó un valor del cuadro Ajustes de Hamlib. Abre la configuración de la estación, corrígelo o bórralo y vuelve a probar.",
+ "Nothing answered at the radio's network address. Start the program that controls the radio (Flrig, SmartSDR or the other rigctld), then check the address and port in Station setup.": "Nada respondió en la dirección de red de la radio. Inicia el programa que controla la radio (Flrig, SmartSDR o el otro rigctld) y luego revisa la dirección y el puerto en la configuración de la estación.",
+ "rigctld (Hamlib) could not be started. Reinstall Costas, and check that security software is not blocking it.": "No se pudo iniciar rigctld (Hamlib). Reinstala Costas y comprueba que ningún software de seguridad lo bloquea.",
+ "The radio did not answer.": "La radio no respondió.",
+ "The radio reports that it is switched off. Switch it on; Costas reconnects by itself.": "La radio indica que está apagada. Enciéndela; Costas se vuelve a conectar solo.",
+ "the radio's port": "el puerto de la radio",
+ "This Hamlib does not know the chosen radio model. Open Station setup and choose the radio again.": "Esta versión de Hamlib no conoce el modelo de radio elegido. Abre la configuración de la estación y vuelve a elegir la radio.",
+ "{0} Details: {1}": "{0} Detalles: {1}"
 }

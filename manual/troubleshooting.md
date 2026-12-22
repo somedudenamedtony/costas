@@ -54,6 +54,24 @@ starts, so open it, or save a bundle, while the problem is happening.
 Costas has no radio configured, so it receives nothing and refuses to transmit. Click **Station setup** in the
 banner and go through the [Radio step](setup.md#2-radio-cat-and-ptt).
 
+### "Radio not connected" with a reason
+
+When the radio is set up but does not answer, the banner says what most likely went wrong and what to do next, then
+Hamlib's own words after **Details:** (hover over the banner to read all of it). Costas keeps trying in the background,
+so once the cause is fixed the banner goes away by itself.
+
+| The banner starts with | What to do |
+| --- | --- |
+| *COM3 is not on this computer now* | The radio's USB cable is unplugged, the radio is off, or Windows gave it another number. Plug it in and switch it on; if the number changed, choose the port again in Station setup |
+| *Costas could not open COM3. Another program may have it open* | Only one program can use a serial port at a time. Close WSJT-X, JTDX, Flrig, OmniRig, a logger's radio control or the radio maker's software, or let Costas [share the radio](settings.md#share-the-radio) with them instead |
+| *Costas is not allowed to open /dev/ttyUSB0* | On Linux, add yourself to the `dialout` group: `sudo usermod -aG dialout $USER`, then log out and back in |
+| *The radio did not answer* | The port opened but the radio said nothing. Check that it is on, that the model in Station setup is right, and that the radio's CAT baud rate matches. On Icom radios also check the CI-V address and that CI-V USB Echo Back is off |
+| *The radio reports that it is switched off* | Switch it on; Costas reconnects by itself |
+| *Hamlib refused a setting in the Hamlib settings box* | Open Station setup and correct or clear the Hamlib settings box (for example `civaddr=0x94`) |
+| *This Hamlib does not know the chosen radio model* | Choose the radio again in Station setup |
+| *rigctld (Hamlib) could not be started* | Reinstall Costas, and check that antivirus or Windows security is not blocking `rigctld.exe` |
+| *Nothing answered at the radio's network address* | For Flrig, SmartSDR or another rigctld, start that program first, then check the address and port in Station setup |
+
 ### The radio was switched off while Costas was open
 
 Many radios (the FT-710, FT-991A, IC-7300 and others) take their USB audio and serial port with them when they are

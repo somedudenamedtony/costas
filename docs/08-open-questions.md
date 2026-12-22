@@ -377,3 +377,22 @@ and `ALL.TXT` written by WSJT-X 2.7.0-rc3 on Linux (`samples/wsjtx/`).
 - Qt 5 on Windows lists sound cards through the WinMM API, whose names hold at most 31 characters, so a saved
   `SoundInName` can be the start of the full name Costas sees. Costas accepts a unique prefix match. Not yet checked
   on Windows.
+
+### Hamlib's words for a failed radio connection (read 2026-12-22)
+
+Sources: Hamlib 4.6.5 source (`src/rig.c` `rigerror_table`, `tests/rigctld.c`), and Hamlib 4.5.5's rigctld run on
+Linux against a port that does not exist.
+
+- rigctld prints `rig_open: error = <rigerror text> <port> <strerror(errno)>` when it cannot open the radio, and in
+  4.6.5 keeps running afterwards ("continue even if opening the rig fails, because it may be powered off"). Error
+  texts used to name the cause: "IO error" (RIG_EIO, -6), "Communication timed out" (RIG_ETIMEOUT, -5), "Invalid
+  configuration" (RIG_ECONF, -2), "Rig is not powered on" (RIG_EPOWER, -20), "Access denied" (RIG_EACCESS, -22);
+  `Config parameter error: …` for a bad `-C` value and `Unknown rig num …` for an unknown model, both before it exits.
+- 4.5.5 with verbose output shows `serial_open: Unable to open /dev/ttyNOPE - No such file or directory` and then the
+  `rig_open: error = IO error` line. Without `-v`, and with its error output going to a pipe, nothing was seen within
+  40 s, and a command on its TCP port got the connection reset after 14 s. So Costas cannot rely on the text alone: a
+  serial port that is not in the computer's port list (or a device path that does not exist) counts as missing
+  whatever the text says, and the RPRT code of the first frequency read is used too.
+- **VERIFY:** the exact text and RPRT code Windows users see for a COM port held by another program (expected "IO
+  error" or "Access denied", RPRT -6). Until a real capture, both are read as "another program may have it open".
+

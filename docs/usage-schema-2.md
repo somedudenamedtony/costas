@@ -51,3 +51,13 @@
 All new events use the existing privacy switch and reporter; local milestone dates/names do not become a tracking ID.
 Frequently repeated results use the same six-hour aggregate counters, with the existing bounded tally/overflow policy.
 The Sentry mirror receives the same sanitized categories. No new traces or telemetry SDKs are enabled.
+
+### Additions after schema 2 (December 2026)
+
+- `radio_connect` with `result=failed` also carries `reason`, one fixed category from `RadioProblemAdvice.UsageName`:
+  port_missing, port_busy, port_permission, no_answer, powered_off, bad_setting, unknown_model, hamlib_wont_start,
+  network_not_answering or unknown. It is worked out from the error text and the computer's port list; never the
+  text or the port itself. Older builds send `failed` with no reason.
+- `setup_tone` with `result=refused` carries `reason`: the same kinds as `tx_refused` (radio_fault, no_audio,
+  output_dead, output_muted, band_edge, disabled) or key_failed when keying was tried and failed.
+
