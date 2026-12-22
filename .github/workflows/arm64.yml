@@ -1,0 +1,30 @@
+name: ARM64 feasibility
+# Roadmap story #295: the Raspberry Pi feasibility checks that need no Pi. Runs on GitHub's ARM64 Linux runner, on
+# demand (Actions > ARM64 feasibility > Run workflow) and when this check itself changes. Not part of every CI run: it
+# proves the platform, it does not gate releases.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/arm64.yml
+      - scripts/arm64-feasibility.sh
+jobs:
+  arm64:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install the distribution's ARM64 jt9, Hamlib and PortAudio
+        run: sudo apt-get update && sudo apt-get install -y wsjtx libhamlib-utils libportaudio2 file
+      - run: scripts/arm64-feasibility.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: arm64-feasibility
+          path: |
+            artifacts/arm64-*.md
+            artifacts/arm64-*.txt
+          if-no-files-found: warn
