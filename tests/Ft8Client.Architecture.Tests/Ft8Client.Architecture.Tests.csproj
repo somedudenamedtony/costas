@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The layout rules in CLAUDE.md as tests, so CI fails when one is broken instead of relying on a reviewer to spot it.
+    It references every src project only so their built assemblies (and Core's XML doc file) land in this project's
+    output folder, where the tests read them with System.Reflection.Metadata. No code from them is called.
+  -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Ft8Client.Architecture.Tests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Ft8Client.Core\Ft8Client.Core.csproj" />
+    <ProjectReference Include="..\..\src\Ft8Client.Audio\Ft8Client.Audio.csproj" />
+    <ProjectReference Include="..\..\src\Ft8Client.Decoding\Ft8Client.Decoding.csproj" />
+    <ProjectReference Include="..\..\src\Ft8Client.Rig\Ft8Client.Rig.csproj" />
+    <ProjectReference Include="..\..\src\Ft8Client.Data\Ft8Client.Data.csproj" />
+    <ProjectReference Include="..\..\src\Ft8Client.Integrations\Ft8Client.Integrations.csproj" />
+    <ProjectReference Include="..\..\src\Ft8Client.Modems\Ft8Client.Modems.csproj" />
+    <ProjectReference Include="..\..\src\Ft8Client.App\Ft8Client.App.csproj" />
+    <ProjectReference Include="..\..\src\Ft8Client.UpdateSplash\Ft8Client.UpdateSplash.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="FluentAssertions" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="FluentAssertions" Version="8.11.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.10.1" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.0">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="xunit.v3" Version="4.0.1" />
+  </ItemGroup>
+</Project>
