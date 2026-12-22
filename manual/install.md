@@ -14,9 +14,10 @@ bundled. You do not need WSJT-X installed.
     Costas is not code-signed yet, so Windows may show *Windows protected your PC* with *Publisher: Unknown
     publisher* and only a **Don't run** button. Click **More info** (under the message), then **Run anyway**. Edge or
     Chrome may also say the download "isn't commonly downloaded": choose **Keep** (in Edge, **⋯ › Keep**, then
-    **Keep anyway**). Each release also has a `.sha256` file if you want to check the download. Once releases are
-    signed, the warning names the publisher, and it stops appearing as the signature builds a download history with
-    Microsoft.
+    **Keep anyway**). Each release also has a `.sha256` file if you want to check the download, and a
+    `costas-<version>.sbom.cdx.json` file: a CycloneDX list of every library and program inside that release, with its
+    version and licence. Once releases are signed, the warning names the publisher, and it stops appearing as the
+    signature builds a download history with Microsoft.
 
     Windows 11's **Smart App Control** is stricter: it blocks unsigned programs with no **Run anyway**. See
     [Troubleshooting](troubleshooting.md#smart-app-control).

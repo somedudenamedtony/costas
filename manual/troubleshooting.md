@@ -249,11 +249,14 @@ Costas works fine without QRZ: the list then ranks by signal only.
 
 ## eQSL
 
-**Sync inbox now / test login** in Settings › Logbooks › eQSL shows what eQSL itself answered, in quotes.
+**Sync inbox now / test login** in Settings › Logbooks › eQSL shows what eQSL itself answered, in quotes. When eQSL
+refuses the login, the eQSL light stays red with that answer and Costas waits 6 hours before asking again, so fix the
+login and save (or test it) rather than waiting for a retry.
 
 | Problem | Fix |
 | --- | --- |
 | *eQSL said "Error: No such Username/Password found"* | The username is your eQSL callsign. Check it and the password by signing in at eqsl.cc |
+| *eQSL said "Error: No match on eQSL_User/eQSL_Pswd"* (on an upload) | Same as above: eQSL did not take the username and password |
 | *eQSL said "Error: No such Callsign found"* | eQSL has no account for that username. Use the callsign your eQSL account is under |
 | A message about QTH or multiple accounts | Copy the **QTH nickname** exactly from your eQSL account. It is needed when one callsign has several locations |
 | *eQSL: 0 inbox cards* | The login worked and your eQSL inbox is empty |

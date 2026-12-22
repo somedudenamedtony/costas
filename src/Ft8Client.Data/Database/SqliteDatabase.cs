@@ -76,6 +76,20 @@ public sealed class SqliteDatabase
         return c;
     }
 
+    /// <summary>
+    /// Moves everything in the write-ahead log into the database file and closes the pooled connections, so that after
+    /// a clean exit <c>costas.db</c> holds the whole log on its own and no <c>costas.db-wal</c> is left beside it. Without
+    /// this the pool keeps connections open until the process ends, the WAL file stays behind with recent contacts in it,
+    /// and an operator who restores a backup by copying it over <c>costas.db</c> gets that old WAL replayed on top of the
+    /// backup, so the restore silently does not happen. Connections opened afterwards still work.
+    /// </summary>
+    public void Checkpoint()
+    {
+        using var c = Open();
+        c.Execute("PRAGMA wal_checkpoint(TRUNCATE);");
+        SqliteConnection.ClearPool(c);
+    }
+
     /// <summary>The schema version of an open connection.</summary>
     public static int Version(SqliteConnection c) => c.ExecuteScalar<int>("PRAGMA user_version;");
 

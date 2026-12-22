@@ -17,4 +17,9 @@ public enum ContactAttemptInterruption
     GuardRefused,
     /// <summary>A transmit fault interrupted the attempt.</summary>
     TxFault,
+    /// <summary>
+    /// A new call, answer or resumed contact replaced the attempt before it ended (the operator clicked another station,
+    /// or the sequencer moved on to a caller). Counted apart from an operator's Abandon.
+    /// </summary>
+    Replaced,
 }

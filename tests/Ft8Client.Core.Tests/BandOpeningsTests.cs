@@ -150,8 +150,8 @@ public class BandOpeningsTests
 
     [Theory]
     [InlineData(BandActivityFeed.WaitingForGrid, false, "Set your grid in Settings")]
-    [InlineData(BandActivityFeed.CurrentBandOnly, false, "Checking soon")]
-    [InlineData(BandActivityFeed.Stopped, false, "Checking soon")]
+    [InlineData(BandActivityFeed.CurrentBandOnly, false, "Not checked yet")]
+    [InlineData(BandActivityFeed.Stopped, false, "Not checked yet")]
     [InlineData(BandActivityFeed.CurrentBandOnly, true, "")]
     [InlineData(BandActivityFeed.AllBands, true, "")]
     [InlineData(BandActivityFeed.Off, false, "")]
@@ -223,5 +223,64 @@ public class BandOpeningsTests
     {
         BandOpeningText.Basis(DistanceUnit.Miles, TimeSpan.FromSeconds(90)).Should().Contain("Estimated").And.Contain("1 minute 30 seconds");
         BandOpeningText.Basis(DistanceUnit.Miles).Should().NotContain("Estimated");
+    }
+
+    [Theory]
+    [InlineData(BandActivityFeed.CurrentBandOnly)]
+    [InlineData(BandActivityFeed.Stopped)]
+    public void NotFollowed_SampleOlderThanWindow_SaysWhenLastChecked(BandActivityFeed feed)
+    {
+        BandOpeningText.NotFollowed(feed, false, Now.AddMinutes(-40), Now).Should().Be("Last checked 40 min ago");
+    }
+
+    [Fact]
+    public void NotFollowed_FollowedOrNoGrid_IgnoresTheLastSample()
+    {
+        BandOpeningText.NotFollowed(BandActivityFeed.CurrentBandOnly, true, Now.AddMinutes(-40), Now).Should().BeEmpty();
+        BandOpeningText.NotFollowed(BandActivityFeed.WaitingForGrid, false, Now.AddMinutes(-40), Now).Should().Be("Set your grid in Settings");
+        BandOpeningText.NotFollowed(BandActivityFeed.Off, false, Now.AddMinutes(-40), Now).Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(0, "under 1 min")]
+    [InlineData(59, "under 1 min")]
+    [InlineData(60, "1 min")]
+    [InlineData(119 * 60 + 59, "119 min")]
+    [InlineData(2 * 3600, "2 h")]
+    [InlineData(47 * 3600 + 3599, "47 h")]
+    [InlineData(48 * 3600, "2 d")]
+    public void Ago_Boundaries_ShortAge(int seconds, string text)
+    {
+        BandOpeningText.Ago(TimeSpan.FromSeconds(seconds)).Should().Be(text);
+    }
+
+    [Fact]
+    public void LastChecked_NeverSampled_NotCheckedYet()
+    {
+        BandOpeningText.LastChecked(null, Now).Should().Be("Not checked yet");
+        BandOpeningText.LastChecked(Now.AddHours(-3), Now).Should().Be("Last checked 3 h ago");
+    }
+
+    [Fact]
+    public void Basis_SampledWithTime_SaysHowLongAndHowOld()
+    {
+        BandOpeningText.Basis(DistanceUnit.Miles, TimeSpan.FromSeconds(30), Now.AddMinutes(-6), Now).Should().Contain("Sampled 30 seconds, 6 min ago.");
+        BandOpeningText.Basis(DistanceUnit.Miles, TimeSpan.FromSeconds(30)).Should().NotContain("Sampled");
+        BandOpeningText.Basis(DistanceUnit.Miles, null, Now.AddMinutes(-6), Now).Should().NotContain("Sampled");
+    }
+
+    [Fact]
+    public void BuildSampled_TwoSamplesOfOneBand_KeepsTheLatestEnd()
+    {
+        var o = BuildSampled(Sample("20m", 10, 30), Sample("20m", 2, 30), Sample("10m", 4, 30));
+
+        o["20m"].SampledUtc.Should().Be(Now.AddMinutes(-2).AddSeconds(30));
+        o["10m"].SampledUtc.Should().Be(Now.AddMinutes(-4).AddSeconds(30));
+    }
+
+    [Fact]
+    public void Build_Followed_HasNoSampleTime()
+    {
+        Build([R("20m", "K7AAA", "DN41", "DL1ABC")])["20m"].SampledUtc.Should().BeNull();
     }
 }

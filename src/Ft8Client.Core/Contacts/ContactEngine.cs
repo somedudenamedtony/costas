@@ -959,7 +959,7 @@ public sealed class ContactEngine
     // Some commands replace a contact directly: count the interrupted attempt without changing the radio behaviour.
     private void ReportReplacedAttempt(DateTime nowUtc)
     {
-        if (_c is { } c) ReportAttemptEnded(c, ContactOutcome.Abandoned, nowUtc);
+        if (_c is { } c) ReportAttemptEnded(c, ContactOutcome.Abandoned, nowUtc, ContactAttemptInterruption.Replaced);
     }
 
     private void ReportAttemptEnded(Contact c, ContactOutcome outcome, DateTime nowUtc,

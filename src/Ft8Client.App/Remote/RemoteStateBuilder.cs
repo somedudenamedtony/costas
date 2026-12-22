@@ -96,6 +96,7 @@ public static class RemoteStateBuilder
                 .Select(l => new RemoteLine(l.Utc.ToString("HH:mm:ss", CultureInfo.InvariantCulture), l.Who, l.Text, l.Mine))],
             Callers = [.. s.Waiting.Select(w => Caller(w, s, inContact))],
             AutoCall = s.AutoCall,
+            CallWhenFreeArmed = s.CallWhenFree.Count > 0,
             CanAutoCall = slotted,
             Pinned = [.. s.Rank.Following.Select(f => Pinned(f, s, nowUtc, units, marked, inContact))],
             Line = [.. s.Rank.Line.Take(MaxLine).Select(x => Row(new StationRowViewModel(x, 0, units, nowUtc, log?.LastContactWith(x.Station.Call), band: s.Band), s))],
