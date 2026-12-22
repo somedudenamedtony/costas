@@ -118,7 +118,9 @@ ARRL's Logbook of the World is where DXCC and WAS credit comes from. Set it up i
   log adds it. LoTW is often slow to answer, above all the first download, which holds every confirmation you have:
   Costas waits up to 15 minutes for LoTW to start sending. If a download fails, Costas tries again after 30 minutes,
   then 1 hour, 2 hours and so on up to the usual 12 hours, and a download that was cut off part way is fetched again
-  in full next time, so no confirmation is skipped.
+  in full next time, so no confirmation is skipped. If your first download is too big to arrive in time, Costas
+  fetches it a year at a time instead, carrying on from the year it reached if one fails or you restart. When LoTW refuses the login, Costas waits the usual 12 hours (or
+  until you download now) and the **LoTW** light in the top bar turns red.
 - **Uploads.** Costas signs and uploads contacts through TQSL, ARRL's signing program, which holds your callsign
   certificate. Choose **LoTW ▾ › Upload new contacts with TQSL**, or turn on uploading each contact as it is logged.
   TQSL skips contacts LoTW already has. Contacts brought in with **From WSJT-X…** are never sent to LoTW. Install TQSL first and set up your Station Location in it. With uploading as
