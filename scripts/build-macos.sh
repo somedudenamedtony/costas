@@ -71,8 +71,14 @@ plutil -lint "$app/Contents/Info.plist" > /dev/null
 # Ad hoc signatures, innermost first: every library and program, then the bundle, which seals the rest.
 find "$app/Contents/MacOS" -type f \( -name '*.dylib' -o -perm -u+x \) ! -path "$app/Contents/MacOS/Costas" -print0 |
   while IFS= read -r -d '' f; do
-    if file -b "$f" | grep -q Mach-O; then codesign --force --timestamp=none --sign - "$f"; fi
+    if file -b "$f" | grep -q Mach-O; then
+        # Remove the old signature first: some .NET runtime libraries carry one whose Apple timestamp and signing time
+        # are about three minutes apart, and codesign refuses to replace that ("timestamps differ by 182 seconds").
+        codesign --remove-signature "$f" 2>/dev/null || true  # an unsigned file has nothing to remove
+        codesign --force --timestamp=none --sign - "$f"
+    fi
   done
+codesign --remove-signature "$app/Contents/MacOS/Costas" 2>/dev/null || true
 codesign --force --timestamp=none --sign - "$app"
 codesign --verify --deep --strict "$app"
 
