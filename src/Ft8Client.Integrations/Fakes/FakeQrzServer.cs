@@ -16,7 +16,8 @@ namespace Ft8Client.Integrations.Fakes;
 /// <summary>
 /// An in-process stand-in for logbook.qrz.com and xmldata.qrz.com, for tests and simulation. Reproduces the reply
 /// shapes recorded in samples/qrz: HTML-entity-encoded ADIF, <c>RESULT=FAIL&amp;COUNT=0</c> for an empty page,
-/// <c>RESULT=AUTH</c> for a bad key.
+/// <c>RESULT=AUTH</c> for a bad key. With <see cref="HttpStatusCodes"/> the logbook API answers a bad key with HTTP 401 as
+/// logbook.qrz.com did in December 2026, and <see cref="Forbidden"/> answers every logbook request with HTTP 403.
 /// </summary>
 public sealed class FakeQrzServer : HttpMessageHandler
 {
@@ -53,6 +54,18 @@ public sealed class FakeQrzServer : HttpMessageHandler
 
     /// <summary>Every form posted, in order.</summary>
     public List<Dictionary<string, string>> Requests { get; } = [];
+
+    /// <summary>
+    /// Answer a bad logbook key with HTTP 401 and the RESULT=AUTH body, as logbook.qrz.com does since late 2026
+    /// (recorded 2026-12-22). False keeps the older HTTP 200 reply.
+    /// </summary>
+    public bool HttpStatusCodes { get; set; }
+
+    /// <summary>
+    /// When set, every logbook request with the right key gets HTTP 403 with this body, as QRZ answers a key it will not serve
+    /// (most likely an account without a paid subscription). The exact wording QRZ sends has not been seen.
+    /// </summary>
+    public string? Forbidden { get; set; }
 
     /// <summary>When set, every XML lookup answers with this session error (a lookup limit, a lapsed subscription).</summary>
     public string? LookupError { get; set; }
@@ -144,7 +157,10 @@ public sealed class FakeQrzServer : HttpMessageHandler
         lock (_gate)
         {
             Requests.Add(form);
-            return Text(Handle(form));
+            var keyOk = form.TryGetValue("KEY", out var key) && key == Key;
+            if (keyOk && Forbidden is { } forbidden) return Text(forbidden, HttpStatusCode.Forbidden);
+            var reply = Handle(form);
+            return Text(reply, !keyOk && HttpStatusCodes ? HttpStatusCode.Unauthorized : HttpStatusCode.OK);
         }
     }
 
@@ -233,7 +249,8 @@ public sealed class FakeQrzServer : HttpMessageHandler
         return sb.Append($"</Callsign><Session><Key>key{_session}</Key></Session></QRZDatabase>").ToString();
     }
 
-    private static HttpResponseMessage Text(string s) => new(HttpStatusCode.OK) { Content = new StringContent(s, Encoding.UTF8, "text/plain") };
+    private static HttpResponseMessage Text(string s, HttpStatusCode code = HttpStatusCode.OK) =>
+        new(code) { Content = new StringContent(s, Encoding.UTF8, "text/plain") };
 
     private static HttpResponseMessage Xml(string s) => new(HttpStatusCode.OK) { Content = new StringContent(s, Encoding.UTF8, "text/xml") };
 

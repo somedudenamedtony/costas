@@ -1481,6 +1481,7 @@
  "QRZ lookups are picked but no QRZ login is saved. Add it in Settings › Callsign lookup, or pick the free lookup.": "QRZ-Abfragen sind gewählt, aber keine QRZ-Anmeldung ist gespeichert. Tragen Sie sie unter Einstellungen › Rufzeichenabfrage ein oder wählen Sie die kostenlose Abfrage.",
  "QRZ lookups working": "QRZ-Abfragen funktionieren",
  "QRZ password": "QRZ-Passwort",
+ "QRZ refused the logbook key ({0}). The likely cause is a QRZ account without a paid subscription, which QRZ's logbook API needs.": "QRZ hat den Logbuch-Schlüssel abgelehnt ({0}). Wahrscheinlich hat das QRZ-Konto kein bezahltes Abo, das die Logbuch-API von QRZ braucht.",
  "QRZ refused the username or password. QRZ lookups also need a paid QRZ XML subscription; the logbook API key does not include it.": "QRZ hat Benutzernamen oder Passwort abgelehnt. QRZ-Abfragen brauchen außerdem ein bezahltes QRZ-XML-Abo; der Logbuch-API-Schlüssel enthält es nicht.",
  "QRZ subscriptions": "QRZ-Abos",
  "QRZ username": "QRZ-Benutzername",

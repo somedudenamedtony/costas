@@ -311,7 +311,9 @@ The QRZ logbook, free and optional. Looking up other stations is on its own page
 [Callsign lookup](#callsign-lookup).
 
 - **Logbook API key**: opens your logbook only, for what you have worked and confirmed and for uploading contacts.
-  Find it in your QRZ Logbook's Settings. **Test key** checks it. **Open the QRZ Logbook** goes to qrz.com.
+  Find it in your QRZ Logbook's Settings. **Test key** checks it. **Open the QRZ Logbook** goes to qrz.com. QRZ's
+  logbook API needs a paid QRZ subscription; when QRZ refuses the key, the QRZ light says so with QRZ's reason, and
+  Costas stops syncing and uploading with that key for 6 hours, or until you change it, test it, or sync by hand.
 - **Sync**: **Read my logbook and upload new contacts**, **Upload each contact as soon as it is logged**, and
   **Check for changes every** 15 minutes.
 

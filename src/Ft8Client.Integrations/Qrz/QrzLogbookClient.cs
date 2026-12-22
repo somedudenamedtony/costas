@@ -56,6 +56,10 @@ public sealed class QrzLogbookClient(HttpClient http, Uri? endpoint = null)
         {
             r = await SendAsync(key, "INSERT", [new("ADIF", AdifWriter.Record(record))], ct).ConfigureAwait(false);
         }
+        catch (QrzException ex) when (ex.IsAuth)
+        {
+            return new QrzInsertResult(QrzInsertOutcome.AuthFailed, null, ex.Message, ex.NeedsSubscription);
+        }
         catch (QrzException ex)
         {
             return new QrzInsertResult(QrzInsertOutcome.Transient, null, ex.Message);
@@ -66,7 +70,7 @@ public sealed class QrzLogbookClient(HttpClient http, Uri? endpoint = null)
             case "OK":
                 return new QrzInsertResult(QrzInsertOutcome.Inserted, long.TryParse(r["LOGID"], out var id) ? id : null, null);
             case "AUTH":
-                return new QrzInsertResult(QrzInsertOutcome.AuthFailed, null, r.Reason ?? "The QRZ key lacks logbook privileges.");
+                return new QrzInsertResult(QrzInsertOutcome.AuthFailed, null, CleanReason(r.Reason) ?? "The QRZ key lacks logbook privileges.");
             case "REPLACE":
                 return new QrzInsertResult(QrzInsertOutcome.Duplicate, long.TryParse(r["LOGID"], out var rid) ? rid : null, r.Reason);
             default:
@@ -89,8 +93,7 @@ public sealed class QrzLogbookClient(HttpClient http, Uri? endpoint = null)
             using var content = new FormUrlEncodedContent(form);
             using var resp = await http.PostAsync(_endpoint, content, ct).ConfigureAwait(false);
             var body = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
-            if (!resp.IsSuccessStatusCode) throw new QrzException($"QRZ answered HTTP {(int)resp.StatusCode}.");
-            return QrzResponse.Parse(body);
+            return resp.IsSuccessStatusCode ? QrzResponse.Parse(body) : ErrorReply((int)resp.StatusCode, body);
         }
         catch (HttpRequestException ex)
         {
@@ -102,11 +105,45 @@ public sealed class QrzLogbookClient(HttpClient http, Uri? endpoint = null)
         }
     }
 
+    /// <summary>
+    /// A reply with an HTTP error code. QRZ sends its usual RESULT/REASON body with these too (a bad key gets HTTP 401 and
+    /// RESULT=AUTH), so the body is read rather than thrown away. 401 and 403 mean QRZ refused the key: a 403 comes for a
+    /// key QRZ knows but will not serve, most likely an account without the paid subscription QRZ's logbook API needs.
+    /// Any other code with a QRZ answer in the body is read as usual; without one it is a transient failure.
+    /// </summary>
+    private static QrzResponse ErrorReply(int code, string body)
+    {
+        var r = QrzResponse.Parse(body);
+        var reason = CleanReason(r.Reason);
+        if (code is 401 or 403)
+            throw new QrzException(reason ?? $"QRZ answered HTTP {code}", isAuth: true, needsSubscription: code == 403);
+        if (r.Result.Length > 0) return r;
+        throw new QrzException($"QRZ answered HTTP {code}.");
+    }
+
+    /// <summary>
+    /// QRZ's REASON, without the report wrapped around it in some replies
+    /// (<c>API USER:  BOOK:  STATUS: AUTH REASON: invalid api key EXTENDED: </c> gives <c>invalid api key</c>). Null when empty.
+    /// </summary>
+    public static string? CleanReason(string? reason)
+    {
+        if (reason is null) return null;
+        var at = reason.IndexOf("REASON:", StringComparison.OrdinalIgnoreCase);
+        if (at >= 0)
+        {
+            reason = reason[(at + "REASON:".Length)..];
+            var end = reason.IndexOf("EXTENDED:", StringComparison.OrdinalIgnoreCase);
+            if (end >= 0) reason = reason[..end];
+        }
+        reason = reason.Trim();
+        return reason.Length == 0 ? null : reason;
+    }
+
     private static void ThrowIfFailed(QrzResponse r)
     {
         if (r.Result.Equals("OK", StringComparison.OrdinalIgnoreCase)) return;
         if (r.Result.Equals("AUTH", StringComparison.OrdinalIgnoreCase))
-            throw new QrzException(r.Reason ?? "The QRZ logbook key was refused.", isAuth: true);
+            throw new QrzException(CleanReason(r.Reason) ?? "The QRZ logbook key was refused.", isAuth: true);
         throw new QrzException(r.Reason ?? $"QRZ answered {r.Result}.");
     }
 

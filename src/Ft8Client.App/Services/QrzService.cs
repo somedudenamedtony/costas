@@ -73,6 +73,16 @@ public sealed class QrzService : IDisposable
     internal static readonly TimeSpan RefusedLoginPause = TimeSpan.FromHours(1);
 
     /// <summary>
+    /// After QRZ refuses the logbook key (HTTP 401/403 or RESULT=AUTH), the background sync and uploads leave that key alone
+    /// for this long. A new key, a passing Test in Settings, Sync now, or Retry uploads ends the pause sooner. Without it an
+    /// account QRZ will not serve was asked every 15 minutes for as long as Costas stayed open.
+    /// </summary>
+    internal static readonly TimeSpan RefusedKeyPause = TimeSpan.FromHours(6);
+
+    // The logbook key QRZ last refused, and until when the background loops leave it alone. Guarded by _refusedGate.
+    private (string Key, DateTime RetryUtc)? _refusedKey;
+
+    /// <summary>
     /// Creates the service. <paramref name="handler"/> replaces the network (the fake servers in tests).
     /// <paramref name="freeLookups"/> false keeps the free lookup from going out (replayed recordings and tests, where the
     /// calls heard are not on the air): only a QRZ login the operator saved is used then.
@@ -125,11 +135,12 @@ public sealed class QrzService : IDisposable
         try
         {
             var s = await new QrzLogbookClient(Client()).StatusAsync(key, ct).ConfigureAwait(false);
+            UnpauseKey(key);
             return (true, Loc.F("{0}: {1} contacts, {2} confirmed.", s.BookName, s.Count, s.Confirmed));
         }
         catch (QrzException ex)
         {
-            return (false, ex.Message);
+            return (false, LogbookErrorText(ex));
         }
     }
 
@@ -202,8 +213,45 @@ public sealed class QrzService : IDisposable
     internal static string NoSubscriptionText() =>
         Loc.T("QRZ accepted the login, but this account has no QRZ XML subscription. QRZ lookups need that paid subscription; the logbook API key does not include it.");
 
-    /// <summary>Syncs now. Returns a message for the status line.</summary>
-    public async Task<string> SyncNowAsync(CancellationToken ct)
+    // Said wherever QRZ refuses the logbook key with HTTP 403. The real wording of QRZ's reason has not been seen, so the
+    // subscription is named as the likely cause, beside QRZ's own words.
+    internal static string LogbookErrorText(QrzException ex) => ex.NeedsSubscription
+        ? Loc.F("QRZ refused the logbook key ({0}). The likely cause is a QRZ account without a paid subscription, which QRZ's logbook API needs.", ex.Message)
+        : ex.Message;
+
+    /// <summary>True while the background loops leave <paramref name="key"/> alone after QRZ refused it.</summary>
+    internal bool KeyPaused(string key)
+    {
+        lock (_refusedGate)
+        {
+            return _refusedKey is { } r && r.Key == key && _clock.UtcNow < r.RetryUtc;
+        }
+    }
+
+    // Returns true the first time this key is refused (so the refusal is logged once, not on every retry).
+    private bool PauseKey(string key)
+    {
+        lock (_refusedGate)
+        {
+            var first = _refusedKey is not { } r || r.Key != key;
+            _refusedKey = (key, _clock.UtcNow + RefusedKeyPause);
+            return first;
+        }
+    }
+
+    private void UnpauseKey(string key)
+    {
+        lock (_refusedGate)
+        {
+            if (_refusedKey is { } r && r.Key == key) _refusedKey = null;
+        }
+    }
+
+    /// <summary>Syncs now (the operator asked, so a key QRZ refused earlier is tried again). Returns a message for the status line.</summary>
+    public Task<string> SyncNowAsync(CancellationToken ct) => SyncAsync(fromLoop: false, ct);
+
+    /// <summary>One sync. From the background loop, a key QRZ refused is left alone until <see cref="RefusedKeyPause"/> ends.</summary>
+    internal async Task<string> SyncAsync(bool fromLoop, CancellationToken ct)
     {
         var key = Key;
         if (key is null || !_settings.Current.Qrz.LogbookEnabled)
@@ -211,6 +259,8 @@ public sealed class QrzService : IDisposable
             SetStatus(SyncPart, ServiceStatus.Off(Loc.T("QRZ logbook not set up")));
             return Loc.T("QRZ logbook is not set up.");
         }
+        // The loop shows nothing of what this returns; the indicator still says why QRZ refused the key.
+        if (fromLoop && KeyPaused(key)) return string.Empty;
         if (!await _syncLock.WaitAsync(0, ct).ConfigureAwait(false)) return Loc.T("A sync is already running.");
         try
         {
@@ -218,6 +268,7 @@ public sealed class QrzService : IDisposable
             var r = await svc.SyncAsync(ProfileId, _settings.Current.Profile.Callsign, key, new Progress<int>(n => SyncProgress?.Invoke(n)), ct)
                 .ConfigureAwait(false);
             _session.ReportIntegrationOperation(ServiceNames.Qrz, "sync", "ok");
+            UnpauseKey(key);
             LastSyncUtc = _clock.UtcNow;
             SetStatus(SyncPart, new ServiceStatus(ServiceHealth.Ok, Loc.F("Synced {0} records", r.Fetched), _clock.UtcNow));
             if (r.Changed) LogChanged?.Invoke();
@@ -226,9 +277,12 @@ public sealed class QrzService : IDisposable
         catch (QrzException ex)
         {
             _session.ReportIntegrationOperation(ServiceNames.Qrz, "sync", ex.IsAuth ? "auth" : "failed");
-            SetStatus(SyncPart, new ServiceStatus(ex.IsAuth ? ServiceHealth.Down : ServiceHealth.Degraded, ex.Message, _clock.UtcNow));
-            Log.Warning("QRZ sync failed: {Message}", ex.Message);
-            return ex.Message;
+            var text = LogbookErrorText(ex);
+            SetStatus(SyncPart, new ServiceStatus(ex.IsAuth ? ServiceHealth.Down : ServiceHealth.Degraded, text, _clock.UtcNow));
+            if (!ex.IsAuth) Log.Warning("QRZ sync failed: {Message}", ex.Message);
+            else if (PauseKey(key)) Log.Warning("QRZ refused the logbook key; sync and uploads paused until the key changes: {Message}", ex.Message);
+            else Log.Information("QRZ still refuses the logbook key: {Message}", ex.Message);
+            return text;
         }
         finally
         {
@@ -454,8 +508,12 @@ public sealed class QrzService : IDisposable
         _session.SetService(ServiceNames.Lookup, status);
     }
 
-    /// <summary>Makes every queued upload due now.</summary>
-    public void RetryUploadsNow() => _queue.RetryAllNow(_clock.UtcNow);
+    /// <summary>Makes every queued upload due now, also with a key QRZ refused earlier (the operator asked).</summary>
+    public void RetryUploadsNow()
+    {
+        if (Key is { } key) UnpauseKey(key);
+        _queue.RetryAllNow(_clock.UtcNow);
+    }
 
     private async Task SyncLoopAsync(CancellationToken ct)
     {
@@ -463,7 +521,7 @@ public sealed class QrzService : IDisposable
         {
             try
             {
-                await SyncNowAsync(ct).ConfigureAwait(false);
+                await SyncAsync(fromLoop: true, ct).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -519,6 +577,7 @@ public sealed class QrzService : IDisposable
             _uploadHttp = Client();
             _uploader = new QrzUploadService(new QrzLogbookClient(_uploadHttp), _qsos, _queue, _clock, delay: (t, c) => Delay(t, c));
             _uploadShown = null;
+            _uploadRaw = null;
         }
         var key = Key;
         if (key is null || !_settings.Current.Qrz.LogbookEnabled || !_settings.Current.Qrz.UploadOnComplete || _queue.Count() == 0)
@@ -526,20 +585,37 @@ public sealed class QrzService : IDisposable
             // Nothing left to upload: an old upload failure no longer applies.
             if (_uploadShown is not null) ClearStatus(UploadPart);
             _uploadShown = null;
+            _uploadRaw = null;
             return;
         }
-        if (await _uploader.ProcessDueAsync(key, ct, ProfileId).ConfigureAwait(false) > 0) LogChanged?.Invoke();
-        var st = _uploader.Status;
-        if (st.Health != ServiceHealth.Off && !ReferenceEquals(st, _uploadShown))
+        // QRZ refused this key: the queue waits (the indicator keeps saying why) until the key changes or the pause ends.
+        if (KeyPaused(key)) return;
+        var uploaded = await _uploader.ProcessDueAsync(key, ct, ProfileId).ConfigureAwait(false);
+        if (uploaded > 0) LogChanged?.Invoke();
+        if (_uploader.AuthFailure is { } refused)
         {
-            _uploadShown = st;
-            SetStatus(UploadPart, st);
+            if (PauseKey(key)) Log.Warning("QRZ refused the logbook key for an upload; uploads and sync paused until the key changes: {Message}", refused.Reason);
         }
+        else if (uploaded > 0)
+        {
+            UnpauseKey(key);
+        }
+        // The uploader keeps its last status until something new happens; only a new one is shown.
+        var raw = _uploader.Status;
+        if (raw.Health == ServiceHealth.Off || ReferenceEquals(raw, _uploadRaw)) return;
+        _uploadRaw = raw;
+        var st = _uploader.AuthFailure is { } r
+            ? new ServiceStatus(ServiceHealth.Down,
+                LogbookErrorText(new QrzException(r.Reason ?? raw.Message, isAuth: true, needsSubscription: r.NeedsSubscription)), raw.SinceUtc)
+            : raw;
+        _uploadShown = st;
+        SetStatus(UploadPart, st);
     }
 
     private QrzUploadService? _uploader;
     private HttpClient? _uploadHttp;
     private ServiceStatus? _uploadShown;
+    private ServiceStatus? _uploadRaw;
 
     private HttpClient Client()
     {

@@ -151,6 +151,14 @@ Source: https://www.qrz.com/docs/logbook/QRZLogbookAPI.html (confirmed).
 
 `RESULT=AUTH` means the key lacks privileges (no subscription, or wrong key).
 
+HTTP status codes (seen 2026-12-22, see `08-open-questions.md` V6): QRZ now answers a wrong key with HTTP 401 and the usual
+`RESULT=AUTH&REASON=invalid api key` body, and Sentry shows HTTP 403 for keys QRZ knows but will not serve (most likely an
+account without the paid subscription; the 403 body has not been seen). The client reads the body whatever the code.
+401 and 403 are an authentication failure, shown with QRZ's reason; a 403 also names the missing subscription as the
+likely cause. Any other error code with a QRZ answer in the body is read as usual; without one it is a transient failure.
+After a refused key the background sync and the upload queue leave that key alone for 6 hours (a new key, a passing key
+test, Sync now or Retry uploads ends it sooner); the refusal is logged once per key, not on every round.
+
 ### Sync down
 
 1. First sync: `FETCH` with `OPTION=MAX:250,AFTERLOGID:0`; repeat with `AFTERLOGID` = highest `app_qrzlog_logid` received + 1 until fewer than 250 come back. Show a progress count.
