@@ -15,6 +15,7 @@ using Ft8Client.Data.Secrets;
 using Ft8Client.Integrations.Cloudlog;
 using Ft8Client.Integrations.Net;
 using Ft8Client.App.Localization;
+using Serilog;
 
 namespace Ft8Client.App.Services;
 
@@ -159,10 +160,13 @@ public sealed class CloudlogService(Session session, AppSettingsAccessor setting
         await _pass.WaitAsync(linked.Token).ConfigureAwait(false);
         try
         {
+            // The operator asked: a setting the logbook refused earlier is tried again.
+            lock (_pauseGate) _uploadPause = null;
             queue.RetryNow(CloudlogUploadService.Target, clock.UtcNow);
             using var http = HttpFactory.Create(profile.Callsign, handler);
             var worker = new CloudlogUploadService(new CloudlogClient(http), qsos, queue, clock);
             var sent = await worker.ProcessDueAsync(profile.Id, profile.Callsign, site, key, stationId, linked.Token).ConfigureAwait(false);
+            if (worker.SettingsRefusal is not null) PauseUploads(profile.Id, site, key, stationId, worker.Status);
             if (worker.Status.Health != ServiceHealth.Off) session.SetService(ServiceNames.Cloudlog, worker.Status);
             if (worker.Status.Health is ServiceHealth.Down or ServiceHealth.Degraded) return worker.Status.Message + ".";
             return sent == 0 ? Loc.F("Nothing is waiting to upload to {0}.", site.Host) : sent == 1 ? Loc.F("Uploaded 1 contact to {0}.", site.Host) : Loc.F("Uploaded {0} contacts to {1}.", sent, site.Host);
@@ -219,13 +223,19 @@ public sealed class CloudlogService(Session session, AppSettingsAccessor setting
             return;
         }
         ServiceStatus? upload = null;
-        if (options.UploadOnComplete)
+        if (options.UploadOnComplete && UploadsPaused(profile.Id, site, key, stationId) is { } paused)
+        {
+            // The logbook refused this key, station id or address: nothing is sent until one changes or the pause ends.
+            upload = paused;
+        }
+        else if (options.UploadOnComplete)
         {
             try
             {
                 using var http = HttpFactory.Create(profile.Callsign, handler);
                 var worker = new CloudlogUploadService(new CloudlogClient(http), qsos, queue, clock);
                 await worker.ProcessDueAsync(profile.Id, profile.Callsign, site, key, stationId, ct).ConfigureAwait(false);
+                if (worker.SettingsRefusal is not null) PauseUploads(profile.Id, site, key, stationId, worker.Status);
                 upload = worker.Status.Health != ServiceHealth.Off ? worker.Status
                     : queue.All().Any(i => i.Target == CloudlogUploadService.Target && qsos.Get(i.QsoId)?.ProfileId == profile.Id)
                         ? new(ServiceHealth.Degraded, Loc.T("Wavelog/Cloudlog waiting to retry"), clock.UtcNow)
@@ -245,6 +255,41 @@ public sealed class CloudlogService(Session session, AppSettingsAccessor setting
         var shown = upload is { Health: not ServiceHealth.Ok } ? upload : download ?? upload;
         if (shown is not null) session.SetService(ServiceNames.Cloudlog, shown);
     }
+
+    /// <summary>
+    /// After the logbook refuses the key, station id or address for an upload, the background uploads leave that setting
+    /// alone for this long. A changed setting, or Upload waiting contacts now in the Log view, ends the pause sooner. Before 2026-12-22 each
+    /// queued contact was sent once more, 5 seconds apart, before every one of them waited the hour.
+    /// </summary>
+    internal static TimeSpan RefusedSettingsPause => CloudlogUploadService.PermanentRetry;
+
+    private readonly Lock _pauseGate = new();
+    // Hash of the setting the logbook refused (never the key itself), until when, and what the indicator says meanwhile.
+    private (string Setting, DateTime RetryUtc, ServiceStatus Shown)? _uploadPause;
+
+    // The status to show while uploads for this setting are paused, or null when they are not.
+    private ServiceStatus? UploadsPaused(string profileId, Uri site, string key, string stationId)
+    {
+        var setting = Setting(profileId, site, key, stationId);
+        lock (_pauseGate) return _uploadPause is { } p && p.Setting == setting && clock.UtcNow < p.RetryUtc ? p.Shown : null;
+    }
+
+    // Logged once per setting, not on every refusal; the status text never holds the key.
+    private void PauseUploads(string profileId, Uri site, string key, string stationId, ServiceStatus shown)
+    {
+        var setting = Setting(profileId, site, key, stationId);
+        bool first;
+        lock (_pauseGate)
+        {
+            first = _uploadPause is not { } p || p.Setting != setting;
+            _uploadPause = (setting, clock.UtcNow + RefusedSettingsPause, shown);
+        }
+        if (first) Log.Warning("Wavelog/Cloudlog refused the upload settings; uploads paused until they change: {Message}", shown.Message);
+    }
+
+    private static string Setting(string profileId, Uri site, string key, string stationId) =>
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(
+            profileId + "\0" + site.AbsoluteUri + "\0" + key + "\0" + stationId)));
 
     private async Task DownloadIfDueAsync(string profileId, string callsign, Uri site, string key, string stationId, CancellationToken ct)
     {

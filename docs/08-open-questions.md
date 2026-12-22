@@ -377,3 +377,12 @@ and `ALL.TXT` written by WSJT-X 2.7.0-rc3 on Linux (`samples/wsjtx/`).
 - Qt 5 on Windows lists sound cards through the WinMM API, whose names hold at most 31 characters, so a saved
   `SoundInName` can be the start of the full name Costas sees. Costas accepts a unique prefix match. Not yet checked
   on Windows.
+
+### Wavelog upload refusals (ticket #298 audit, 2026-12-22)
+
+Read from Wavelog's `application/controllers/Api.php` (master, 2026-12-22), `qso()`: a bad key answers 401
+"missing or wrong api key", a read-only key 403 "API key does not have write permissions", a station id the key's owner
+does not have 401 "station id does not belong to the API key owner.". When `import_bulk` reports an error for the record
+it answers 400 `{"status": "abort", "adif_errors": 1, "messages": ["", "<reason>"]}`; the duplicate check is one such
+reason ("Duplicate for ..."). Costas now counts a non-duplicate abort as the record's own refusal (failed, not
+retried). Not checked: whether Cloudlog answers the same way, and the v2 `validation_error` wording on a live site.

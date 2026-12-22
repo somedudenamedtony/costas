@@ -16,7 +16,8 @@ namespace Ft8Client.Integrations.Cloudlog;
 /// <summary>
 /// Drains the Wavelog/Cloudlog part of the persistent upload queue (owner request 2026-11-07, from the Aurora
 /// comparison). Failures stay queued: a network fault retries with the usual back-off, a wrong key or station id
-/// waits an hour, so a bad setting does not hammer the site.
+/// waits an hour (and the caller pauses the whole queue), so a bad setting does not hammer the site. A contact the
+/// logbook refuses for its own fields is marked failed and leaves the queue.
 /// </summary>
 public sealed class CloudlogUploadService(CloudlogClient client, QsoRepository qsos, UploadQueueRepository queue, IClock clock,
     Func<TimeSpan, CancellationToken, Task>? delay = null)
@@ -34,10 +35,20 @@ public sealed class CloudlogUploadService(CloudlogClient client, QsoRepository q
     /// <summary>Visible service status after the last run.</summary>
     public ServiceStatus Status { get; private set; } = ServiceStatus.Off("Wavelog/Cloudlog not set up");
 
-    /// <summary>Uploads the due contacts of this profile and callsign, one a second, stopping at the first failure.</summary>
+    /// <summary>
+    /// The refusal of the key, station id or address in the last <see cref="ProcessDueAsync"/> pass; null when there was
+    /// none. Every contact would get the same answer, so the caller leaves the uploads alone until the setting changes.
+    /// </summary>
+    public CloudlogUploadResult? SettingsRefusal { get; private set; }
+
+    /// <summary>
+    /// Uploads the due contacts of this profile and callsign, one a second. A contact the logbook refuses for its own
+    /// fields is marked failed and the next one goes; any other failure stops the pass.
+    /// </summary>
     public async Task<int> ProcessDueAsync(string profileId, string callsign, Uri site, string key, string stationId, CancellationToken ct)
     {
         var done = 0;
+        SettingsRefusal = null;
         foreach (var item in queue.All().Where(i => i.Target == Target && i.NextTryUtc <= clock.UtcNow))
         {
             ct.ThrowIfCancellationRequested();
@@ -56,6 +67,16 @@ public sealed class CloudlogUploadService(CloudlogClient client, QsoRepository q
                 done++;
                 continue;
             }
+            if (result.Rejected)
+            {
+                // The logbook's import refused this record (bad date, band, callsign...). Sending it again cannot help,
+                // and before 2026-12-22 it was retried every 5 minutes for good. The reason stays on the log row.
+                queue.Remove(item.Id);
+                qsos.SetWavelogUploadState(q.Id, UploadState.Failed, result.Error ?? "Refused");
+                Status = new(ServiceHealth.Ok, $"{q.Call}: {result.Error}", clock.UtcNow);
+                continue;
+            }
+            if (result.Permanent) SettingsRefusal = result;
             var retryIn = result.Permanent ? PermanentRetry : _backoff.DelayFor(item.Attempts + 1);
             if (result.RetryAfter is { } asked && asked > retryIn) retryIn = asked;
             var next = clock.UtcNow + retryIn;

@@ -8,6 +8,7 @@
 
 using System.Net;
 using System.Text.Json;
+using Ft8Client.Core.Services;
 using Ft8Client.Core.Time;
 using Ft8Client.Data.Database;
 using Ft8Client.Data.Log;
@@ -48,6 +49,118 @@ public class CloudlogTests
         var r = CloudlogClient.ParseResponse(code, body);
         (r.Accepted, r.Permanent).Should().Be((accepted, permanent));
         if (!accepted) r.Error.Should().NotBeNullOrEmpty();
+    }
+
+    // Wavelog's api/qso answers 400 "abort" when its import reported an error for the record (Api.php, read 2026-12-22).
+    [Theory]
+    [InlineData("""{"status":"abort","adif_count":1,"adif_errors":1,"messages":["","Date out of range for K1ABC"]}""", "Date out of range for K1ABC")]
+    [InlineData("""{"status":"abort","adif_count":1,"adif_errors":1,"messages":[""]}""", "its import reported an error")]
+    public void ParseResponse_ImportAborted_RejectsTheContactNotTheSettings(string body, string says)
+    {
+        var r = CloudlogClient.ParseResponse(HttpStatusCode.BadRequest, body);
+
+        (r.Accepted, r.Permanent, r.Rejected).Should().Be((false, false, true));
+        r.Error.Should().Contain(says);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.OK, """{"status":"failed","reason":"wrong JSON"}""")]
+    [InlineData(HttpStatusCode.BadRequest, """{"status":"failed","reason":"something else"}""")]
+    [InlineData(HttpStatusCode.InternalServerError, """{"status":"abort","messages":["db"]}""")]
+    [InlineData(HttpStatusCode.Unauthorized, """{"status":"failed","reason":"missing or wrong api key"}""")]
+    public void ParseResponse_OtherFailures_NotARecordRejection(HttpStatusCode code, string body) =>
+        CloudlogClient.ParseResponse(code, body).Rejected.Should().BeFalse();
+
+    [Theory]
+    [InlineData(HttpStatusCode.Created, """{"data":{"parsed":0,"imported":0,"skipped":0,"messages":["No QSO found"]}}""", true)]
+    [InlineData(HttpStatusCode.BadRequest, """{"error":{"code":"validation_error","message":"band is invalid"}}""", true)]
+    [InlineData(HttpStatusCode.UnprocessableEntity, """{"error":{"code":"validation_error","message":"band is invalid"}}""", true)]
+    [InlineData(HttpStatusCode.BadRequest, """{"error":{"code":"bad_request","message":"?"}}""", false)]
+    [InlineData(HttpStatusCode.Unauthorized, """{"error":{"code":"invalid_token"}}""", false)]
+    [InlineData(HttpStatusCode.TooManyRequests, """{"error":{"code":"rate_limited"}}""", false)]
+    [InlineData(HttpStatusCode.InternalServerError, """{"error":{"code":"validation_error","message":"?"}}""", false)]
+    public void ParseV2Upload_RecordLevelRefusal_Rejected(HttpStatusCode code, string body, bool rejected) =>
+        CloudlogClient.ParseV2Upload(code, body, "wl2_secret").Rejected.Should().Be(rejected);
+
+    [Fact]
+    public async Task Queue_RecordRejected_FailsThatContactAndSendsTheNext()
+    {
+        var db = SqliteDatabase.InMemory(out var keepAlive);
+        using var connection = keepAlive;
+        var qsos = new QsoRepository(db);
+        var queue = new UploadQueueRepository(db);
+        var clock = new ManualClock(Now);
+        var bad = qsos.Insert(new QsoRecord { ProfileId = "home", StationCallsign = "W7LIT", Call = "K2BAD", Band = "20m", Mode = "FT8", QsoDateOn = Now });
+        var good = qsos.Insert(new QsoRecord { ProfileId = "home", StationCallsign = "W7LIT", Call = "K3GUD", Band = "20m", Mode = "FT8", QsoDateOn = Now });
+        queue.Enqueue(bad, CloudlogUploadService.Target, Now);
+        queue.Enqueue(good, CloudlogUploadService.Target, Now);
+        var sent = new List<string>();
+        using var handler = new Handler(async (request, ct) =>
+        {
+            var body = await request.Content!.ReadAsStringAsync(ct);
+            var isBad = body.Contains("K2BAD", StringComparison.Ordinal);
+            sent.Add(isBad ? "K2BAD" : "K3GUD");
+            return isBad
+                ? new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = new StringContent("""{"status":"abort","adif_errors":1,"messages":["","Wrong station callsign"]}""") }
+                : new HttpResponseMessage(HttpStatusCode.Created) { Content = new StringContent("""{"status":"created"}""") };
+        });
+        using var http = HttpFactory.Create("W7LIT", handler);
+        var worker = new CloudlogUploadService(new CloudlogClient(http), qsos, queue, clock, (wait, _) => { clock.Advance(wait); return Task.CompletedTask; });
+
+        (await worker.ProcessDueAsync("home", "W7LIT", Site, "key", "1", TestContext.Current.CancellationToken)).Should().Be(1);
+
+        sent.Should().Equal("K2BAD", "K3GUD");
+        (qsos.Get(bad)!.WavelogUploadState, qsos.Get(bad)!.WavelogUploadError)
+            .Should().Be((UploadState.Failed, "The logbook did not take the contact: Wrong station callsign."));
+        qsos.Get(good)!.WavelogUploadState.Should().Be(UploadState.Uploaded);
+        queue.All().Should().BeEmpty("a rejected contact is not retried");
+        worker.SettingsRefusal.Should().BeNull();
+
+        clock.Advance(TimeSpan.FromHours(2));
+        (await worker.ProcessDueAsync("home", "W7LIT", Site, "key", "1", TestContext.Current.CancellationToken)).Should().Be(0);
+        sent.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task Queue_RecordRejectedLast_StatusNamesTheContactButStaysOk()
+    {
+        var db = SqliteDatabase.InMemory(out var keepAlive);
+        using var connection = keepAlive;
+        var qsos = new QsoRepository(db);
+        var queue = new UploadQueueRepository(db);
+        var clock = new ManualClock(Now);
+        queue.Enqueue(qsos.Insert(new QsoRecord { ProfileId = "home", StationCallsign = "W7LIT", Call = "K2BAD", Band = "20m", Mode = "FT8", QsoDateOn = Now }),
+            CloudlogUploadService.Target, Now);
+        using var handler = new Handler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.Created)
+        { Content = new StringContent("""{"data":{"parsed":0,"imported":0,"skipped":0,"messages":["No QSO found"]}}""") }));
+        using var http = HttpFactory.Create("W7LIT", handler);
+        var worker = new CloudlogUploadService(new CloudlogClient(http), qsos, queue, clock);
+
+        await worker.ProcessDueAsync("home", "W7LIT", Site, "wl2_t", "1", TestContext.Current.CancellationToken);
+
+        worker.Status.Health.Should().Be(ServiceHealth.Ok, "nothing is left to retry");
+        worker.Status.Message.Should().StartWith("K2BAD: The logbook did not take the contact: No QSO found");
+    }
+
+    [Fact]
+    public async Task Queue_KeyRefused_SaysSettingsRefusal()
+    {
+        var db = SqliteDatabase.InMemory(out var keepAlive);
+        using var connection = keepAlive;
+        var qsos = new QsoRepository(db);
+        var queue = new UploadQueueRepository(db);
+        var clock = new ManualClock(Now);
+        queue.Enqueue(qsos.Insert(new QsoRecord { ProfileId = "home", StationCallsign = "W7LIT", Call = "K1ABC", Band = "20m", Mode = "FT8", QsoDateOn = Now }),
+            CloudlogUploadService.Target, Now);
+        using var handler = new Handler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized)
+        { Content = new StringContent("""{"status":"failed","reason":"missing or wrong api key"}""") }));
+        using var http = HttpFactory.Create("W7LIT", handler);
+        var worker = new CloudlogUploadService(new CloudlogClient(http), qsos, queue, clock);
+
+        await worker.ProcessDueAsync("home", "W7LIT", Site, "bad", "1", TestContext.Current.CancellationToken);
+
+        worker.SettingsRefusal.Should().NotBeNull();
+        worker.Status.Health.Should().Be(ServiceHealth.Down);
     }
 
     [Fact]
