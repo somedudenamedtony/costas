@@ -30,7 +30,7 @@ Improve the workflows that operators already use: calling, answering, Auto-call 
 **Outcome measures:** Attempt outcomes by source and mode, recovery reasons, time to complete, and explicit cancellation/stop outcomes; review safety regressions.
 
 - [#282 Contact and automation outcome quality](https://github.com/somedudenamedtony/costas/issues/282) — P1, Now
-  - [#296 Define successful-contact and automation KPI baseline](https://github.com/somedudenamedtony/costas/issues/296)
+  - [#296 Define successful-contact and automation KPI baseline](https://github.com/somedudenamedtony/costas/issues/296) — first pass: [audits/2026-12-contact-outcome-baseline.md](audits/2026-12-contact-outcome-baseline.md)
 - [#284 Operator control and clear automation feedback](https://github.com/somedudenamedtony/costas/issues/284) — P1, Next
 
 ### [#279 Station Intelligence](https://github.com/somedudenamedtony/costas/issues/279) — P1, Next
