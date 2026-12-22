@@ -689,7 +689,8 @@ Additional anonymous counts help understand whether getting started and operatin
   in the second week or month; first observes them with statistics enabled, including after an upgrade;
 - which setup step was advanced, skipped, blocked, revisited or abandoned, with a rough duration and fixed reason
   (not the entered station information or error text);
-- availability of input, output, radio and decoder; whether the first full decode worked, whether it decoded any
+- availability of input, output, radio and decoder, as Costas starts and once more after start-up, with the kind of
+  radio set up; whether the first full decode worked, whether it decoded any
   stations, and rough time since starting Costas;
 - counts of FT8/FT4 exchange starts and how they ended, by band, mode and workflow (manual, ranked, auto-call,
   Call When Free, CQ, etc.), whether transmit started, and approximate duration. For ranked calls only coarse
