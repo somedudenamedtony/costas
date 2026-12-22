@@ -2562,5 +2562,13 @@
  "Not sent: the radio is already in split. Turn split off on the radio: Costas turns it on for each transmission itself.": "Niet verzonden: de radio staat al in split. Zet split op de radio uit: Costas zet het voor elke uitzending zelf aan.",
  "Not sent: the radio is already transmitting, so split cannot be set up.": "Niet verzonden: de radio zendt al, dus split kan niet worden ingesteld.",
  "it was turned off again before transmitting": "het werd vóór het zenden weer uitgezet",
- "the radio did not answer in time": "de radio antwoordde niet op tijd"
+ "the radio did not answer in time": "de radio antwoordde niet op tijd",
+ "An old copy of Costas ({0}) from the .deb package is still installed in {1}. ": "Een oude kopie van Costas ({0}) uit het .deb-pakket staat nog in {1}. ",
+ "An old copy of Costas from the .deb package is still installed in {0}. ": "Een oude kopie van Costas uit het .deb-pakket staat nog in {0}. ",
+ "Could not ask for the password here. Remove it in a terminal: {0}": "Kon hier niet om het wachtwoord vragen. Verwijder hem in een terminal: {0}",
+ "It does not update itself, and the costas command still opens it.": "Hij werkt zichzelf niet bij, en de opdracht costas opent hem nog steeds.",
+ "Not removed: the password prompt was cancelled.": "Niet verwijderd: de wachtwoordvraag is geannuleerd.",
+ "Removes the costas package (dpkg -r). Linux asks for your password. Your log and settings are kept.": "Verwijdert het pakket costas (dpkg -r). Linux vraagt om je wachtwoord. Je log en instellingen blijven bewaard.",
+ "Removing; Linux asks for your password…": "Bezig met verwijderen; Linux vraagt om je wachtwoord…",
+ "The old copy is still installed. Remove it in a terminal: {0}": "De oude kopie is nog geïnstalleerd. Verwijder hem in een terminal: {0}"
 }

@@ -110,8 +110,12 @@ itself. As on Windows, run the transmit test in Setup on your first contacts and
 4. For a USB CAT cable, add yourself to the `dialout` group (`sudo usermod -aG dialout $USER`), then log out and in.
 
 If it does not start and says FUSE is missing, install `libfuse2` (`sudo apt install libfuse2t64` on Debian 13 and
-Ubuntu 24.04, `libfuse2` on older ones). An AppImage adds no menu entry by itself; a helper such as Gear Lever or
-AppImageLauncher can add one.
+Ubuntu 24.04, `libfuse2` on older ones).
+
+The first time it starts, Costas adds a **Costas** entry to your desktop's menu (in
+`~/.local/share/applications/costas.desktop`) that starts this AppImage. Each start points it at the AppImage again, so
+it still works after you move the file. If you had the .deb installed, this entry takes the place of the .deb's, so the
+menu opens the copy that updates itself.
 
 ### Debian, Ubuntu and Mint
 
@@ -160,8 +164,16 @@ Costas checks for updates on Linux as on Windows, and the update bar tells you w
   `costas.desktop` at the new folder.
 
 Whichever you use, your log and settings live in `~/.local/share/Costas/` and are kept. To move from the .deb or the
-tarball to the AppImage, download the AppImage and start it; it finds the same log and settings (remove the .deb with
-`sudo apt remove costas`, or delete the tarball's folder).
+tarball to the AppImage, download the AppImage and start it; it finds the same log and settings. Then remove the old
+copy, or it keeps opening from the `costas` command and never updates:
+
+- **.deb**: the AppImage notices it and shows a bar offering **Remove old copy**. Click it and type your password when
+  Linux asks; Costas removes the `costas` package and keeps your log and settings. If no password prompt appears (some
+  desktops have none), run `sudo apt remove costas` in a terminal.
+- **Tarball**: delete its folder. If you made a menu entry for it, the AppImage's own entry replaces it.
+
+Every `.deb`, release or development build, is the same `costas` package, so installing a new one replaces the old one
+rather than adding another copy.
 
 ## Next
 

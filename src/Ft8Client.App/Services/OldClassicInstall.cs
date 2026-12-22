@@ -25,8 +25,21 @@ namespace Ft8Client.App.Services;
 /// <param name="Version">The old copy's version, as Apps &amp; features shows it ("" when unknown).</param>
 /// <param name="Folder">Where it is installed, usually C:\Program Files\Costas.</param>
 /// <param name="Uninstaller">Its uninstaller.</param>
-public sealed record OldClassicInstall(string Version, string Folder, string Uninstaller)
+public sealed record OldClassicInstall(string Version, string Folder, string Uninstaller) : IOldInstall
 {
+    /// <inheritdoc />
+    public string Notice =>
+        (Version.Length > 0
+            ? Loc.F("An old copy of Costas ({0}) is still installed in {1}. ", Version, Folder)
+            : Loc.F("An old copy of Costas is still installed in {0}. ", Folder))
+        + Loc.T("Its shortcuts open that old version, which reinstalls Costas in full each time, without the update screen.");
+
+    /// <inheritdoc />
+    public string RemoveTip => Loc.T("Uninstalls the old copy and its shortcuts. Windows asks for an administrator's OK. Your log and settings are kept.");
+
+    /// <inheritdoc />
+    public string Removing => Loc.T("Removing; Windows asks for an administrator's OK…");
+
     // The classic installer's AppId (installer/Costas.iss); Inno Setup adds "_is1".
     internal const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\{ED0829A3-63BC-4E6C-99CB-5DFF4BB4A021}_is1";
 

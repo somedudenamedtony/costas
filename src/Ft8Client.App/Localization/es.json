@@ -2562,5 +2562,13 @@
  "Not sent: the radio is already in split. Turn split off on the radio: Costas turns it on for each transmission itself.": "No enviado: la radio ya está en split. Apague el split en la radio: Costas lo enciende por sí mismo en cada transmisión.",
  "Not sent: the radio is already transmitting, so split cannot be set up.": "No enviado: la radio ya está transmitiendo, así que no se puede preparar el split.",
  "it was turned off again before transmitting": "se volvió a apagar antes de transmitir",
- "the radio did not answer in time": "la radio no respondió a tiempo"
+ "the radio did not answer in time": "la radio no respondió a tiempo",
+ "An old copy of Costas ({0}) from the .deb package is still installed in {1}. ": "Una copia antigua de Costas ({0}) del paquete .deb sigue instalada en {1}. ",
+ "An old copy of Costas from the .deb package is still installed in {0}. ": "Una copia antigua de Costas del paquete .deb sigue instalada en {0}. ",
+ "Could not ask for the password here. Remove it in a terminal: {0}": "No se pudo pedir la contraseña aquí. Elimínela en una terminal: {0}",
+ "It does not update itself, and the costas command still opens it.": "No se actualiza sola, y el comando costas sigue abriéndola.",
+ "Not removed: the password prompt was cancelled.": "No se eliminó: se canceló la petición de contraseña.",
+ "Removes the costas package (dpkg -r). Linux asks for your password. Your log and settings are kept.": "Elimina el paquete costas (dpkg -r). Linux pide su contraseña. Su registro y sus ajustes se conservan.",
+ "Removing; Linux asks for your password…": "Eliminando; Linux pide su contraseña…",
+ "The old copy is still installed. Remove it in a terminal: {0}": "La copia antigua sigue instalada. Elimínela en una terminal: {0}"
 }
