@@ -252,6 +252,12 @@ eQSL but whose reply was lost was retried every 5 minutes for good (one of Tony'
 eQSL light sat on "waiting to retry". A duplicate now counts as uploaded; other "Bad ..." and "in Future" warnings
 refuse the record itself and are not retried. Still to verify against a real account: QTH nickname selection.
 
+Upload with a wrong login, seen live 2026-12-22 (ticket #298 audit, a made-up username and password): HTTP 200 with
+"Error: No match on eQSL_User/eQSL_Pswd". The inbox with an unknown username still answers "Error: No such Callsign
+found". Both, and the inbox's wrong-password sentence, now pause the login for 6 hours instead of retrying every 5
+minutes. The wording for a QTH nickname eQSL does not know has not been seen; any "QTH Nickname" error is treated as a
+login problem.
+
 Inbox download, confirmed 2026-10-31 from eQSL's `https://www.eqsl.cc/qslcard/DownloadInBox.txt` (revised 12 Oct 2025)
 and live replies with a wrong password: `DownloadInBox.cfm` accepts `UserName`, `Password` and `QTHNickname` as POST
 form fields as well as in the URL (both gave the same reply). Success says "Your ADIF log file has been built" and links
