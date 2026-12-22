@@ -78,8 +78,10 @@ find "$app/Contents/MacOS" -type f \( -name '*.dylib' -o -perm -u+x \) ! -path "
         codesign --force --timestamp=none --sign - "$f"
     fi
   done
-codesign --remove-signature "$app/Contents/MacOS/Costas" 2>/dev/null || true
+# The program itself carries only the linker's signature, which has no timestamp, so it is replaced in place.
+codesign --force --timestamp=none --sign - "$app/Contents/MacOS/Costas"
 codesign --force --timestamp=none --sign - "$app"
+codesign --display --verbose=2 "$app"
 codesign --verify --deep --strict "$app"
 
 # The disk image: Costas.app and a link to Applications to drag it onto.
