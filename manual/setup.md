@@ -36,6 +36,20 @@ Costas controls the radio through Hamlib, the same library WSJT-X uses.
 | **PTT port** | Only for RTS or DTR keying: the serial port whose line keys the radio, if it is not the CAT port |
 | **Hamlib settings** | Optional. Extra Hamlib settings as `name=value` pairs separated by commas, below |
 
+### Radios people use with Costas
+
+These radios have been reported working with Costas. Costas works through Hamlib, FLRig, DXLab Commander or SmartSDR,
+so many radios not on this list work too. If yours does, or doesn't,
+[tell us](https://github.com/somedudenamedtony/costas/issues).
+
+| Radio | Connection | Reported by | Since |
+| --- | --- | --- | --- |
+| Yaesu FT-710 | Hamlib, one USB cable | The author's station, daily | October 2026 |
+| Icom IC-7300 | Hamlib, one USB cable, up to 100 W | A user in Germany | November 2026 |
+| FlexRadio FLEX-8600 | SmartSDR with DAX audio, on Linux | A user in Australia ([issue 138](https://github.com/somedudenamedtony/costas/issues/138)) | November 2026 |
+| Yaesu FTDX10 | Hamlib | A user's feedback | November 2026 |
+| Yaesu FTX-1 | Hamlib 4.7.2, bundled for this radio ([below](#yaesu-ftx-1)) | Added on request ([issue 252](https://github.com/somedudenamedtony/costas/issues/252)); not yet confirmed by a user | December 2026 |
+
 ### Find my radio
 
 Not sure of the model, port or speed? Plug the radio in, switch it on and press **Find my radio**. Costas asks every
