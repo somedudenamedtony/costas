@@ -56,7 +56,20 @@
   (logged, abandoned, watchdog, replaced: a new contact or a CQ took its place) and sent (at least one of my overs
   finished going out). Nothing per character, line or over; no call, text, name, QTH or audio offset. A contact
   logged with Log now after the watchdog stopped it stays counted as watchdog; contact_logged still counts the save.
+- `band_changed` (counted, existing) carries `via`: menu, mode, radio (the radio's own dial), remote, cluster, hunt,
+  wspr (leaving WSPR) or wspr_hop. Roadmap #280 needs this to tell whether a band insight led to a change; it names no
+  station or frequency.
 
 All new events use the existing privacy switch and reporter; local milestone dates/names do not become a tracking ID.
 Frequently repeated results use the same six-hour aggregate counters, with the existing bounded tally/overflow policy.
 The Sentry mirror receives the same sanitized categories. No new traces or telemetry SDKs are enabled.
+
+### Additions after schema 2 (December 2026)
+
+- `radio_connect` with `result=failed` also carries `reason`, one fixed category from `RadioProblemAdvice.UsageName`:
+  port_missing, port_busy, port_permission, no_answer, powered_off, bad_setting, unknown_model, hamlib_wont_start,
+  network_not_answering or unknown. It is worked out from the error text and the computer's port list; never the
+  text or the port itself. Older builds send `failed` with no reason.
+- `setup_tone` with `result=refused` carries `reason`: the same kinds as `tx_refused` (radio_fault, no_audio,
+  output_dead, output_muted, band_edge, disabled) or key_failed when keying was tried and failed.
+

@@ -18,7 +18,7 @@ public sealed class HostTuning(AppHost host) : IRemoteTuning
     public IReadOnlyList<string> Bands(Mode mode) => [.. host.Frequencies.Bands(mode)];
 
     /// <inheritdoc />
-    public Task SetBandAsync(string band, Mode mode) => host.SetBandAsync(band, mode);
+    public Task SetBandAsync(string band, Mode mode) => host.SetBandAsync(band, mode, "remote");
 
     /// <inheritdoc />
     public Task<string?> TuneDialAsync(long hz) => host.TuneDialAsync(hz);
