@@ -46,6 +46,9 @@ public sealed class QrzUploadService
     /// <summary>Current status for the bottom bar.</summary>
     public ServiceStatus Status { get; private set; } = ServiceStatus.Off("Not started");
 
+    /// <summary>The INSERT QRZ refused the key for in the last <see cref="ProcessDueAsync"/> pass. Null when it refused none.</summary>
+    public QrzInsertResult? AuthFailure { get; private set; }
+
     /// <summary>Adds a contact to the queue.</summary>
     public void Enqueue(long qsoId) => _queue.Enqueue(qsoId, Target, _clock.UtcNow);
 
@@ -57,6 +60,7 @@ public sealed class QrzUploadService
     public async Task<int> ProcessDueAsync(string key, CancellationToken ct, string? profileId = null)
     {
         var done = 0;
+        AuthFailure = null;
         foreach (var item in _queue.Due(Target, _clock.UtcNow))
         {
             ct.ThrowIfCancellationRequested();
@@ -88,6 +92,7 @@ public sealed class QrzUploadService
                     _queue.Remove(item.Id);
                     break;
                 case QrzInsertOutcome.AuthFailed:
+                    AuthFailure = result;
                     _queue.Retry(item.Id, result.Reason ?? "AUTH", _clock.UtcNow + _backoff.DelayFor(item.Attempts + 1));
                     _qsos.SetUploadState(qso.Id, UploadState.Queued, result.Reason);
                     Status = new ServiceStatus(ServiceHealth.Down, result.Reason ?? "QRZ refused the logbook key", _clock.UtcNow);

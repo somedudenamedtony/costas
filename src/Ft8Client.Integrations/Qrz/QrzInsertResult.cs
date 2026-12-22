@@ -12,4 +12,8 @@ namespace Ft8Client.Integrations.Qrz;
 /// <param name="Outcome">Outcome.</param>
 /// <param name="LogId">QRZ log id when inserted.</param>
 /// <param name="Reason">QRZ's reason, verbatim.</param>
-public sealed record QrzInsertResult(QrzInsertOutcome Outcome, long? LogId, string? Reason);
+/// <param name="NeedsSubscription">
+/// With <see cref="QrzInsertOutcome.AuthFailed"/>: QRZ answered HTTP 403, which most likely means the account has no paid
+/// subscription (QRZ's logbook API needs one).
+/// </param>
+public sealed record QrzInsertResult(QrzInsertOutcome Outcome, long? LogId, string? Reason, bool NeedsSubscription = false);

@@ -467,4 +467,201 @@ public sealed class QrzServiceTests : IDisposable
         _free.Requests.Should().BeEmpty();
         LookupStatus.Health.Should().Be(ServiceHealth.Off);
     }
+
+    private const string NoSubscriptionReply = "STATUS=AUTH&RESULT=AUTH&REASON=user does not have a valid subscription\n&EXTENDED=";
+
+    private int LogbookRequests => _server.Requests.Count(r => r.ContainsKey("ACTION"));
+
+    [Fact]
+    public async Task SyncAsync_KeyForbidden_DownWithQrzReasonAndLikelySubscription()
+    {
+        _server.Forbidden = NoSubscriptionReply;
+
+        var msg = await _svc.SyncAsync(fromLoop: true, TestContext.Current.CancellationToken);
+
+        QrzStatus.Health.Should().Be(ServiceHealth.Down, "QRZ refused the key; retrying will not help");
+        QrzStatus.Message.Should().Contain("user does not have a valid subscription").And.Contain("likely cause").And.Contain("paid subscription")
+            .And.NotContain("HTTP 403.");
+        msg.Should().Be(QrzStatus.Message);
+        _svc.KeyPaused(LogbookKey).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task SyncAsync_KeyForbidden_LoopLeavesKeyAloneUntilPauseEnds()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        _server.Forbidden = NoSubscriptionReply;
+        await _svc.SyncAsync(fromLoop: true, ct);
+
+        _clock.Advance(TimeSpan.FromMinutes(15));
+        await _svc.SyncAsync(fromLoop: true, ct);
+        _clock.Advance(QrzService.RefusedKeyPause - TimeSpan.FromMinutes(16));
+        await _svc.SyncAsync(fromLoop: true, ct);
+
+        LogbookRequests.Should().Be(1, "the background sync does not ask QRZ again with a key it refused");
+        QrzStatus.Health.Should().Be(ServiceHealth.Down, "the indicator keeps saying why while the sync waits");
+
+        _clock.Advance(TimeSpan.FromMinutes(2));
+        await _svc.SyncAsync(fromLoop: true, ct);
+
+        LogbookRequests.Should().Be(2, "after the pause the key is tried again, in case the account was upgraded");
+        _svc.KeyPaused(LogbookKey).Should().BeTrue("QRZ still refused it, so a new pause starts");
+    }
+
+    [Fact]
+    public async Task SyncNowAsync_AfterRefusal_OperatorSyncAsksAgainAndRecovers()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        _server.Forbidden = NoSubscriptionReply;
+        await _svc.SyncAsync(fromLoop: true, ct);
+        _server.Forbidden = null;
+        _server.Add("K1ABC", _clock.UtcNow.AddDays(-1));
+
+        var msg = await _svc.SyncNowAsync(ct);
+
+        LogbookRequests.Should().BeGreaterThan(1);
+        msg.Should().StartWith("Synced:");
+        QrzStatus.Health.Should().Be(ServiceHealth.Ok);
+        _svc.KeyPaused(LogbookKey).Should().BeFalse();
+        _qsos.Count().Should().Be(1);
+    }
+
+    [Fact]
+    public async Task SyncAsync_NewKeyAfterRefusal_SyncsAtOnce()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        _server.Forbidden = NoSubscriptionReply;
+        await _svc.SyncAsync(fromLoop: true, ct);
+
+        _server.Forbidden = null;
+        _server.Key = "NEWK-1234-NEWK-1234";
+        _secrets.Set(SecretNames.QrzLogbookKey(_profileId), "NEWK-1234-NEWK-1234");
+        await _svc.SyncAsync(fromLoop: true, ct);
+
+        LogbookRequests.Should().BeGreaterThan(1, "the pause belongs to the refused key only");
+        QrzStatus.Health.Should().Be(ServiceHealth.Ok);
+    }
+
+    [Fact]
+    public async Task SyncAsync_BadKeyHttp401_DownWithQrzReasonAndNoSubscriptionHint()
+    {
+        _server.HttpStatusCodes = true;
+        _secrets.Set(SecretNames.QrzLogbookKey(_profileId), "WRONG");
+
+        await _svc.SyncAsync(fromLoop: true, TestContext.Current.CancellationToken);
+
+        QrzStatus.Health.Should().Be(ServiceHealth.Down);
+        QrzStatus.Message.Should().Be("invalid api key WRONG");
+        _svc.KeyPaused("WRONG").Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task SyncAsync_ServerUnavailable_DegradedAndNotPaused()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        _server.FailNext = 1;
+
+        await _svc.SyncAsync(fromLoop: true, ct);
+
+        QrzStatus.Health.Should().Be(ServiceHealth.Degraded);
+        _svc.KeyPaused(LogbookKey).Should().BeFalse("only a refused key pauses; a passing outage is retried on the next round");
+        await _svc.SyncAsync(fromLoop: true, ct);
+        QrzStatus.Health.Should().Be(ServiceHealth.Ok);
+    }
+
+    [Fact]
+    public async Task UploadDueAsync_KeyForbidden_DownAndQueueWaitsUntilRetry()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        QueueContact("ZL2RPA");
+        _server.Forbidden = NoSubscriptionReply;
+
+        await _svc.UploadDueAsync(ct);
+
+        QrzStatus.Health.Should().Be(ServiceHealth.Down);
+        QrzStatus.Message.Should().Contain("user does not have a valid subscription").And.Contain("paid subscription");
+        _queue.Count().Should().Be(1);
+        var asked = LogbookRequests;
+
+        _clock.Advance(TimeSpan.FromHours(1));
+        await _svc.UploadDueAsync(ct);
+        LogbookRequests.Should().Be(asked, "uploads leave a refused key alone");
+
+        _server.Forbidden = null;
+        _svc.RetryUploadsNow();
+        await _svc.UploadDueAsync(ct);
+
+        _queue.Count().Should().Be(0, "Retry uploads asks QRZ again at once");
+        QrzStatus.Health.Should().Be(ServiceHealth.Ok);
+        _svc.KeyPaused(LogbookKey).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task UploadDueAsync_SyncRefusedKey_UploadsWaitToo()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        _server.Forbidden = NoSubscriptionReply;
+        await _svc.SyncAsync(fromLoop: true, ct);
+        var asked = LogbookRequests;
+        QueueContact("ZL2RPA");
+
+        await _svc.UploadDueAsync(ct);
+
+        LogbookRequests.Should().Be(asked);
+        _queue.Count().Should().Be(1);
+        QrzStatus.Health.Should().Be(ServiceHealth.Down);
+    }
+
+    [Fact]
+    public async Task UploadDueAsync_UploadRefusedKey_BackgroundSyncWaitsToo()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        QueueContact("ZL2RPA");
+        _server.Forbidden = NoSubscriptionReply;
+        await _svc.UploadDueAsync(ct);
+        var asked = LogbookRequests;
+
+        await _svc.SyncAsync(fromLoop: true, ct);
+
+        LogbookRequests.Should().Be(asked);
+    }
+
+    [Fact]
+    public async Task UploadDueAsync_BadKeyHttp401_DownWithoutSubscriptionHint()
+    {
+        QueueContact("ZL2RPA");
+        _server.HttpStatusCodes = true;
+        _secrets.Set(SecretNames.QrzLogbookKey(_profileId), "WRONG");
+
+        await _svc.UploadDueAsync(TestContext.Current.CancellationToken);
+
+        QrzStatus.Health.Should().Be(ServiceHealth.Down);
+        QrzStatus.Message.Should().Be("invalid api key WRONG");
+        _queue.Count().Should().Be(1);
+    }
+
+    [Fact]
+    public async Task TestKeyAsync_KeyForbidden_SaysQrzReasonAndLikelySubscription()
+    {
+        _server.Forbidden = NoSubscriptionReply;
+
+        var (ok, msg) = await _svc.TestKeyAsync(LogbookKey, TestContext.Current.CancellationToken);
+
+        ok.Should().BeFalse();
+        msg.Should().Contain("user does not have a valid subscription").And.Contain("likely cause").And.Contain("paid subscription");
+    }
+
+    [Fact]
+    public async Task TestKeyAsync_PassesAfterRefusal_EndsThePause()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        _server.Forbidden = NoSubscriptionReply;
+        await _svc.SyncAsync(fromLoop: true, ct);
+        _server.Forbidden = null;
+
+        var (ok, _) = await _svc.TestKeyAsync(LogbookKey, ct);
+
+        ok.Should().BeTrue();
+        _svc.KeyPaused(LogbookKey).Should().BeFalse();
+    }
 }

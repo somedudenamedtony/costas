@@ -1481,6 +1481,7 @@
  "QRZ lookups are picked but no QRZ login is saved. Add it in Settings › Callsign lookup, or pick the free lookup.": "QRZ-opzoeken is gekozen maar er is geen QRZ-login opgeslagen. Vul die in bij Instellingen › Roepnaam opzoeken, of kies gratis opzoeken.",
  "QRZ lookups working": "QRZ-opzoeken werkt",
  "QRZ password": "QRZ-wachtwoord",
+ "QRZ refused the logbook key ({0}). The likely cause is a QRZ account without a paid subscription, which QRZ's logbook API needs.": "QRZ weigerde de logboeksleutel ({0}). Waarschijnlijk heeft het QRZ-account geen betaald abonnement, dat de logboek-API van QRZ nodig heeft.",
  "QRZ refused the username or password. QRZ lookups also need a paid QRZ XML subscription; the logbook API key does not include it.": "QRZ weigerde de gebruikersnaam of het wachtwoord. QRZ-opzoeken vereist ook een betaald QRZ XML-abonnement; de logboek-API-sleutel omvat het niet.",
  "QRZ subscriptions": "QRZ-abonnementen",
  "QRZ username": "QRZ-gebruikersnaam",
