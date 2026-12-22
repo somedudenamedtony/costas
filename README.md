@@ -90,12 +90,9 @@ channels, are listed by name, and a FlexRadio on your network is found and set u
 
 ### Mac (preview)
 
-A preview for Apple Silicon Macs (M1 and later, macOS 12 or newer): download `Costas-macos-arm64.dmg` from the
-[latest release](https://github.com/somedudenamedtony/costas/releases/latest) and drag Costas into Applications.
-`jt9`, Hamlib and PortAudio are inside it. It is not signed with an Apple Developer ID yet, so the first start needs
-**Open Anyway** in System Settings › Privacy & Security, and macOS may ask again for the microphone after an update.
-It has not been used with a real radio on a Mac yet. Details:
-[Install on a Mac](https://costasdigi.com/install/#mac).
+Not released yet. A build for Apple Silicon Macs (M1 and later, macOS 12 or newer) is made and tested in CI at every
+change, with `jt9`, Hamlib and PortAudio inside it, but it is not offered for download until it has been used with a
+real radio on a Mac. Details: [Mac (preview)](https://costasdigi.com/install/#mac).
 
 ### Updates
 

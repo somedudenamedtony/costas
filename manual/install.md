@@ -177,11 +177,14 @@ rather than adding another copy.
 
 ## Mac (preview) {#mac}
 
+!!! note "Not released yet"
+    The Mac build is made and tested on a Mac at every change, but it is not on the Releases page yet: it will be once
+    it has been used with a real radio on a Mac. The steps below describe it for when it is.
+
 Costas runs on Apple Silicon Macs (M1 and later) with macOS 12 Monterey or newer: the same program, with every mode,
-transmit and radio control. It is a **preview**. It is built and tested on a Mac at every change, but nobody has used
-it with a real radio on a Mac yet, so treat your first contacts as a test: run the transmit test in Setup, start with
-low power or a dummy load, and watch the radio's ALC and power. Please [report](troubleshooting.md) what works and what
-does not. Intel Macs are not supported yet.
+transmit and radio control. When it comes out it is a **preview**, so treat your first contacts as a test: run the
+transmit test in Setup, start with low power or a dummy load, and watch the radio's ALC and power. Please
+[report](troubleshooting.md) what works and what does not. Intel Macs are not supported yet.
 
 `jt9` (from WSJT-X 3.0.1), Hamlib's `rigctld` and the PortAudio audio library are inside Costas, so there is nothing
 else to install. You do not need WSJT-X.

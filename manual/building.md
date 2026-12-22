@@ -76,9 +76,9 @@ builds are never signed. A signed release run fails rather than publish an unsig
 `scripts/build-macos.sh` (on a Mac, after `third_party/fetch-macos.sh`) builds
 `artifacts/Costas-<version>-macos-arm64.dmg`: `Costas.app` with `jt9`, `wsprd`, Hamlib and PortAudio inside, signed
 ad hoc (`codesign --sign -`), which is what Apple Silicon needs to run it. `scripts/test-macos-app.sh` checks the image:
-the app starts, uses what it carries and closes cleanly on SIGTERM. CI's `macos` job does both on every push. Releases
-do not wait for it; the `mac-release` and `mac-dev-release` jobs add the image to the release or development build
-when it finishes. A Developer ID signature and notarization would remove the Gatekeeper and repeated permission
+the app starts, uses what it carries and closes cleanly on SIGTERM. CI's `macos` job does both on every push and keeps the image as
+the run's `Costas-macos` artifact. Releases do not wait for it, and the image is not added to any release until it has
+been checked on a real Mac with a radio. A Developer ID signature and notarization would remove the Gatekeeper and repeated permission
 prompts; they need an Apple Developer Program membership.
 
 ## This manual
