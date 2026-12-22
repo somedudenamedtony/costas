@@ -35,6 +35,11 @@ public sealed class LotwService : IDisposable
     public static readonly TimeSpan UserListMaxAge = TimeSpan.FromDays(7);
 
     private const string SyncTarget = "lotw";
+
+    // The first download a year at a time (LotwSweep): when it started, and the next part to fetch (-1 when none is under
+    // way; sync_state cannot clear a stored number).
+    internal const string SweepTarget = "lotw-sweep";
+    private readonly HttpMessageHandler? _handler;
     private readonly Session _session;
     private readonly AppSettingsAccessor _settings;
     private readonly ISecretStore _secrets;
@@ -56,10 +61,14 @@ public sealed class LotwService : IDisposable
     private ServiceStatus? _downloadLight;
     private ServiceStatus? _uploadLight;
 
-    /// <summary>Creates the service. <paramref name="allowed"/> is false in simulation.</summary>
+    /// <summary>
+    /// Creates the service. <paramref name="allowed"/> is false in simulation. <paramref name="handler"/> replaces the
+    /// network for the confirmation download (tests).
+    /// </summary>
     public LotwService(Session session, AppSettingsAccessor settings, ISecretStore secrets, QsoRepository qsos, SyncStateRepository sync,
-                       CountryFile countries, AppPaths paths, IClock clock, IProcessGuard guard, bool allowed)
+                       CountryFile countries, AppPaths paths, IClock clock, IProcessGuard guard, bool allowed, HttpMessageHandler? handler = null)
     {
+        _handler = handler;
         _session = session;
         _settings = settings;
         _secrets = secrets;
@@ -175,10 +184,23 @@ public sealed class LotwService : IDisposable
             var (last, _) = _sync.Get(ProfileId, SyncTarget);
             var since = last?.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
             // The report client keeps its own, longer deadlines (LoTW can take many minutes to start sending).
-            using var http = HttpFactory.Create(call, timeout: LotwReportClient.TotalTimeout + TimeSpan.FromMinutes(1));
+            using var http = HttpFactory.Create(call, _handler, LotwReportClient.TotalTimeout + TimeSpan.FromMinutes(1));
+            var client = new LotwReportClient(http);
+            // A first download already going a year at a time carries on where it stopped (also after a restart).
+            if (last is null && _sync.Get(ProfileId, SweepTarget) is ({ } sweepStarted, >= 0L and var part))
+                return await SweepAsync(client, o.Username!, password, call, sweepStarted, (int)part, ct).ConfigureAwait(false);
             SetDownloadLight(new ServiceStatus(ServiceHealth.Ok, Loc.T("Downloading LoTW confirmations"), _clock.UtcNow));
-            var report = await new LotwReportClient(http).FetchAsync(o.Username!, password, since, call, ct).ConfigureAwait(false);
+            var report = await client.FetchAsync(o.Username!, password, since, call, ct).ConfigureAwait(false);
             _session.ReportIntegrationOperation(ServiceNames.Lotw, "sync", report.Ok ? "ok" : "failed");
+            if (!report.Ok && last is null && report.Incomplete)
+            {
+                // The whole log would not come in time, and every retry started again from the first confirmation (a
+                // 0.1.1047 run hit the 30-minute limit three times). Ask for it a year at a time instead.
+                Log.Warning("LoTW first download incomplete ({Message}); downloading a year at a time", report.Error);
+                var started = _clock.UtcNow;
+                _sync.Set(ProfileId, SweepTarget, started, 0);
+                return await SweepAsync(client, o.Username!, password, call, started, 0, ct).ConfigureAwait(false);
+            }
             if (!report.Ok)
             {
                 var refused = LoginRefused(report.Error!);
@@ -206,6 +228,45 @@ public sealed class LotwService : IDisposable
         {
             _downloadLock.Release();
         }
+    }
+
+    // Fetches the parts of a first download from part `from` on, saving progress after each, so a failure (or a restart)
+    // carries on with the part that failed. When the last part is in, the usual qso_qslsince download takes over from a day
+    // before the sweep began, so confirmations that arrived while it ran come next time.
+    private async Task<(string Text, bool Ok)> SweepAsync(LotwReportClient client, string login, string password, string call,
+        DateTime sweepStarted, int from, CancellationToken ct)
+    {
+        int count = 0, added = 0;
+        for (var part = from; part < LotwSweep.Count; part++)
+        {
+            var (start, end) = LotwSweep.Part(sweepStarted.Year, part);
+            SetDownloadLight(new ServiceStatus(ServiceHealth.Ok, Loc.T("Downloading LoTW confirmations"), _clock.UtcNow));
+            var report = await client.FetchAsync(login, password, null, call, ct, start, end).ConfigureAwait(false);
+            _session.ReportIntegrationOperation(ServiceNames.Lotw, "sync", report.Ok ? "ok" : "failed");
+            if (!report.Ok)
+            {
+                if (count > 0) LogChanged?.Invoke();
+                var refused = LoginRefused(report.Error!);
+                SetDownloadLight(new ServiceStatus(refused ? ServiceHealth.Down : ServiceHealth.Degraded, report.Error!, _clock.UtcNow));
+                Log.Warning("LoTW download failed (part {Part} of {Count}): {Message}", part + 1, LotwSweep.Count, report.Error);
+                return (report.Error!, refused);
+            }
+            var records = report.Records
+                .Select(r => AdifMapper.ToQso(r, ProfileId, call, QsoSource.Lotw, _countries))
+                .OfType<QsoRecord>()
+                .ToList();
+            if (records.Count > 0) added += _qsos.ApplyLotwConfirmations(records).Added;
+            count += records.Count;
+            _sync.Set(ProfileId, SweepTarget, sweepStarted, part + 1);
+        }
+        _sync.Set(ProfileId, SyncTarget, sweepStarted.AddDays(-1), null);
+        _sync.Set(ProfileId, SweepTarget, sweepStarted, -1);
+        LastDownloadUtc = _clock.UtcNow;
+        var text = count == 0 ? Loc.T("No new LoTW confirmations") : count == 1 ? Loc.T("1 new LoTW confirmation") : Loc.F("{0} new LoTW confirmations", count);
+        SetDownloadLight(new ServiceStatus(ServiceHealth.Ok, text, _clock.UtcNow));
+        Log.Information("LoTW first download by year: {Count} confirmations ({Added} added)", count, added);
+        if (count > 0) LogChanged?.Invoke();
+        return (added > 0 ? Loc.F("{0}; {1} were not in the log and were added.", text, added) : text + ".", true);
     }
 
     /// <summary>Signs and uploads every contact LoTW does not have yet through TQSL. Returns a message for the status line.</summary>

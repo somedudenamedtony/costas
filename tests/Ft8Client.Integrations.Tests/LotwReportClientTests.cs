@@ -97,6 +97,7 @@ public class LotwReportClientTests
         var r = await fetch.WaitAsync(Deadline, TestContext.Current.CancellationToken);
         r.Ok.Should().BeFalse();
         r.Error.Should().Be("LoTW did not answer in 15 minutes");
+        r.Incomplete.Should().BeTrue("a report of fewer years may come in time");
         r.LastQsl.Should().BeNull();
     }
 
@@ -153,6 +154,7 @@ public class LotwReportClientTests
 
         var r = await fetch.WaitAsync(Deadline, TestContext.Current.CancellationToken);
         r.Error.Should().Be("LoTW stopped sending for 3 minutes");
+        r.Incomplete.Should().BeTrue();
         r.LastQsl.Should().BeNull();
     }
 
@@ -175,7 +177,9 @@ public class LotwReportClientTests
         await body.WaitForReadAsync();
         time.Advance(TimeSpan.FromMinutes(2));
 
-        (await fetch.WaitAsync(Deadline, TestContext.Current.CancellationToken)).Error.Should().Be("LoTW did not finish sending in 30 minutes");
+        var r = await fetch.WaitAsync(Deadline, TestContext.Current.CancellationToken);
+        r.Error.Should().Be("LoTW did not finish sending in 30 minutes");
+        r.Incomplete.Should().BeTrue();
     }
 
     [Fact]
@@ -199,6 +203,7 @@ public class LotwReportClientTests
         var client = new LotwReportClient(Http(new Handler(new GatedStream(), status: HttpStatusCode.ServiceUnavailable)), new FakeTimeProvider());
         var r = await client.FetchAsync("PE1LIF", "pw", null, null, TestContext.Current.CancellationToken).WaitAsync(Deadline, TestContext.Current.CancellationToken);
         r.Error.Should().Be("LoTW answered 503");
+        r.Incomplete.Should().BeFalse("LoTW being down is not about the size of the report");
     }
 
     [Fact]
@@ -207,6 +212,7 @@ public class LotwReportClientTests
         var client = new LotwReportClient(Http(new Handler(new GatedStream(), fail: true)), new FakeTimeProvider());
         var r = await client.FetchAsync("PE1LIF", "pw", null, null, TestContext.Current.CancellationToken).WaitAsync(Deadline, TestContext.Current.CancellationToken);
         r.Error.Should().Be("LoTW unreachable");
+        r.Incomplete.Should().BeFalse();
     }
 
     [Fact]
@@ -223,6 +229,7 @@ public class LotwReportClientTests
 
         var r = await fetch.WaitAsync(Deadline, TestContext.Current.CancellationToken);
         r.Error.Should().Be("The LoTW download was cut off");
+        r.Incomplete.Should().BeTrue();
         r.LastQsl.Should().BeNull();
     }
 
@@ -264,6 +271,7 @@ public class LotwReportClientTests
         var r = LotwReportClient.Parse(cut);
         r.Ok.Should().BeFalse();
         r.Error.Should().Be("LoTW sent 1 of 2 confirmations; the rest come with the next download");
+        r.Incomplete.Should().BeTrue();
         r.LastQsl.Should().BeNull();
     }
 

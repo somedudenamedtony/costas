@@ -18,4 +18,10 @@ public sealed record LotwReport(IReadOnlyList<AdifRecord> Records, string? LastQ
 {
     /// <summary>True when the download worked.</summary>
     public bool Ok => Error is null;
+
+    /// <summary>
+    /// True when the download failed because the report took too long or arrived cut off: a smaller query (fewer years)
+    /// may work where this one did not. False for a refused login, an HTTP error or no connection.
+    /// </summary>
+    public bool Incomplete { get; init; }
 }
