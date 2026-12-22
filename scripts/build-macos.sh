@@ -68,6 +68,10 @@ iconutil -c icns "$iconset" -o "$app/Contents/Resources/costas.icns"
 sed "s/@VERSION@/$version/g" packaging/macos/Info.plist > "$app/Contents/Info.plist"
 plutil -lint "$app/Contents/Info.plist" > /dev/null
 
+# .NET assemblies are not native code, but some (ASP.NET's) arrive marked executable, and codesign then takes them for
+# unsigned programs inside the bundle ("code object is not signed at all").
+find "$app/Contents/MacOS" -type f -name '*.dll' -perm -u+x -exec chmod a-x {} +
+
 # Ad hoc signatures, innermost first: every library and program, then the bundle, which seals the rest.
 find "$app/Contents/MacOS" -type f \( -name '*.dylib' -o -perm -u+x \) ! -path "$app/Contents/MacOS/Costas" -print0 |
   while IFS= read -r -d '' f; do
