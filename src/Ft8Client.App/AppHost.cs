@@ -1606,10 +1606,8 @@ public sealed class AppHost : IAsyncDisposable
     private void RecoverInput()
     {
         var id = Settings.Current.Profile.Audio.InputId;
-        // Only the device in use comes back (Station setup switches to a new one itself).
-        if (id is null || !string.Equals(id, _inputId, StringComparison.Ordinal)) return;
-        if ((_input is not null && !_inputDown) || DateTime.UtcNow < _inputRetryUtc) return;
-        if (!AudioBackend.ListInputs().Any(d => string.Equals(d.Id, id, StringComparison.Ordinal))) return;
+        if (!DeviceRecoveryRules.ReopenInput(id, _inputId, _input is not null, _inputDown, DateTime.UtcNow, _inputRetryUtc,
+                () => AudioBackend.ListInputs().Select(d => d.Id))) return;
         var (oldPump, oldInput) = (_pump, _input);
         (_pump, _input) = (null, null);
         oldPump?.Dispose();
@@ -1627,12 +1625,10 @@ public sealed class AppHost : IAsyncDisposable
     private void RecoverOutput()
     {
         var id = Settings.Current.Profile.Audio.OutputId;
-        if (id is null || !string.Equals(id, _outputId, StringComparison.Ordinal)) return;
         var lost = Transmitter.OutputFault;
-        if ((_output is not null && lost is null) || DateTime.UtcNow < _outputRetryUtc) return;
         // A fault mid-transmission halts it; the swap waits until PTT is down.
-        if (Transmitter.Transmitting) return;
-        if (!AudioBackend.ListOutputs().Any(d => string.Equals(d.Id, id, StringComparison.Ordinal))) return;
+        if (!DeviceRecoveryRules.ReopenOutput(id, _outputId, _output is not null, lost is not null, Transmitter.Transmitting, DateTime.UtcNow,
+                _outputRetryUtc, () => AudioBackend.ListOutputs().Select(d => d.Id))) return;
         IAudioOutput fresh;
         try
         {

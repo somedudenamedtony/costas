@@ -430,3 +430,4 @@ row here, with a test, in the same pull request.
 | Wall clock jumps more than 2 s mid-over | Clock guard checks before each transmission only | None for mid-over (new handling proposed in roadmap spec A5, awaiting the owner) |
 | SWR held at or above the stop limit during an over | PTT off during the over, the SWR stop text on the status line, nothing keyed again | `TransmitFaultMatrixTests.SwrTripped_HighSwrHeldDuringAnOver_PttDropsAndSaysWhy`, `SwrGuardTests`, `TxMeterMonitorTests.Transmission_SwrHeldHigh_TripsOnce` |
 | Windows output muted | Refused before keying | `TransmitterTests.Prepare_OutputMutedInWindows_RefusedWithoutKeying` |
+| Audio output comes back (radio switched on again) during an over | Not reopened until PTT is down; then reopened with nothing keyed | `DeviceRecoveryRulesTests.ReopenOutput_WhileTransmitting_WaitsUntilPttIsDown` |
