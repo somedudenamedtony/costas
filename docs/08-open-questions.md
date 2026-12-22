@@ -377,3 +377,17 @@ and `ALL.TXT` written by WSJT-X 2.7.0-rc3 on Linux (`samples/wsjtx/`).
 - Qt 5 on Windows lists sound cards through the WinMM API, whose names hold at most 31 characters, so a saved
   `SoundInName` can be the start of the full name Costas sees. Costas accepts a unique prefix match. Not yet checked
   on Windows.
+
+### SBOM and third-party source offers (read 2026-12-22)
+
+- The CycloneDX .NET tool is the NuGet package `cyclonedx` (6.3.2 on 2026-12-22, `dotnet tool search`), command
+  `dotnet-CycloneDX`. Run on `src/Ft8Client.App/Ft8Client.App.csproj` it reads the App's `project.assets.json`, which
+  already holds every package its project references bring in, so `--recursive` is not needed (the tool says so).
+  Output for the App: 59 NuGet components, CycloneDX 1.7 JSON. Two packages carry only a licence file, so the tool
+  reports no licence: MQTTnet 5.2.0.1603 (its LICENSE is MIT) and Avalonia.Angle.Windows.Natives (its LICENSE is
+  ANGLE's BSD 3-clause). Both are filled in from `licenceOverrides` in `third_party/native-components.json`.
+- Source offers (GPLv3 section 6) for what we ship, checked by fetching each URL on 2026-12-22: WSJT-X 3.0.1 source
+  `wsjtx-3.0.1-src.tar.gz` is served from the SourceForge folder `wsjt/files/wsjtx-3.0.1/`; Hamlib 4.6.5 and 4.7.2
+  source tarballs are served from the GitHub release assets `Hamlib/Hamlib/releases/download/<v>/hamlib-<v>.tar.gz`.
+- WSJT-X's COPYING is GPL version 3. The notices say "GNU General Public License version 3", as upstream does, rather
+  than an SPDX id that would claim "only" or "or later".

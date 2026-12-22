@@ -50,6 +50,7 @@ public partial class AboutWindow : Window
         CheckUpdates.IsEnabled = updates is not null;
         CheckUpdates.Click += OnCheckUpdates;
         InstallUpdate.Click += OnInstallUpdate;
+        ShowNotices.Click += OnShowNotices;
         if (bar is not null)
         {
             bar.PropertyChanged += OnBarChanged;
@@ -102,6 +103,32 @@ public partial class AboutWindow : Window
         // The bar learns of the release through a posted refresh; show Update now rather than wait for it.
         if (r is not null && _bar is not null) InstallUpdate.IsVisible = true;
         RefreshInstall();
+    }
+
+    // Shows (or hides again) the third-party notices that ship beside the app.
+    private void OnShowNotices(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (!Notices.IsVisible) Notices.Text = NoticesText(AppContext.BaseDirectory);
+        Notices.IsVisible = !Notices.IsVisible;
+    }
+
+    /// <summary>The name of the notices file that ships beside the app.</summary>
+    internal const string NoticesFile = "THIRD-PARTY-NOTICES.txt";
+
+    /// <summary>
+    /// The third-party notices from <paramref name="appDirectory"/>, or a plain note with where else to read them when
+    /// the file is missing or can't be read.
+    /// </summary>
+    internal static string NoticesText(string appDirectory)
+    {
+        try
+        {
+            return File.ReadAllText(Path.Combine(appDirectory, NoticesFile));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return Loc.T("The third-party notices file is missing from this installation. The same list is at https://github.com/somedudenamedtony/costas/blob/main/THIRD-PARTY-NOTICES.txt");
+        }
     }
 
     /// <summary>Which kind of build this is and which updates it takes, with where to change that.</summary>

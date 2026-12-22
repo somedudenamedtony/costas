@@ -42,6 +42,7 @@ Write-Host "Update splash: $([math]::Round((Get-Item (Join-Path $stage 'CostasUp
 Get-ChildItem $stage -Filter '*.xml' | Remove-Item
 Copy-Item (Join-Path $root 'LICENSE') $stage
 if (-not (Test-Path (Join-Path $stage 'Costas.exe'))) { throw 'Costas.exe missing from the publish output' }
+if (-not (Test-Path (Join-Path $stage 'THIRD-PARTY-NOTICES.txt'))) { throw 'THIRD-PARTY-NOTICES.txt missing from the publish output' }
 
 # jt9 and Hamlib in the layout the app searches (third_party/... beside the exe), with their licences.
 $stp = Join-Path $stage 'third_party'
