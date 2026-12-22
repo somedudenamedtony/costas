@@ -629,6 +629,8 @@
  "Create a free HamQTH account": "Kostenloses HamQTH-Konto anlegen",
  "Credential store": "Anmeldedatenspeicher",
  "Credits": "Danksagungen",
+ "Third-party notices": "Hinweise zu Drittanbieter-Komponenten",
+ "The third-party notices file is missing from this installation. The same list is at https://github.com/somedudenamedtony/costas/blob/main/THIRD-PARTY-NOTICES.txt": "Die Datei mit den Hinweisen zu Drittanbieter-Komponenten fehlt in dieser Installation. Dieselbe Liste steht unter https://github.com/somedudenamedtony/costas/blob/main/THIRD-PARTY-NOTICES.txt",
  "Custom range (UTC)": "Eigener Zeitraum (UTC)",
  "Daily copies": "Tägliche Kopien",
  "Daily copies and a plain ADIF copy of the log": "Tägliche Kopien und eine einfache ADIF-Kopie des Logs",

@@ -58,6 +58,16 @@ jobs:
           pactl load-module module-remap-source master=rimu.dax.tx.monitor source_name=rimu.dax.rx1
           echo "COSTAS_PULSE_ROUTE=rimu.dax.tx|rimu.dax.rx1" >> "$GITHUB_ENV"
       - run: scripts/ci.sh
+      - name: SBOM and third-party notices
+        # The release's SBOM (NuGet packages from the CycloneDX tool plus jt9/wsprd and rigctld from
+        # third_party/native-components.json). Fails if it lists no WSJT-X or Hamlib, if a component has no licence, or
+        # if THIRD-PARTY-NOTICES.txt no longer matches the packages (run scripts/sbom.sh --write-notices and commit it).
+        run: scripts/sbom.sh ${{ github.run_number }} --out artifacts/sbom --check-notices
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Costas-sbom
+          path: artifacts/sbom/
+          if-no-files-found: error
       - name: Cache the WSJT-X AppImage (jt9 for the Linux packages)
         uses: actions/cache@v4
         with:
@@ -214,6 +224,10 @@ jobs:
           path: dist
       - uses: actions/download-artifact@v4
         with:
+          name: Costas-sbom
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
           name: Costas-Velopack-dev
           path: velopack
       - uses: actions/download-artifact@v4
@@ -238,7 +252,9 @@ jobs:
           deb="costas_${v}_amd64.deb"
           gh release delete dev --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes 2>/dev/null || true
           # The app reads the version from this title (UpdateChecker.Parse).
-          gh release create dev "$f" "$f.sha256" "$linux" "$linux.sha256" "$deb" "$deb.sha256" ../velopack/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+          sbom="costas-$v.sbom.cdx.json"
+          [ -s "$sbom" ] || { echo "The SBOM $sbom is missing" >&2; exit 1; }
+          gh release create dev "$f" "$f.sha256" "$linux" "$linux.sha256" "$deb" "$deb.sha256" "$sbom" ../velopack/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --prerelease --latest=false --title "Costas $v (development build)" \
             --notes "Development build of main at $GITHUB_SHA, replaced by each green push to main. Not a release: for testers who turn on development builds in Settings, Developer. Turn that off to go back to the latest release."
   release:
@@ -258,6 +274,10 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: Costas-linux
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: Costas-sbom
           path: dist
       - uses: actions/download-artifact@v4
         with:
@@ -287,5 +307,9 @@ jobs:
           # (CostasApp.AppImage), its packages and the "linux" channel's feed (releases.linux.json).
           # Notes count from the previous release, never from the "dev" development prerelease.
           prev=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName 2>/dev/null || true)
-          gh release create "v$v" "$f" "$f.sha256" "$linux" "$linux.sha256" "$deb" "$deb.sha256" Costas-linux-x64.tar.gz costas_amd64.deb ../velopack/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+          # The SBOM (what is inside this release, scripts/sbom.sh): no release goes out without it.
+          sbom="costas-$v.sbom.cdx.json"
+          [ -s "$sbom" ] || { echo "The SBOM $sbom is missing" >&2; exit 1; }
+          grep -q '"name": "WSJT-X"' "$sbom" && grep -q '"name": "Hamlib"' "$sbom" || { echo "The SBOM lists no WSJT-X or Hamlib" >&2; exit 1; }
+          gh release create "v$v" "$f" "$f.sha256" "$linux" "$linux.sha256" "$deb" "$deb.sha256" "$sbom" Costas-linux-x64.tar.gz costas_amd64.deb ../velopack/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Costas $v" --generate-notes ${prev:+--notes-start-tag "$prev"}

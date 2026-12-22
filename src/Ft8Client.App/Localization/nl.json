@@ -629,6 +629,8 @@
  "Create a free HamQTH account": "Gratis HamQTH-account aanmaken",
  "Credential store": "Referentieopslag",
  "Credits": "Met dank aan",
+ "Third-party notices": "Vermeldingen van derden",
+ "The third-party notices file is missing from this installation. The same list is at https://github.com/somedudenamedtony/costas/blob/main/THIRD-PARTY-NOTICES.txt": "Het bestand met vermeldingen van derden ontbreekt in deze installatie. Dezelfde lijst staat op https://github.com/somedudenamedtony/costas/blob/main/THIRD-PARTY-NOTICES.txt",
  "Custom range (UTC)": "Eigen periode (UTC)",
  "Daily copies": "Dagelijkse kopieën",
  "Daily copies and a plain ADIF copy of the log": "Dagelijkse kopieën en een gewone ADIF-kopie van de log",
