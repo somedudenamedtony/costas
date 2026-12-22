@@ -13,7 +13,7 @@ bar or ++ctrl+2++.
 | **Hz** | Audio offset in the passband |
 | **Message** | The message exactly as decoded |
 | **Country** | The sender's country, from the country file |
-| **Distance** | How far away the sender is, in miles or kilometres as set in Settings. Blank until their grid is known |
+| **Distance** | How far away the sender is, in miles or kilometres as set in Settings. Blank until their grid is known, from their CQ or from a callsign lookup |
 | **Why** | What working the sender would add, as a coloured tag as in the station list: **New DXCC** (orange), **New DXCC 20 m** (in your log, not on this band) or **New grid** (blue), **New call**, or **Worked before** |
 
 - The newest slot is at the top. Each slot opens with a heading: its time, then what it held, for example

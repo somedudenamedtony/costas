@@ -35,7 +35,7 @@ Callsign validity: 3 to 11 characters, letters, digits and `/`, at least one dig
 - **Country file**: load `cty.dat` (AD1C format, https://www.country-files.com/). Lookup order: exact-call entries (prefixed `=`), then longest matching prefix. Each entity gives name, continent, CQ zone, ITU zone, latitude, longitude, primary prefix. The primary prefix is the entity key used throughout the app. Ship a copy; allow in-app update.
 - **Grid**: Maidenhead 4 or 6 characters to latitude and longitude of the square's centre.
 - **Position of a station**: its grid if known (from its CQ or grid reply, or QRZ lookup), else the entity's coordinates.
-- **Distance and bearing**: great-circle from my grid centre. Store kilometres; show miles or km by setting. Bearing is the initial bearing in degrees, rounded.
+- **Distance and bearing**: great-circle from my grid centre. Store kilometres; show miles or km by setting. Bearing is the initial bearing in degrees, rounded. Only the station's grid places it: the grid it sent, else the grid from a callsign lookup. With neither, distance and bearing are unknown (blank); the country file's centre point is never used, because for a large country it is hundreds of miles from most stations in it (feedback 2026-12-19: local stations shown hundreds of miles away). Distances are worked out again when my grid changes.
 - **US state and Canadian province**: from QRZ lookup `state` or from a logged contact's `STATE`. If unknown, show the country only.
 
 ## 3. Station tracker
