@@ -59,6 +59,7 @@ Expand supported workflows and modes selectively where community demand and evid
 **Outcome measures:** Feature demand, actual engagement, interoperability and on-air validation for any new mode.
 
 - [#290 Mode and contest validation](https://github.com/somedudenamedtony/costas/issues/290) — P2, Next
+  - December 2026 fixture inventory, on-air checklist and demand: [audit](audits/2026-12-mode-validation.md)
 - [#288 Community-requested modes and capabilities discovery](https://github.com/somedudenamedtony/costas/issues/288) — P2, Later
 - [#302 macOS build (Apple Silicon)](https://github.com/somedudenamedtony/costas/issues/302) — P2, Later
 
