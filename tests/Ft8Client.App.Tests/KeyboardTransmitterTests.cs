@@ -178,6 +178,29 @@ public class KeyboardTransmitterTests
         s.Overs.Single().Completed.Should().BeFalse();
     }
 
+    [Theory]
+    [InlineData(Mode.Psk63)]
+    [InlineData(Mode.Rtty)]
+    public void RaiseFault_AudioFaultDuringPsk63OrRttyOver_ReleasesPttAndSaysWhy(Mode mode)
+    {
+        var s = new Station();
+        s.Send("THIS IS A LONG OVER THAT WILL NOT FINISH ", mode: mode, dial: 14_080_000).Should().BeNull();
+        s.Run(TimeSpan.FromSeconds(1));
+        s.Radio.Ptt.Should().BeTrue("the over is on the air");
+
+        s.Out.RaiseFault("device removed");
+
+        s.Radio.Ptt.Should().BeFalse();
+        s.Radio.PttLog.Last().On.Should().BeFalse();
+        s.Overs.Single().Completed.Should().BeFalse();
+        s.Faults.Should().ContainSingle().Which.Should().Contain("device removed");
+
+        // Nothing keys again by itself once the fault has ended the over.
+        var keyed = s.Radio.PttLog.Count(p => p.On);
+        s.Run(TimeSpan.FromSeconds(5));
+        s.Radio.PttLog.Count(p => p.On).Should().Be(keyed);
+    }
+
     [Fact]
     public void Pump_IdleTwentySeconds_WatchdogClosesOver()
     {

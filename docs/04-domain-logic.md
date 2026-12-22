@@ -404,3 +404,29 @@ A refusal is never fixed by moving the signal (rule 4); the reason names the cla
 - "Not sent: your Technician licence doesn't allow data on 20 m, so the band is receive only for you. Technicians may send data on 10 m (28.000-28.300 MHz), 6 m and 2 m. Wrong licence class, or licensed outside the US? Change it in Settings › Station."
 
 `FrequencyTable.ReceiveOnly` is true for a band where the class has no data segment within the band's limits; the band menu marks it "Receive only". The band can still be picked to listen. Changing the class only restricts: no class allows more than the Extra segments did before.
+
+## 20. Transmit fault matrix
+
+Every way a transmission can go wrong, and the automated test that proves PTT drops and audio stops (rule 5). Tests
+use the simulated rig and null audio only, and drive time with `ManualClock` (rule 1). A new transmit path adds its
+row here, with a test, in the same pull request.
+
+| Fault | What Costas does | Covered by |
+| --- | --- | --- |
+| Rig fault mid-transmission | PTT off; a contact whose reports were exchanged is kept so a late RR73 still logs | `TransmitterTests`, `WsprBeaconSessionTests`, `TransmitSafetySessionTests.RadioFault_ReportsExchanged_KeepsTheContactAndLogsALateRr73` |
+| Audio device fails or is unplugged, FT8/FT4/WSPR | PTT off | `TransmitterTests.Transmit_AudioFaultMidTransmission_ReleasesPtt`, beacon equivalent |
+| Audio device fails or is unplugged, PSK31/PSK63/RTTY | PTT off, the over ends, says why, nothing keys again | `KeyboardTransmitterTests.RaiseFault_AudioFaultDuringOver_ReleasesPtt`, `RaiseFault_AudioFaultDuringPsk63OrRttyOver_ReleasesPttAndSaysWhy` |
+| Radio never answers PTT, or answers late | No audio without PTT; a late answer shortens the start so the message ends in its slot | `TransmitterTests.Transmit_RadioNeverAnswersPtt_GivenUpWithNoAudio`, `Transmit_RadioAnswersPtt*` |
+| Halt races (Esc between prepare, PTT and audio) | Nothing keyed after the halt | `TransmitterHaltRaceTests` |
+| Clean exit or update shutdown while keyed | PTT released within the exit deadline | `TransmitterExitReleaseTests`, `ExitPttReleaseTests` |
+| Unhandled crash while keyed | `Program.LastChance` releases PTT before the process ends | `CrashPttReleaseTests.LastChance_CrashWhileKeyed_ReleasesPtt` |
+| Hard kill (Task Manager, power cut) while keyed with CAT PTT | Nothing yet: the radio stays keyed until its own timeout | None (new handling proposed in roadmap spec A5, awaiting the owner) |
+| Dial moved off band during an over | PTT off, says the dial moved | `TransmitSafetySessionTests.SetDial_OffBandDuringTransmission_ReleasesPtt`, keyboard equivalent |
+| Radio turned to another band while keyed (follow the radio) | PTT off, says why, nothing keyed on the new band without a click | `TransmitFaultMatrixTests.SetDial_RadioTurnedToAnotherBandDuringTransmission_ReleasesPttAndKeysNothingMore` |
+| Profile switch while transmitting | Refused | `ProfileSwitchTests` |
+| Tx watchdog runs out during an over | The over ends at its normal time; nothing is keyed after it | `TransmitFaultMatrixTests.PlanTransmission_WatchdogExpiresDuringAnOver_OverEndsNormallyAndNothingIsKeyedAgain`, `ContactEngineTests.Watchdog_*` |
+| Phone in control goes silent (link timeout 15 s) | PTT off within a second of the timeout, says "lost touch with the phone", control back to the desk | `TransmitFaultMatrixTests.TickAsync_PhoneInControlGoesSilentDuringAnOver_PttDropsWithinTheLinkTimeoutAndSaysWhy`, `RemoteControlTests.TickAsync_*` |
+| PC sleeps or hibernates while keyed or with TX queued | Nothing yet | None (new handling proposed in roadmap spec A5, awaiting the owner) |
+| Wall clock jumps more than 2 s mid-over | Clock guard checks before each transmission only | None for mid-over (new handling proposed in roadmap spec A5, awaiting the owner) |
+| SWR held at or above the stop limit during an over | PTT off during the over, the SWR stop text on the status line, nothing keyed again | `TransmitFaultMatrixTests.SwrTripped_HighSwrHeldDuringAnOver_PttDropsAndSaysWhy`, `SwrGuardTests`, `TxMeterMonitorTests.Transmission_SwrHeldHigh_TripsOnce` |
+| Windows output muted | Refused before keying | `TransmitterTests.Prepare_OutputMutedInWindows_RefusedWithoutKeying` |

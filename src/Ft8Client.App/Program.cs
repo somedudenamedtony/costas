@@ -7,6 +7,7 @@
 // see the GNU General Public License in LICENSE for details.
 
 using Avalonia;
+using Ft8Client.App.Engine;
 using Ft8Client.App.Services;
 using Serilog;
 using Velopack;
@@ -65,12 +66,15 @@ internal static class Program
 
     private static int s_lastChance;
 
+    // The transmitter the crash path unkeys: the running app's. A test points it at its own.
+    internal static Func<Transmitter?> CrashTransmitter { get; set; } = () => App.Host?.Transmitter;
+
     // Main's thread, which Avalonia's dispatcher runs on.
     private static int s_mainThread;
 
     // The process is about to end: get the error reported, release PTT while rigctld is still there to do it (it ends
     // with Costas), and send the report. Often called on the UI thread, from inside a window message.
-    private static void LastChance(Exception? ex)
+    internal static void LastChance(Exception? ex)
     {
         if (Interlocked.Exchange(ref s_lastChance, 1) != 0) return;
         try
@@ -96,7 +100,7 @@ internal static class Program
     // Releases PTT on the way out of a crash, within ExitPttRelease.Deadline, and logs what happened.
     private static void ReleasePtt()
     {
-        var tx = App.Host?.Transmitter;
+        var tx = CrashTransmitter();
         var result = ExitPttRelease.Run(tx is null ? null : tx.ReleaseForExitAsync, ExitPttRelease.Deadline);
         switch (result.Outcome)
         {
