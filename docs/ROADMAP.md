@@ -60,6 +60,7 @@ Expand supported workflows and modes selectively where community demand and evid
 
 - [#290 Mode and contest validation](https://github.com/somedudenamedtony/costas/issues/290) — P2, Next
 - [#288 Community-requested modes and capabilities discovery](https://github.com/somedudenamedtony/costas/issues/288) — P2, Later
+  - December 2026 requests and proposed go/no-go: [audit](audits/2026-12-mode-requests.md)
 - [#302 macOS build (Apple Silicon)](https://github.com/somedudenamedtony/costas/issues/302) — P2, Later
 
 ### [#274 Costas Blackbox](https://github.com/somedudenamedtony/costas/issues/274) — P1, Next
