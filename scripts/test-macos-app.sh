@@ -8,7 +8,8 @@
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 dmg=$(ls "$ROOT"/artifacts/Costas-*-macos-arm64.dmg | head -1)
-tmp=$(mktemp -d)
+# /var is a link to /private/var on macOS, and Costas logs the real path.
+tmp=$(cd "$(mktemp -d)" && pwd -P)
 mnt="$tmp/mnt"
 mkdir -p "$mnt"
 cleanup() {
