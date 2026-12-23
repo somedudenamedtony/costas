@@ -2615,5 +2615,7 @@
  "The radio reports that it is switched off. Switch it on; Costas reconnects by itself.": "La radio indica que está apagada. Enciéndela; Costas se vuelve a conectar solo.",
  "the radio's port": "el puerto de la radio",
  "This Hamlib does not know the chosen radio model. Open Station setup and choose the radio again.": "Esta versión de Hamlib no conoce el modelo de radio elegido. Abre la configuración de la estación y vuelve a elegir la radio.",
- "{0} Details: {1}": "{0} Detalles: {1}"
+ "{0} Details: {1}": "{0} Detalles: {1}",
+ "New setting": "Ajuste nuevo",
+ "New settings to look at": "Ajustes nuevos por ver"
 }

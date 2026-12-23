@@ -236,12 +236,23 @@
         <TextBlock Text="{Binding ClockText}" FontSize="16" FontWeight="SemiBold" Classes="num" Margin="12,0,4,0" VerticalAlignment="Center"
                    Foreground="{Binding ClockKind, Converter={x:Static v:Converters.KindBrush}}" ToolTip.Tip="{Binding ClockTip}"
                    AutomationProperties.Name="{l:Tr 'UTC clock'}" />
-        <Button Content="☰" AutomationProperties.Name="{l:Tr 'Menu'}" Padding="10,4">
+        <Button AutomationProperties.Name="{l:Tr 'Menu'}" Padding="10,4">
+          <!-- A blue dot while Settings holds a new setting not looked at yet (NewSettings). -->
+          <Panel>
+            <TextBlock Text="☰" />
+            <Ellipse x:Name="MenuNewDot" Width="7" Height="7" Fill="{DynamicResource NewDotBrush}" HorizontalAlignment="Right" VerticalAlignment="Top"
+                     Margin="0,-1,-5,0" IsVisible="{Binding HasNewSettings}" ToolTip.Tip="{l:Tr 'New settings to look at'}" />
+          </Panel>
           <Button.Flyout>
             <MenuFlyout>
               <MenuItem Header="{l:Tr 'Mini mode'}" InputGesture="Ctrl+M" Command="{Binding OpenCommand}" CommandParameter="mini" />
               <Separator />
-              <MenuItem Header="{l:Tr 'Settings'}" Command="{Binding OpenCommand}" CommandParameter="settings" />
+              <MenuItem Header="{l:Tr 'Settings'}" Command="{Binding OpenCommand}" CommandParameter="settings">
+                <MenuItem.Icon>
+                  <Ellipse x:Name="SettingsNewDot" Width="8" Height="8" Fill="{DynamicResource NewDotBrush}" IsVisible="{Binding HasNewSettings}"
+                           ToolTip.Tip="{l:Tr 'New settings to look at'}" />
+                </MenuItem.Icon>
+              </MenuItem>
               <MenuItem Header="{l:Tr 'Station setup'}" Command="{Binding OpenCommand}" CommandParameter="setup" />
               <MenuItem Header="{l:Tr 'Radios…'}" Command="{Binding OpenCommand}" CommandParameter="radios" />
               <MenuItem Header="{l:Tr 'Diagnostics'}" Command="{Binding OpenCommand}" CommandParameter="diagnostics" />

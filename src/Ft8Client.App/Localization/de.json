@@ -2615,5 +2615,7 @@
  "The radio reports that it is switched off. Switch it on; Costas reconnects by itself.": "Das Funkgerät meldet, dass es ausgeschaltet ist. Schalten Sie es ein; Costas verbindet sich von selbst wieder.",
  "the radio's port": "den Anschluss des Funkgeräts",
  "This Hamlib does not know the chosen radio model. Open Station setup and choose the radio again.": "Diese Hamlib-Version kennt das gewählte Funkgerätemodell nicht. Öffnen Sie die Stationseinrichtung und wählen Sie das Funkgerät erneut.",
- "{0} Details: {1}": "{0} Details: {1}"
+ "{0} Details: {1}": "{0} Details: {1}",
+ "New setting": "Neue Einstellung",
+ "New settings to look at": "Neue Einstellungen ansehen"
 }

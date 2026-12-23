@@ -681,6 +681,13 @@ public sealed partial class MainViewModel : ObservableObject, IOperateCommands, 
     /// <summary>Raised when the window should ask for the operator's attention (flash in the taskbar).</summary>
     public event Action? AttentionRequested;
 
+    /// <summary>
+    /// True while Settings holds a setting new in this version that the operator has not looked at: a blue dot on the
+    /// ☰ menu and its Settings item.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool HasNewSettings { get; set; }
+
     /// <summary>Raised when a dialog should open: "settings", "setup", "diagnostics", "about", "shortcuts", "feedback", "radios", "ranking", or "mini" for mini mode.</summary>
     public event Action<string>? OpenDialog;
 
@@ -1625,6 +1632,7 @@ public sealed partial class MainViewModel : ObservableObject, IOperateCommands, 
     private void ApplySettings()
     {
         var s = _host.Settings.Current;
+        HasNewSettings = NewSettings.AnyUnseen(s);
         UpdateProfile(s);
         LogView.RefreshWavelog();
         // Another profile may be another callsign, whose log the Log view then shows (Settings' Apply leaves it on screen).

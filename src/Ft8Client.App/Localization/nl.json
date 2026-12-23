@@ -2615,5 +2615,7 @@
  "The radio reports that it is switched off. Switch it on; Costas reconnects by itself.": "De radio meldt dat hij uit staat. Zet hem aan; Costas maakt vanzelf weer verbinding.",
  "the radio's port": "de poort van de radio",
  "This Hamlib does not know the chosen radio model. Open Station setup and choose the radio again.": "Deze Hamlib kent het gekozen radiomodel niet. Open de stationsinstelling en kies de radio opnieuw.",
- "{0} Details: {1}": "{0} Details: {1}"
+ "{0} Details: {1}": "{0} Details: {1}",
+ "New setting": "Nieuwe instelling",
+ "New settings to look at": "Nieuwe instellingen om te bekijken"
 }

@@ -8,6 +8,13 @@ is on). Press **Save** to keep changes or **Cancel** to drop them.
 **Search settings**, at the top of the list, finds a setting by any word in its name or description: type *upload*
 to see every logbook upload option, or *clock* for the clock limit and correction. Click a result to go straight to
 it; a setting inside a closed logbook section opens it.
+
+**New settings** are marked with a blue dot after an update, so you can see what was added. The dot shows on the **☰**
+button and its **Settings** item, beside the page in the list, on a closed logbook section that holds one, and beside the
+setting itself (and in search results). Once you have opened the page (and the section) the dots that led you there go;
+the setting's own dot stays until you close Settings, and none of them come back after a restart. A new install starts
+with no dots: everything is new to you then. A new setting your station never shows (for example one only shown in
+developer mode) does not keep a dot on the menu.
 Radio, audio devices and the transmit test are not here: they are in **☰ › Station setup** (see
 [First-run setup](setup.md)).
 

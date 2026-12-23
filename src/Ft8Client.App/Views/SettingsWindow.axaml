@@ -74,6 +74,10 @@
     <Style Selector="TextBlock.intro.service">
       <Setter Property="Margin" Value="0,0,0,14" />
     </Style>
+    <!-- The blue dot on a setting that is new in this version, until it has been looked at (NewSettings). -->
+    <Style Selector="Ellipse.newdot">
+      <Setter Property="Fill" Value="{DynamicResource NewDotBrush}" />
+    </Style>
     <Style Selector="TextBlock.navdetail">
       <Setter Property="FontSize" Value="12" />
       <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
@@ -860,7 +864,7 @@
                     <TextBlock Classes="help" Text="{l:Tr 'costas-YYYY-MM-DD.db and settings-YYYY-MM-DD.json.'}" />
                   </StackPanel>
                 </Grid>
-                <Grid Classes="field" ColumnDefinitions="210,*" IsVisible="{Binding RestoreBackup.Available}">
+                <Grid Classes="field" ColumnDefinitions="210,*" IsVisible="{Binding RestoreBackup.Available}" v:NewSetting.Id="log-restore">
                   <TextBlock Classes="label" Text="{l:Tr 'Restore the log'}" />
                   <StackPanel Grid.Column="1" Spacing="6">
                     <StackPanel Orientation="Horizontal" Spacing="8">
