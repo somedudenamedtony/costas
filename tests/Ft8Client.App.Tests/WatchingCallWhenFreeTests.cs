@@ -24,9 +24,12 @@ public class WatchingCallWhenFreeTests
     {
         public List<(string Call, bool On)> Marks { get; } = [];
 
+        public List<string> Calls { get; } = [];
+
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
         {
             if (targetMethod?.Name == nameof(IOperateCommands.CallWhenFree)) Marks.Add(((string)args![0]!, (bool)args[1]!));
+            if (targetMethod?.Name == nameof(IOperateCommands.Call)) Calls.Add((string)args![0]!);
             return null;
         }
     }
@@ -36,11 +39,17 @@ public class WatchingCallWhenFreeTests
             new NeedResult(NeedTag.NewCall, 4), new HearsYou(HearsYouKind.None), Chance.Good, false,
             new WatchReason(WatchReasonKind.InContact, "K1ABC"));
 
-    private static (OperateViewModel Vm, Recorder Commands) Build(IReadOnlyList<RankedStation> watching, IReadOnlyList<string> marked)
+    private static RankedStation Quiet(string call) =>
+        new(new Station { Call = call, LastHeardUtc = Slot.AddMinutes(-2), LastHeardEndUtc = Slot.AddMinutes(-2), State = StationState.Quiet, LastSnr = -16 },
+            new NeedResult(NeedTag.NewCall, 4), new HearsYou(HearsYouKind.None), Chance.Good, false,
+            new WatchReason(WatchReasonKind.WentQuiet, null, Slot.AddMinutes(-2)));
+
+    private static (OperateViewModel Vm, Recorder Commands) Build(IReadOnlyList<RankedStation> watching, IReadOnlyList<string> marked,
+                                                                  bool callBusy = false)
     {
         var commands = DispatchProxy.Create<IOperateCommands, Recorder>();
         var vm = new OperateViewModel(commands, () => Slot.AddSeconds(6));
-        vm.Apply(new SessionSnapshot { Mode = Mode.Ft8, Rank = new RankResult([], watching, [], []), CallWhenFree = marked }, [], 0);
+        vm.Apply(new SessionSnapshot { Mode = Mode.Ft8, Rank = new RankResult([], watching, [], []), CallWhenFree = marked, CallBusyStations = callBusy }, [], 0);
         return (vm, (Recorder)(object)commands);
     }
 
@@ -73,5 +82,64 @@ public class WatchingCallWhenFreeTests
 
         vm.Watching.Select(w => w.Call).Should().HaveCount(OperateViewModel.MaxWatching + 1).And.Contain("K9AAA");
         vm.WatchingFolded.Should().BeFalse("a marked station is never folded away");
+    }
+
+    [Fact]
+    public void Apply_CallBusyStationsOn_BusyRowOffersCallBesideCallWhenFree()
+    {
+        var (vm, _) = Build([Busy("ZL2RPA")], [], callBusy: true);
+
+        var row = vm.Watching.Single();
+        row.ShowCall.Should().BeTrue();
+        row.CallText.Should().Be("Call");
+        row.CallTip.Should().Be("Call ZL2RPA now, without waiting for its contact to end.");
+        row.CallWhenFreeText.Should().Be("Call when free", "Call when free stays for those who would rather wait");
+    }
+
+    [Fact]
+    public void Apply_CallBusyStationsOn_QuietRowOffersCall()
+    {
+        var (vm, _) = Build([Quiet("ZL2RPA")], [], callBusy: true);
+
+        vm.Watching.Single().ShowCall.Should().BeTrue();
+        vm.Watching.Single().Reason.Should().StartWith("Went quiet");
+    }
+
+    [Fact]
+    public void Apply_CallBusyStationsOff_RowOffersOnlyCallWhenFree()
+    {
+        var (vm, _) = Build([Busy("ZL2RPA"), Quiet("JA1XYZ")], [], callBusy: false);
+
+        vm.Watching.Should().OnlyContain(w => !w.ShowCall);
+    }
+
+    [Fact]
+    public void Apply_CallBusyStationsOnAndMarked_OffersCallAndCancel()
+    {
+        var (vm, _) = Build([Busy("ZL2RPA")], ["ZL2RPA"], callBusy: true);
+
+        vm.Watching.Single().ShowCall.Should().BeTrue();
+        vm.Watching.Single().CallWhenFreeText.Should().Be("Cancel");
+    }
+
+    [Fact]
+    public void CallWatched_Row_CallsItAndLeavesItsMarkAlone()
+    {
+        var (vm, commands) = Build([Busy("ZL2RPA")], [], callBusy: true);
+
+        vm.CallWatchedCommand.Execute(vm.Watching[0]);
+
+        commands.Calls.Should().Equal("ZL2RPA");
+        commands.Marks.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void CallWatched_NoRow_CallsNobody()
+    {
+        var (vm, commands) = Build([Busy("ZL2RPA")], [], callBusy: true);
+
+        vm.CallWatchedCommand.Execute(null);
+
+        commands.Calls.Should().BeEmpty();
     }
 }

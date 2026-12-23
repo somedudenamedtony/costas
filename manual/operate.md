@@ -150,7 +150,8 @@ buttons, what it is doing now: *Calling CQ, 3 slots*,
 *In a contact with EA5HVK*, *Went quiet 7 minutes ago*. The buttons follow what you can do:
 
 - **Call** (or **Answer**) when it can be called now. It also shows on a station that has been quiet longer than 5
-  minutes, so you can try a call anyway.
+  minutes, so you can try a call anyway, and, beside **Call when free**, on a busy or briefly quiet station, so you
+  can call it straight away (see [Calling a busy station](contacts.md#calling-a-busy-station)).
 - **Call when free** while it is busy or only briefly quiet, the same as on a Watching row (see
   [Call when free](#call-when-free)). Click it again each time you want another try: nothing is called again on its own.
 - The filled pin beside those buttons unpins it, and it goes back to the list it belongs in.
@@ -291,10 +292,9 @@ It has the same columns as Next in line, lined up under them (including the ambe
 - **Why** says whether your contact with them on this band and mode is confirmed: ***Not confirmed*** or *Confirmed*.
   Stations not confirmed are listed first, as working them again is the usual reason to call.
 - **Doing now** says why they cannot be called right now instead, in grey: *In a contact with EA5HVK*, *Went quiet
-  2 minutes ago* (counting up, like Last heard). The **Call** button still works, so you can call a station that went quiet or is finishing a
-  contact. A station *in a contact* with someone else is not called: the contact card says *In another contact* and
-  why (see [Making contacts](contacts.md)), unless you turned on **Keep calling a station that is working someone
-  else** in Settings › Contacts.
+  2 minutes ago* (counting up, like Last heard). The **Call** button still works, so you can call a station that went
+  quiet, is finishing a contact, or is in a contact with someone else (see
+  [Calling a busy station](contacts.md#calling-a-busy-station)).
 
 **Last worked** shows when and on which band you last worked them: *Today · 20 m*, *Yesterday · 40 m*,
 *2026-10-03 · 20 m*. Hover for the number of contacts, the exact time, the mode and whether it is confirmed.
@@ -322,7 +322,9 @@ Stations you have already worked on this band are not in Watching; they are in [
 
 ### Call when free
 
-Each Watching row has a **Call when free** button. Click it on a station you want, and Costas calls that station
+Each Watching row has a **Call when free** button, and beside it a **Call** button to call the station straight away,
+without waiting for its contact to end (see [Calling a busy station](contacts.md#calling-a-busy-station); you can turn
+that **Call** off in Settings › Contacts). Click **Call when free** on a station you want, and Costas calls that station
 for you as soon as its current contact is over. The row then reads *· calling when free* and the button changes to
 **Cancel**.
 

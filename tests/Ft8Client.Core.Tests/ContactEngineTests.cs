@@ -255,7 +255,7 @@ public class ContactEngineTests
     [Fact]
     public void CallStation_DxBusyWithAnother_EndsAtOnceAndSendsNothing()
     {
-        var s = new Sim();
+        var s = new Sim(new ContactSettings { CallBusyStations = false });
         s.E.CallStation("ZL2RPA", "RF70", -19, SlotParity.Odd, 1500, Sim.T0, busyWith: "K1ABC");
 
         s.E.InContact.Should().BeFalse();
@@ -264,6 +264,151 @@ public class ContactEngineTests
         s.E.View.StatusText.Should().Be("ZL2RPA is in a contact with K1ABC. Not calling.");
         s.Steps(4);
         s.Sent.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void ContactSettings_Default_LetsTheOperatorCallBusyStations() =>
+        new ContactSettings().CallBusyStations.Should().BeTrue();
+
+    [Fact]
+    public void CallStation_DxBusyByDefault_CallsAnyway()
+    {
+        var s = new Sim();
+        s.E.CallStation("ZL2RPA", "RF70", -19, SlotParity.Odd, 1500, Sim.T0, busyWith: "K1ABC");
+
+        s.E.InContact.Should().BeTrue();
+        s.Step().Should().Be("ZL2RPA W7LIT DN40");
+    }
+
+    [Theory]
+    [InlineData("K1ABC ZL2RPA R-10")]
+    [InlineData("K1ABC ZL2RPA -10")]
+    [InlineData("K1ABC ZL2RPA RR73")]
+    [InlineData("K1ABC ZL2RPA 73")]
+    public void FlowA_TailEndedDxFinishesItsContact_KeepsCalling(string heard)
+    {
+        var s = new Sim();
+        s.E.CallStation("ZL2RPA", "RF70", -19, SlotParity.Odd, 1500, Sim.T0, busyWith: "K1ABC");
+        s.Step().Should().Be("ZL2RPA W7LIT DN40");
+        s.Step(heard);
+
+        s.E.InContact.Should().BeTrue();
+        s.Step().Should().Be("ZL2RPA W7LIT DN40");
+    }
+
+    [Fact]
+    public void FlowA_TailEndedDxAnswersMeAfterItsContact_CompletesAndLogs()
+    {
+        var s = new Sim();
+        s.E.CallStation("ZL2RPA", "RF70", -19, SlotParity.Odd, 1500, Sim.T0, busyWith: "k1abc");
+        s.Step().Should().Be("ZL2RPA W7LIT DN40");
+        s.Step("K1ABC ZL2RPA RR73");
+        s.Step().Should().Be("ZL2RPA W7LIT DN40");
+        s.Step("W7LIT ZL2RPA -12");
+        s.Step().Should().Be("ZL2RPA W7LIT R-19");
+        s.Step("W7LIT ZL2RPA RR73");
+
+        s.Logs.Should().ContainSingle().Which.Call.Should().Be("ZL2RPA");
+    }
+
+    [Fact]
+    public void FlowA_TailEndedDxPicksSomeoneElse_StopsCalling()
+    {
+        var s = new Sim();
+        s.E.CallStation("ZL2RPA", "RF70", -19, SlotParity.Odd, 1500, Sim.T0, busyWith: "K1ABC");
+        s.Step().Should().Be("ZL2RPA W7LIT DN40");
+        s.Step("K1ABC ZL2RPA RR73");
+        s.Step().Should().Be("ZL2RPA W7LIT DN40");
+        s.Step("W9XYZ ZL2RPA -08");
+
+        s.E.InContact.Should().BeFalse();
+        s.E.View!.Outcome.Should().Be(ContactOutcome.AnsweredOther);
+        s.E.View.StatusText.Should().Be("ZL2RPA answered W9XYZ instead. Stopped calling.");
+        s.Steps(4);
+        s.Sent.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public void FlowA_TailEndedDxRepliesToPartnerAndAnotherInOneSlot_StopsForTheOther()
+    {
+        var s = new Sim();
+        s.E.CallStation("ZL2RPA", "RF70", -19, SlotParity.Odd, 1500, Sim.T0, busyWith: "K1ABC");
+        s.Step().Should().Be("ZL2RPA W7LIT DN40");
+        s.Step("K1ABC ZL2RPA R-10", "W9XYZ ZL2RPA -08");
+
+        s.E.InContact.Should().BeFalse();
+        s.E.View!.Outcome.Should().Be(ContactOutcome.AnsweredOther);
+        s.E.View.StatusText.Should().Be("ZL2RPA answered W9XYZ instead. Stopped calling.");
+    }
+
+    [Fact]
+    public void FlowA_TailEndedDxPicksSomeoneElseWithKeepCalling_KeepsCalling()
+    {
+        var s = new Sim(new ContactSettings { KeepCallingWhenBusy = true });
+        s.E.CallStation("ZL2RPA", "RF70", -19, SlotParity.Odd, 1500, Sim.T0, busyWith: "K1ABC");
+        s.Step().Should().Be("ZL2RPA W7LIT DN40");
+        s.Step("W9XYZ ZL2RPA -08");
+
+        s.E.InContact.Should().BeTrue();
+        s.Step().Should().Be("ZL2RPA W7LIT DN40");
+    }
+
+    [Fact]
+    public void FlowA_TailEndedDxKeepsWorkingItsPartner_EndsAtRetryLimit()
+    {
+        var s = new Sim(new ContactSettings { RetryLimit = 2 });
+        s.E.CallStation("ZL2RPA", "RF70", -19, SlotParity.Odd, 1500, Sim.T0, busyWith: "K1ABC");
+        for (var i = 0; i < 5; i++)
+        {
+            s.Step();
+            s.Step("K1ABC ZL2RPA R-10");
+        }
+
+        s.E.InContact.Should().BeFalse();
+        s.E.View!.Outcome.Should().Be(ContactOutcome.NoReply);
+    }
+
+    [Fact]
+    public void CallStation_DxBusyCalledByCostasItself_EndsAtOnceAndSendsNothing()
+    {
+        // Auto-call and Call when free never call a busy station: the override is for the operator's own Call only.
+        var s = new Sim();
+        s.E.CallStation("ZL2RPA", "RF70", -19, SlotParity.Odd, 1500, Sim.T0, busyWith: "K1ABC", byOperator: false);
+
+        s.E.InContact.Should().BeFalse();
+        s.E.View!.Outcome.Should().Be(ContactOutcome.AnsweredOther);
+        s.E.View.StatusText.Should().Be("ZL2RPA is in a contact with K1ABC. Not calling.");
+        s.Steps(4);
+        s.Sent.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void FlowA_CallNotBusyThenDxAnswersSomeoneElse_StillStops()
+    {
+        // The override only covers the contact the station was in when called: a free station that picks another
+        // caller still ends the call, as before.
+        var s = new Sim();
+        s.E.CallStation("ZL2RPA", "RF70", -19, SlotParity.Odd, 1500, Sim.T0);
+        s.Step().Should().Be("ZL2RPA W7LIT DN40");
+        s.Step("K1ABC ZL2RPA -10");
+
+        s.E.InContact.Should().BeFalse();
+        s.E.View!.Outcome.Should().Be(ContactOutcome.AnsweredOther);
+    }
+
+    [Fact]
+    public void FlowA_TailEndedThenOperatorCallsAnotherFreeStation_PartnerIsForgotten()
+    {
+        var s = new Sim();
+        s.E.CallStation("ZL2RPA", "RF70", -19, SlotParity.Odd, 1500, Sim.T0, busyWith: "K1ABC");
+        s.Step().Should().Be("ZL2RPA W7LIT DN40");
+        s.Step();
+        s.E.CallStation("JA1XYZ", "PM95", -15, SlotParity.Odd, 1200, s.Start(s.Slot));
+        s.Step().Should().Be("JA1XYZ W7LIT DN40");
+        s.Step("K1ABC JA1XYZ -05");
+
+        s.E.InContact.Should().BeFalse();
+        s.E.View!.Outcome.Should().Be(ContactOutcome.AnsweredOther);
     }
 
     [Fact]

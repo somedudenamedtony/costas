@@ -212,8 +212,8 @@ The phone's **Operate** tab is a set of tiles built for a small screen rather th
   Tap it for the Signal tab.
 - **Band now**: stations heard, countries, calling CQ, you need, and contacts logged this session. Tap it for the Stations tab.
 - **Pinned**: the stations you [pinned](operate.md#pinned), in the order you pinned them, whatever they are doing. Each
-  row has **Call**, or **Call when free** while the station is busy (tap again to cancel), and the filled pin that unpins
-  it. The tile shows only while something is pinned.
+  row has **Call**, or **Call when free** while the station is busy (tap again to cancel) with **Call** beside it to call
+  it straight away ([Calling a busy station](contacts.md#calling-a-busy-station)), and the filled pin that unpins it. The tile shows only while something is pinned.
 - **Next in line**: a compact table with each station's signal, why you need it, how many others are calling it, a pin,
   and **Call**. Tap the pin to move the station into Pinned; pinning never transmits. Tap **Best first** to sort by
   signal or by call instead; the phone remembers your choice.
@@ -226,7 +226,7 @@ On the other tabs the slot countdown bar sits under the top bar instead (red whi
 | Tab | What it shows |
 |---|---|
 | **Operate** | The tiles above. In PSK and RTTY the macro keys take the place of Resend and Call CQ, and the last lines of the conversation show in the contact tile ([PSK and RTTY](keyboard-modes.md#away-from-the-desk)) |
-| **Stations** | The band summary (stations heard, countries, calling CQ and you need), **Repeats** (stations already in your log on this band and mode) and **Watching** (needed, but not callable right now, and why, with [Call when free](operate.md#call-when-free)). Every row has a pin |
+| **Stations** | The band summary (stations heard, countries, calling CQ and you need), **Repeats** (stations already in your log on this band and mode) and **Watching** (needed, but not callable right now, and why, with **Call** to call it anyway and [Call when free](operate.md#call-when-free)). Every row has a pin |
 | **Decodes** | Band activity, newest first, under a heading for each slot. Messages to you are highlighted, CQs are blue, your own transmissions are grey, and a station you need carries its tag (*New country*). The chips at the top show **All**, **CQ**, **To or from me** or **New for me**, as on the desk, each with its count; the phone remembers your choice. In FT8 and FT4 a CQ line has its own **Call** button |
 | **Signal** | Who hears you, from PSK Reporter: how many stations and countries in the last 15 minutes, the farthest and best reports, the latest reports, and the last hour of distinct receivers in five-minute intervals (the final interval is incomplete) |
 | **Log** | The contacts you made this session |

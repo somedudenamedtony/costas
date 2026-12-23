@@ -14,4 +14,5 @@ namespace Ft8Client.App.Remote;
 /// <param name="Need">Need tag.</param>
 /// <param name="Reason">Why it cannot be called now.</param>
 /// <param name="CallWhenFree">True when it is marked to be called once its current contact is over (Call when free).</param>
-public sealed record RemoteWatch(string Call, string Where, string Need, string Reason, bool CallWhenFree = false);
+/// <param name="Button">The Call button's text ("Call" or "Answer") when it can be called anyway (issue #342), else empty.</param>
+public sealed record RemoteWatch(string Call, string Where, string Need, string Reason, bool CallWhenFree = false, string Button = "");

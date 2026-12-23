@@ -966,6 +966,10 @@
                         <Button Classes="pin" Command="{Binding $parent[UserControl].((vm:OperateViewModel)DataContext).PinCommand}" CommandParameter="{Binding Call}"
                                     ToolTip.Tip="{Binding Call, StringFormat={l:Tr 'Pin {0} at the top of the list, so it stays in one place while it is busy or quiet. Pinning never transmits.'}}"
                                     AutomationProperties.Name="{Binding Call, StringFormat={l:Tr 'Pin {0}'}}"><Path /></Button>
+                        <!-- Call anyway (issue #342, on by default): get my call in while it finishes a contact or after it went quiet. -->
+                        <Button Content="{Binding CallText}" IsVisible="{Binding ShowCall}" VerticalAlignment="Center"
+                                Command="{Binding $parent[UserControl].((vm:OperateViewModel)DataContext).CallWatchedCommand}" CommandParameter="{Binding}"
+                                ToolTip.Tip="{Binding CallTip}" AutomationProperties.Name="{Binding Call, StringFormat={l:Tr 'Call or answer {0}'}}" />
                         <Button Content="{Binding CallWhenFreeText}" VerticalAlignment="Center" MinWidth="112" HorizontalContentAlignment="Center"
                                 Command="{Binding $parent[UserControl].((vm:OperateViewModel)DataContext).ToggleCallWhenFreeCommand}" CommandParameter="{Binding}"
                                 ToolTip.Tip="{Binding CallWhenFreeTip}" AutomationProperties.Name="{Binding CallWhenFreeTip}" />

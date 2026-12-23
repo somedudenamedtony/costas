@@ -191,6 +191,12 @@ public sealed record SessionSnapshot
     /// </summary>
     public IReadOnlyList<string> FollowedQuiet { get; init; } = [];
 
+    /// <summary>
+    /// True when the operator may call a station that is busy or has gone quiet (Settings › Contacts › Station is busy,
+    /// issue #342): Watching and Pinned rows then show Call beside Call when free.
+    /// </summary>
+    public bool CallBusyStations { get; init; }
+
     /// <summary>True while Auto-call is calling down Next in line.</summary>
     public bool AutoCall { get; init; }
 

@@ -53,8 +53,10 @@ public class OperateFollowTests
             new WatchReason(WatchReasonKind.WentQuiet, null, Slot.AddMinutes(-9)));
 
     private static SessionSnapshot Snap(IReadOnlyList<RankedStation> following, IReadOnlyList<string>? marked = null,
-                                        IReadOnlyList<string>? quiet = null, IReadOnlyDictionary<string, Pileup>? piles = null) => new()
+                                        IReadOnlyList<string>? quiet = null, IReadOnlyDictionary<string, Pileup>? piles = null,
+                                        bool callBusy = false) => new()
     {
+        CallBusyStations = callBusy,
         Mode = Mode.Ft8,
         Band = "20m",
         LastDecodedSlot = Slot,
@@ -119,6 +121,31 @@ public class OperateFollowTests
         row.ShowCall.Should().BeFalse();
         row.CallWhenFreeText.Should().Be("Call when free");
         row.Status.Should().Be("In a contact with K1ABC");
+    }
+
+    [Fact]
+    public void Apply_FollowedBusyStationWithCallBusyStations_OffersCallAndCallWhenFree()
+    {
+        var (vm, commands) = Vm();
+        vm.Apply(Snap([Busy("ZL2RPA", "K1ABC")], callBusy: true), [], 0);
+
+        var row = vm.Following.Single();
+        row.ShowCall.Should().BeTrue();
+        row.CanMarkFree.Should().BeTrue();
+        row.CallText.Should().Be("Call");
+        vm.CallFollowedCommand.Execute(row);
+        commands.Calls.Should().Equal("Call(ZL2RPA)");
+    }
+
+    [Fact]
+    public void Apply_FollowedCqCallerWithCallBusyStations_OffersCallOnly()
+    {
+        var (vm, _) = Vm();
+        vm.Apply(Snap([Cq("EA8XX")], callBusy: true), [], 0);
+
+        var row = vm.Following.Single();
+        row.ShowCall.Should().BeTrue();
+        row.CanMarkFree.Should().BeFalse();
     }
 
     [Fact]

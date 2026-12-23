@@ -119,6 +119,28 @@ public class DatabaseAndSettingsTests
     }
 
     [Fact]
+    public void SettingsStore_SavedBeforeCallBusyStations_TurnsItOn()
+    {
+        new AppSettings().Operating.CallBusyStations.Should().BeTrue();
+        var path = Path.Combine(Directory.CreateTempSubdirectory("ft8set").FullName, "settings.json");
+        File.WriteAllText(path, """{ "schemaVersion": 4, "operating": { "band": "20m", "keepCallingWhenBusy": false } }""");
+
+        new SettingsStore(path).Load().Operating.CallBusyStations.Should().BeTrue("existing installs get the new default (issue #342)");
+    }
+
+    [Fact]
+    public void SettingsStore_CallBusyStationsTurnedOff_StaysOff()
+    {
+        var path = Path.Combine(Directory.CreateTempSubdirectory("ft8set").FullName, "settings.json");
+        var store = new SettingsStore(path);
+        var s = new AppSettings();
+        s.Operating.CallBusyStations = false;
+        store.Save(s);
+
+        store.Load().Operating.CallBusyStations.Should().BeFalse();
+    }
+
+    [Fact]
     public void SettingsStore_SchemaZero_MigratesCallAndDropsSecrets()
     {
         var path = Path.Combine(Directory.CreateTempSubdirectory("ft8set").FullName, "settings.json");

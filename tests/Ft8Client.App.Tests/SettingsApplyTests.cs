@@ -40,6 +40,23 @@ public class SettingsApplyTests
     });
 
     [Fact]
+    public Task Apply_CallBusyStationsUnticked_SavedAndReachesTheSession() => WithSettings((host, vm, _) =>
+    {
+        vm.CallBusyStations.Should().BeTrue("it is on by default (issue #342)");
+        vm.CallBusyStations = false;
+        vm.ApplyCommand.Execute(null);
+
+        vm.Message.Should().BeEmpty();
+        host.Settings.Current.Operating.CallBusyStations.Should().BeFalse();
+        host.Session.Snapshot.CallBusyStations.Should().BeFalse();
+
+        vm.CallBusyStations = true;
+        vm.ApplyCommand.Execute(null);
+        host.Settings.Current.Operating.CallBusyStations.Should().BeTrue();
+        host.Session.Snapshot.CallBusyStations.Should().BeTrue();
+    });
+
+    [Fact]
     public Task Apply_InvalidCallsign_RefusedAndNothingApplied() => WithSettings((host, vm, closed) =>
     {
         vm.Callsign = "NOT A CALL";
