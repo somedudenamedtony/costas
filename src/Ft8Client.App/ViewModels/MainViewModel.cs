@@ -861,7 +861,7 @@ public sealed partial class MainViewModel : ObservableObject, IOperateCommands, 
             FollowBand(_host.Session.Config.Band);
             return;
         }
-        _ = _host.SetBandAsync(band, mode);
+        _ = _host.SetBandAsync(band, mode, "menu");
     }
 
     // The band menu shows the band the session is on, whoever changed it (the operator turning the radio's band knob too).
@@ -895,7 +895,7 @@ public sealed partial class MainViewModel : ObservableObject, IOperateCommands, 
         RefreshBands(mode);
         var band = SelectedBand?.Replace(" ", string.Empty, StringComparison.Ordinal) ?? "20m";
         if (_host.Frequencies.Find(band, mode) is null) band = _host.Frequencies.Bands(mode).FirstOrDefault() ?? band;
-        _ = _host.SetBandAsync(band, mode);
+        _ = _host.SetBandAsync(band, mode, "mode");
         _updatingBand = true;
         SelectedBand = BandPlan.Display(band);
         _updatingBand = false;
@@ -938,7 +938,7 @@ public sealed partial class MainViewModel : ObservableObject, IOperateCommands, 
     void IWsprCommands.LeaveWspr(string band, Mode mode)
     {
         _host.Session.StopBeacon(Loc.T("Beacon stopped: you changed band or mode."));
-        _ = _host.SetBandAsync(band, mode);
+        _ = _host.SetBandAsync(band, mode, "wspr");
     }
 
     private LoggedContact? _lastLogged;
@@ -1185,7 +1185,7 @@ public sealed partial class MainViewModel : ObservableObject, IOperateCommands, 
             RefreshBands(mode);
             _updatingBand = false;
         }
-        _ = _host.SetBandAsync(band, mode);
+        _ = _host.SetBandAsync(band, mode, usage == "hunt_go" ? "hunt" : "cluster");
         _host.Usage.Count(usage);
         return true;
     }

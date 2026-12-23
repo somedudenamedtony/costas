@@ -9,6 +9,7 @@ using System.Globalization;
 using Ft8Client.Data.Settings;
 using Ft8Client.Core;
 using Ft8Client.Core.Contacts;
+using Ft8Client.Core.Keyboard;
 using Ft8Client.Core.Logbook;
 using Ft8Client.App.Engine;
 
@@ -93,6 +94,19 @@ public static class UsageEvents
         ["mode"] = mode,
     };
 
+    /// <summary>
+    /// A band change and where it came from (<paramref name="via"/>): <c>menu</c>, <c>mode</c> (the mode list moved the
+    /// band), <c>radio</c> (the operator turned the radio's own dial), <c>remote</c>, <c>cluster</c>, <c>hunt</c>,
+    /// <c>wspr</c> (leaving WSPR) or <c>wspr_hop</c> (the beacon's band hopping). Lets a band insight be tied to the
+    /// change it led to, without saying which station or frequency.
+    /// </summary>
+    public static Dictionary<string, object> BandChanged(string band, string mode, string via)
+    {
+        var p = BandMode(band, mode);
+        p["via"] = via;
+        return p;
+    }
+
     /// <summary>How long a run lasted, as a range such as "30-60m".</summary>
     public static string RunLength(TimeSpan t) => t.TotalMinutes switch
     {
@@ -139,6 +153,21 @@ public static class UsageEvents
         ["band"] = SafeBand(band),
         ["mode"] = ModeInfo.Name(mode),
         ["source"] = source.ToString().ToLowerInvariant(),
+    };
+
+    /// <summary>How a PSK or RTTY contact ended: workflow and outcome only, never the station, its text or the frequency.</summary>
+    public static Dictionary<string, object> KeyboardContactEnded(string band, Mode mode, KeyboardContactEnd end) => new()
+    {
+        ["band"] = SafeBand(band),
+        ["mode"] = ModeInfo.Name(mode),
+        ["flow"] = end.TailEnder ? "tail_ender" : end.Flow == ContactFlow.AnswerCq ? "answer_cq" : "called_cq",
+        ["outcome"] = end.Replaced ? "replaced" : end.Outcome switch
+        {
+            ContactOutcome.Logged => "logged",
+            ContactOutcome.Watchdog => "watchdog",
+            _ => "abandoned",
+        },
+        ["sent"] = end.Sent,
     };
 
     /// <summary>Terminal exchange outcome; "logged" means the engine requested a log write, not database persistence.</summary>

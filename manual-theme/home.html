@@ -110,10 +110,11 @@
   <div class="wrap">
     <h2>Also in the box</h2>
     <dl class="also__list">
-      <div><dt>Logging</dt><dd>A local log with ADIF import and export, sent to QRZ, LoTW (through TQSL) and eQSL as you
-        go, with confirmations synced back.</dd></div>
+      <div><dt>Logging</dt><dd>A local log with ADIF import and export, sent to QRZ, LoTW (through TQSL), eQSL, Club Log
+        and Wavelog/Cloudlog as you go, with confirmations synced back. A copy is kept every day, and Restore puts one
+        back.</dd></div>
       <div><dt>Awards</dt><dd>DXCC, WAS, WAZ and VUCC progress from your own log, and the hours each needed country is
-        usually heard.</dd></div>
+        usually heard, set against the hours you were listening.</dd></div>
       <div><dt>Hunt list</dt><dd>Countries, calls, states or grids you are after, with an alert when one shows up on any
         band. Alerts never transmit.</dd></div>
       <div><dt>Transmit level</dt><dd>Audio level sets itself per band from your radio's ALC, with live power, ALC and SWR
@@ -136,7 +137,8 @@
       <p>Everything is in the installer, including the <code>jt9</code> decoder and Hamlib. You do not need WSJT-X.
         Costas installs for your user only and updates itself.</p>
       <p class="download__src">Costas is free and open source under the GNU GPL v3. Every line is on
-        <a href="{{ config.repo_url }}">GitHub</a>, and each release is built there from that source.</p>
+        <a href="{{ config.repo_url }}">GitHub</a>, and each release is built there from that source, with a list of
+        every library inside it.</p>
       <p class="download__note">Windows may say it protected your PC: choose <b>More info</b>, then <b>Run anyway</b>.
         <a href="{{ 'install/' | url }}">Why, and how to check the download</a>.</p>
     </div>
@@ -155,8 +157,9 @@
         and Mint, or a <a data-linux href="{{ releases }}">.tar.gz</a>; those you update by hand. See
         <a href="{{ 'install/#linux' | url }}">Install</a> for what to set up first.</p>
       <p class="download__after">Costas is young. FT8 and FT4 are in daily use at the author's station on one radio
-        (a Yaesu FT-710); other radios, PSK and RTTY have had far less time on the air, so watch
-        your first contacts.</p>
+        (a Yaesu FT-710), and users report it working with an Icom IC-7300, a FlexRadio FLEX-8600 and a Yaesu FTDX10
+        (<a href="{{ 'setup/#radios-people-use-with-costas' | url }}">the list</a>). Other radios, PSK and RTTY have had
+        less time on the air, so watch your first contacts.</p>
       <p class="download__after">Then follow the <a href="{{ 'setup/' | url }}">six-step setup</a>: station, radio,
         audio, a transmit test, clock and QRZ. Use low power or a dummy load for your first transmissions.</p>
     </div>

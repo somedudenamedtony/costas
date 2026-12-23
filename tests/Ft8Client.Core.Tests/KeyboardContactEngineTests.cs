@@ -390,4 +390,103 @@ public class KeyboardContactEngineTests
 
         _e.NextMacro.Should().Be(Macro.CqKey);
     }
+
+    private List<KeyboardContactEnd> Ends()
+    {
+        var ends = new List<KeyboardContactEnd>();
+        _e.Ended += ends.Add;
+        return ends;
+    }
+
+    [Fact]
+    public void Ended_CalledCqContactLogged_OnceAsLoggedAndSent()
+    {
+        var ends = Ends();
+        _e.Sent(Macro.CqKey, "CQ CQ DE W7LIT K", At(0));
+        _e.Heard("W7LIT DE EA8TL EA8TL KN", "EA8TL", 1180, At(20));
+        _e.Sent(Macro.ExchangeKey, "EA8TL DE W7LIT UR 599 599", At(40));
+        _e.Heard("R R W7LIT DE EA8TL UR 579 579 KN", "EA8TL", 1180, At(70));
+
+        _e.Sent(Macro.SignOffKey, "TNX 73 EA8TL DE W7LIT SK", At(90));
+        _e.LogNow(At(95));
+
+        ends.Should().Equal(new KeyboardContactEnd(ContactFlow.CalledCq, false, ContactOutcome.Logged, true, false));
+    }
+
+    [Fact]
+    public void Ended_AnsweredAndAbandonedBeforeSending_AbandonedNotSent()
+    {
+        var ends = Ends();
+        _e.Answer("DK3RT", null, 915, "CQ DE DK3RT K", At(0));
+
+        _e.Abandon();
+        _e.Abandon();
+
+        ends.Should().Equal(new KeyboardContactEnd(ContactFlow.AnswerCq, false, ContactOutcome.Abandoned, false, false));
+    }
+
+    [Fact]
+    public void Ended_WatchdogThenLogNow_ReportedOnceAsWatchdog()
+    {
+        var ends = Ends();
+        _e.Answer("DK3RT", null, 915, null, At(0));
+        _e.Sent(Macro.AnswerKey, "DK3RT DE W7LIT K", At(10));
+
+        _e.Watchdog();
+        _e.LogNow(At(20));
+
+        _logged.Should().ContainSingle("Log now still logs it");
+        ends.Should().Equal(new KeyboardContactEnd(ContactFlow.AnswerCq, false, ContactOutcome.Watchdog, true, false));
+    }
+
+    [Fact]
+    public void Ended_AnsweringAnotherStationMidContact_FirstReportedAsReplaced()
+    {
+        var ends = Ends();
+        _e.Answer("DK3RT", null, 915, null, At(0));
+        _e.Sent(Macro.AnswerKey, "DK3RT DE W7LIT K", At(10));
+
+        _e.Answer("PY2ZZ", null, 1400, null, At(30));
+
+        ends.Should().Equal(new KeyboardContactEnd(ContactFlow.AnswerCq, false, ContactOutcome.Abandoned, true, true));
+        _e.Partner.Should().Be("PY2ZZ");
+    }
+
+    [Fact]
+    public void Ended_CqSentMidContact_ReportedAsReplaced()
+    {
+        var ends = Ends();
+        _e.Answer("DK3RT", null, 915, null, At(0));
+
+        _e.Sent(Macro.CqKey, "CQ CQ DE W7LIT K", At(20));
+
+        ends.Should().Equal(new KeyboardContactEnd(ContactFlow.AnswerCq, false, ContactOutcome.Abandoned, false, true));
+    }
+
+    [Fact]
+    public void Ended_TailEnderAfterALoggedContact_FlaggedAsTailEnder()
+    {
+        _e.Answer("DK3RT", null, 915, null, At(0));
+        _e.Sent(Macro.AnswerKey, "DK3RT DE W7LIT K", At(10));
+        _e.LogNow(At(20));
+        var ends = Ends();
+
+        _e.Heard("W7LIT DE PY2ZZ PY2ZZ K", "PY2ZZ", 1400, At(40));
+        _e.Abandon();
+
+        ends.Should().Equal(new KeyboardContactEnd(ContactFlow.CalledCq, true, ContactOutcome.Abandoned, false, false));
+    }
+
+    [Fact]
+    public void Ended_NoContact_NothingReported()
+    {
+        var ends = Ends();
+
+        _e.Abandon();
+        _e.Watchdog();
+        _e.Sent(Macro.CqKey, "CQ DE W7LIT K", At(0));
+        _e.LogNow(At(5));
+
+        ends.Should().BeEmpty();
+    }
 }

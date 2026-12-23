@@ -27,7 +27,8 @@ log, whether the station is free to call, and whether it can hear you.
 - **Hunt list, DXpeditions and awards**: alerts for what you are after, the DX operations on the air, and DXCC, WAS,
   WAZ and VUCC progress.
 - **Logging**: a local log with ADIF import and export, uploaded as you go to QRZ, LoTW, eQSL, Club Log and
-  Wavelog/Cloudlog, with confirmations synced back.
+  Wavelog/Cloudlog, with confirmations synced back, a status light for each, and a daily copy of the log you can
+  restore from Settings.
 - **Works with your other tools**: WSJT-X UDP (GridTracker, JTAlert, loggers), DXLab Suite (Commander and
   SpotCollector), Reverse Beacon Network spots, and radio control through Hamlib, FLRig or FlexRadio SmartSDR.
 - **Operate from a phone or tablet** on your home network, or away from home through Tailscale.

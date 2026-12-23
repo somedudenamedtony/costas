@@ -54,6 +54,24 @@ starts, so open it, or save a bundle, while the problem is happening.
 Costas has no radio configured, so it receives nothing and refuses to transmit. Click **Station setup** in the
 banner and go through the [Radio step](setup.md#2-radio-cat-and-ptt).
 
+### "Radio not connected" with a reason
+
+When the radio is set up but does not answer, the banner says what most likely went wrong and what to do next, then
+Hamlib's own words after **Details:** (hover over the banner to read all of it). Costas keeps trying in the background,
+so once the cause is fixed the banner goes away by itself.
+
+| The banner starts with | What to do |
+| --- | --- |
+| *COM3 is not on this computer now* | The radio's USB cable is unplugged, the radio is off, or Windows gave it another number. Plug it in and switch it on; if the number changed, choose the port again in Station setup |
+| *Costas could not open COM3. Another program may have it open* | Only one program can use a serial port at a time. Close WSJT-X, JTDX, Flrig, OmniRig, a logger's radio control or the radio maker's software, or let Costas [share the radio](settings.md#share-the-radio) with them instead |
+| *Costas is not allowed to open /dev/ttyUSB0* | On Linux, add yourself to the `dialout` group: `sudo usermod -aG dialout $USER`, then log out and back in |
+| *The radio did not answer* | The port opened but the radio said nothing. Check that it is on, that the model in Station setup is right, and that the radio's CAT baud rate matches. On Icom radios also check the CI-V address and that CI-V USB Echo Back is off |
+| *The radio reports that it is switched off* | Switch it on; Costas reconnects by itself |
+| *Hamlib refused a setting in the Hamlib settings box* | Open Station setup and correct or clear the Hamlib settings box (for example `civaddr=0x94`) |
+| *This Hamlib does not know the chosen radio model* | Choose the radio again in Station setup |
+| *rigctld (Hamlib) could not be started* | Reinstall Costas, and check that antivirus or Windows security is not blocking `rigctld.exe` |
+| *Nothing answered at the radio's network address* | For Flrig, SmartSDR or another rigctld, start that program first, then check the address and port in Station setup |
+
 ### The radio was switched off while Costas was open
 
 Many radios (the FT-710, FT-991A, IC-7300 and others) take their USB audio and serial port with them when they are
@@ -260,6 +278,24 @@ login and save (or test it) rather than waiting for a retry.
 | *eQSL said "Error: No such Callsign found"* | eQSL has no account for that username. Use the callsign your eQSL account is under |
 | A message about QTH or multiple accounts | Copy the **QTH nickname** exactly from your eQSL account. It is needed when one callsign has several locations |
 | *eQSL: 0 inbox cards* | The login worked and your eQSL inbox is empty |
+
+## LoTW
+
+The **LoTW** light in the top bar shows once [LoTW downloads](settings.md#lotw) are on or a TQSL upload has run. Click
+the lights to read what the last download or upload said. Red means something on your side needs fixing before it can
+work; amber means LoTW could not be reached or was slow, and Costas tries again by itself.
+
+| The LoTW light says | What to do |
+| --- | --- |
+| *LoTW did not accept the login name or password* | Use your LoTW **website** login (usually your callsign) and password, not the TQSL certificate password. Check them by signing in at lotw.arrl.org. Costas asks again at the next download time, or at once with **LoTW ▾ › Download new confirmations** in the Log view |
+| *LoTW unreachable*, *LoTW did not answer in 15 minutes* or *The LoTW download was cut off* | LoTW is often slow. Nothing to do: Costas tries again after 30 minutes. A first download that is too big to arrive in time is fetched a year at a time instead |
+| *TQSL not found* | Install TQSL from ARRL, or set where `tqsl.exe` is in Settings › Logbooks › LoTW |
+| *TQSL reported an error (check the callsign certificate and Station Location)* | Open TQSL and check that it has a certificate for the callsign you logged the contacts under, and that the **Station Location** named in Settings exists (or leave it blank if TQSL has only one) |
+| *TQSL did not understand the command (check the Station Location name)* | Copy the Station Location name from TQSL exactly into Settings › Logbooks › LoTW |
+| *TQSL's signing library reported an error*, *TQSL could not open the log file* or *could not write its output file* | Run the upload once from TQSL itself to see its full message; a missing or expired certificate, or a folder TQSL may not write to, are the usual causes |
+| *LoTW rejected the upload* or *LoTW gave an unexpected answer* | LoTW had a problem with that upload. Try **LoTW ▾ › Upload new contacts with TQSL** again later |
+
+*Every contact is already on LoTW* and *LoTW already had all of these contacts* are good news: nothing was missing.
 
 ## PSK Reporter shows "unavailable"
 

@@ -124,11 +124,15 @@ public sealed class CloudlogClient(HttpClient http)
             var said = d.TryGetProperty("messages", out var m) && m.ValueKind == JsonValueKind.Array
                 ? string.Join(" ", m.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()).Where(x => !string.IsNullOrWhiteSpace(x)))
                 : null;
-            return new(false, "The logbook did not take the contact: " + (Clean(said, key) ?? "it read no contact from the record") + ".");
+            // The import read the record and took nothing: the same record gets the same answer.
+            return new(false, "The logbook did not take the contact: " + (Clean(said, key) ?? "it read no contact from the record") + ".", Rejected: true);
         }
         if (code == HttpStatusCode.Conflict) return new(true);
         var (text, permanent, retryAfter) = V2Refusal(code, error, key, "qso:write", "upload", "The logbook did not take the contact");
-        return new(false, text, permanent, retryAfter);
+        // A validation error is about the contact's fields (such as its band), not the token or the site.
+        var rejected = code is HttpStatusCode.BadRequest or HttpStatusCode.UnprocessableEntity
+            && error is { } e && Text(e, "code") == "validation_error";
+        return new(false, text, permanent, retryAfter, rejected);
     }
 
     // Words for a v2 refusal, and whether retrying soon can help. scope is the one the call needs; what names the call.
@@ -303,7 +307,9 @@ public sealed class CloudlogClient(HttpClient http)
 
     /// <summary>
     /// Reads an answer to a QSO upload. Created, or refused only because the contact is already there (Wavelog says
-    /// "Duplicate for"), counts as accepted. A wrong key or station id is permanent.
+    /// "Duplicate for"), counts as accepted. A wrong key or station id is permanent. Wavelog answers HTTP 400 with
+    /// <c>"status": "abort"</c> when its import reported an error for the record itself (read from Wavelog's
+    /// <c>application/controllers/Api.php</c>, 2026-12-22): that contact is rejected and not retried.
     /// </summary>
     public static CloudlogUploadResult ParseResponse(HttpStatusCode code, string body, string? key = null)
     {
@@ -336,6 +342,8 @@ public sealed class CloudlogClient(HttpClient http)
             HttpStatusCode.NotFound => new(false, "The logbook site has no QSO API at that address; check the address in Settings.", Permanent: true),
             HttpStatusCode.TooManyRequests => new(false, "The logbook asked Costas to slow down; waiting to retry."),
             _ when status is null => new(false, $"The logbook answered HTTP {(int)code} without a result; check the address in Settings."),
+            HttpStatusCode.BadRequest when string.Equals(status, "abort", StringComparison.OrdinalIgnoreCase) =>
+                new(false, "The logbook did not take the contact: " + (clean ?? "its import reported an error") + ".", Rejected: true),
             _ => new(false, "The logbook did not take the contact: " + (clean ?? status) + "."),
         };
     }

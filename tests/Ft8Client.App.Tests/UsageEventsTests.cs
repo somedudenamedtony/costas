@@ -10,6 +10,7 @@ using Ft8Client.App.Services;
 using Ft8Client.App.Engine;
 using Ft8Client.Core;
 using Ft8Client.Core.Contacts;
+using Ft8Client.Core.Keyboard;
 using Ft8Client.Core.Ranking;
 using Ft8Client.Data.Settings;
 
@@ -106,6 +107,35 @@ public class UsageEventsTests
     [InlineData("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120", "computer")]
     [InlineData(null, "computer")]
     public void DeviceKind_UserAgent_GivesKindOnly(string? ua, string expected) => UsageEvents.DeviceKind(ua).Should().Be(expected);
+
+    [Theory]
+    [InlineData(ContactFlow.AnswerCq, false, ContactOutcome.Logged, true, false, "answer_cq", "logged")]
+    [InlineData(ContactFlow.CalledCq, false, ContactOutcome.Watchdog, true, false, "called_cq", "watchdog")]
+    [InlineData(ContactFlow.CalledCq, true, ContactOutcome.Abandoned, false, false, "tail_ender", "abandoned")]
+    [InlineData(ContactFlow.AnswerCq, false, ContactOutcome.Abandoned, true, true, "answer_cq", "replaced")]
+    public void KeyboardContactEnded_EachEnding_CoarseFlowAndOutcomeOnly(ContactFlow flow, bool tailEnder, ContactOutcome outcome,
+        bool sent, bool replaced, string expectedFlow, string expectedOutcome)
+    {
+        var p = UsageEvents.KeyboardContactEnded("20m", Mode.Rtty, new KeyboardContactEnd(flow, tailEnder, outcome, sent, replaced));
+
+        p.Should().BeEquivalentTo(new Dictionary<string, object>
+        {
+            ["band"] = "20m", ["mode"] = ModeInfo.Name(Mode.Rtty), ["flow"] = expectedFlow, ["outcome"] = expectedOutcome, ["sent"] = sent,
+        });
+    }
+
+    [Theory]
+    [InlineData("menu")]
+    [InlineData("radio")]
+    [InlineData("remote")]
+    [InlineData("hunt")]
+    public void BandChanged_Via_BandModeAndWhereOnly(string via)
+    {
+        UsageEvents.BandChanged("20m", "FT8", via).Should().BeEquivalentTo(new Dictionary<string, object>
+        {
+            ["band"] = "20m", ["mode"] = "FT8", ["via"] = via,
+        });
+    }
 
     [Fact]
     public void SettledReadiness_StationParts_OnlyFixedCategories()

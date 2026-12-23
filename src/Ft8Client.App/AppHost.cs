@@ -20,6 +20,7 @@ using Ft8Client.Core.Bands;
 using Ft8Client.Core.Decoding;
 using Ft8Client.Core.Geo;
 using Ft8Client.Core.Services;
+using Ft8Client.Core.Radio;
 using Ft8Client.Core.Time;
 using Ft8Client.Core.Transmit;
 using Ft8Client.Data;
@@ -712,7 +713,7 @@ public sealed class AppHost : IAsyncDisposable
         Session.PowerFloor = () => RadioPower.Power is { } p ? (BeaconPowerService.FloorPercent(p), p.MinWatts) : null;
         Session.RadioPowerRange = () => RadioPower.Power is { } r ? (r.MaxWatts, r.MinWatts) : null;
         Session.BeaconPower = new BeaconPowerService(RadioPower);
-        Session.HopBand = (band, mode) => SetBandAsync(band, mode);
+        Session.HopBand = (band, mode) => SetBandAsync(band, mode, "wspr_hop");
         // Read only while a phone has its Radio tab open, so the radio is not asked about them otherwise.
         RadioControls = new RadioControlsService(() => _rig, () => Transmitter.Transmitting || Session.Snapshot.Transmitting,
             () => Remote?.Control.RadioWanted == true);
@@ -867,6 +868,8 @@ public sealed class AppHost : IAsyncDisposable
                 Core.Contacts.ContactAttemptSource.CallWhenFree)
                 Usage.Count("recommendation_outcome", UsageEvents.Recommendation(attempt));
         };
+        Session.KeyboardContactEnded += (band, mode, end) =>
+            Usage.Count("keyboard_contact_outcome", UsageEvents.KeyboardContactEnded(band, mode, end));
         Session.OperatorInteraction += () =>
         {
             if (Usage.Allowed) _operatingUsage.Operator(Clock.UtcNow);
@@ -1072,9 +1075,11 @@ public sealed class AppHost : IAsyncDisposable
 
     // The radio's connection result for the usage statistics: the kind of radio and Hamlib model, ok or why not. A
     // result from before the statistics started (the first open at start-up) waits for them.
-    private void TrackRadio(string mode, int? model, string result, TimeSpan? duration = null)
+    private void TrackRadio(string mode, int? model, string result, TimeSpan? duration = null, string? reason = null)
     {
         var p = new Dictionary<string, object> { ["rig"] = mode, ["result"] = result };
+        // A fixed category from RadioProblemAdvice.UsageName, never the error text or the port.
+        if (reason is not null) p["reason"] = reason;
         if (model is { } m) p["rig_model"] = m.ToString(CultureInfo.InvariantCulture);
         if (duration is { } elapsed) p["duration"] = UsageEvents.ShortDuration(elapsed);
         p["link"] = mode == RigModes.Hamlib && model is { } id ? HamlibModel.IsNetworkModel(id) ? "network" : "serial"
@@ -1178,13 +1183,16 @@ public sealed class AppHost : IAsyncDisposable
         ? null
         : new RttyPowerCapOptions { Restore = cap.Restore, Capped = cap.Capped, RigKey = _rigKey ?? RigKey(s.Profile.Rig) });
 
-    /// <summary>Changes band and mode: sets the dial through the radio.</summary>
-    public async Task SetBandAsync(string band, Mode mode)
+    /// <summary>
+    /// Changes band and mode: sets the dial through the radio. <paramref name="via"/> says where the change came from, for
+    /// the usage count only (see <see cref="UsageEvents.BandChanged"/>).
+    /// </summary>
+    public async Task SetBandAsync(string band, Mode mode, string via = "menu")
     {
         Interlocked.Increment(ref _retunesRunning);
         try
         {
-            await SetBandCoreAsync(band, mode).ConfigureAwait(false);
+            await SetBandCoreAsync(band, mode, via).ConfigureAwait(false);
         }
         finally
         {
@@ -1193,7 +1201,7 @@ public sealed class AppHost : IAsyncDisposable
         }
     }
 
-    private async Task SetBandCoreAsync(string band, Mode mode)
+    private async Task SetBandCoreAsync(string band, Mode mode, string via)
     {
         var oldMode = Session.Config.Mode;
         var modeChanged = mode != oldMode;
@@ -1208,7 +1216,7 @@ public sealed class AppHost : IAsyncDisposable
             });
             SlotClock.SetMode(mode);
             Session.SetBand(band, mode);
-            Usage?.Count("band_changed", UsageEvents.BandMode(band, ModeInfo.Name(mode)));
+            Usage?.Count("band_changed", UsageEvents.BandChanged(band, ModeInfo.Name(mode), via));
             await StopTransmitterForRetuneAsync().ConfigureAwait(false);
             if (Frequencies.Find(band, mode) is { } e)
             {
@@ -1671,7 +1679,7 @@ public sealed class AppHost : IAsyncDisposable
         _rigRetryUtc = DateTime.UtcNow + RecoveryRetry;
         // A serial port that is not there yet would only start rigctld to fail; wait for Windows to list it.
         var port = RigctldRig.CleanSerialPort(Settings.Current.Profile.Rig.Port, OperatingSystem.IsWindows(), OperatingSystem.IsMacOS());
-        if (port is not null && IsSerialPortName(port) && !RigctldRig.SerialPorts().Contains(port, StringComparer.OrdinalIgnoreCase)) return;
+        if (SerialPortPresent(port) == false) return;
         await OpenRigAsync(track: false).ConfigureAwait(false);
         if (!_rigRetry)
         {
@@ -1680,14 +1688,26 @@ public sealed class AppHost : IAsyncDisposable
         }
     }
 
-    private static bool IsSerialPortName(string port) =>
-        port.StartsWith("COM", StringComparison.OrdinalIgnoreCase) || port.StartsWith("/dev/", StringComparison.Ordinal);
+    /// <summary>
+    /// Whether the radio's serial port is on this computer now, without opening it: a Windows COM name must be in the
+    /// system's port list, and a Unix device path must exist (a /dev/serial/by-id link is not in .NET's port list, but it
+    /// exists exactly while the radio is plugged in). Null for anything else, such as a network address.
+    /// </summary>
+    internal static bool? SerialPortPresent(string? port, bool? windows = null, Func<IReadOnlyList<string>>? listed = null, Func<string, bool>? exists = null)
+    {
+        if (string.IsNullOrWhiteSpace(port)) return null;
+        if ((windows ?? OperatingSystem.IsWindows()) && port.StartsWith("COM", StringComparison.OrdinalIgnoreCase))
+            return (listed ?? RigctldRig.SerialPorts)().Contains(port, StringComparer.OrdinalIgnoreCase);
+        if (port.StartsWith("/dev/", StringComparison.Ordinal)) return (exists ?? File.Exists)(port);
+        return null;
+    }
 
     private async Task OpenRigAsync(bool track = true)
     {
         var started = System.Diagnostics.Stopwatch.GetTimestamp();
         _rigRetry = false;
         string? usage = null;
+        string? reason = null;
         var r = Settings.Current.Profile.Rig;
         var old = _rig;
         IRig rig;
@@ -1781,9 +1801,9 @@ public sealed class AppHost : IAsyncDisposable
                     await old.DisposeAsync().ConfigureAwait(false);
                     old = placeholder;
                 }
+                var port = RigctldRig.CleanSerialPort(r.Port, OperatingSystem.IsWindows(), OperatingSystem.IsMacOS());
                 try
                 {
-                    var port = RigctldRig.CleanSerialPort(r.Port, OperatingSystem.IsWindows(), OperatingSystem.IsMacOS());
                     var pttPort = RigctldRig.CleanSerialPort(r.PttPort, OperatingSystem.IsWindows(), OperatingSystem.IsMacOS());
                     var opened = await RigctldRig.StartAsync(new RigctldOptions(exe, r.Model.Value, port, r.Baud, r.Ptt, pttPort, r.Config, r.PowerOnAtStart), Guard, Clock, _cts.Token)
                         .ConfigureAwait(false);
@@ -1794,15 +1814,19 @@ public sealed class AppHost : IAsyncDisposable
                 }
                 catch (RigException ex)
                 {
+                    // Name the likely cause and the next step; Hamlib's own words stay as the detail.
+                    var network = HamlibModel.IsNetworkModel(r.Model.Value);
+                    var problem = RadioProblemAdvice.Classify(ex.Message, network, network ? null : SerialPortPresent(port), OperatingSystem.IsWindows());
                     rig = new VoxRig(dialHz);
-                    status = new ServiceStatus(ServiceHealth.Down, ex.Message, Clock.UtcNow);
+                    status = new ServiceStatus(ServiceHealth.Down, RadioProblemAdvice.Describe(problem, ex.Message, network ? null : port), Clock.UtcNow);
                     _rigRetry = true;
                     usage = "failed";
+                    reason = RadioProblemAdvice.UsageName(problem);
                 }
             }
         }
         _rigKey = RigKey(r);
-        if (track && usage is not null) TrackRadio(r.Mode, r.Mode == RigModes.Hamlib ? r.Model : null, usage, System.Diagnostics.Stopwatch.GetElapsedTime(started));
+        if (track && usage is not null) TrackRadio(r.Mode, r.Mode == RigModes.Hamlib ? r.Model : null, usage, System.Diagnostics.Stopwatch.GetElapsedTime(started), reason);
         rig.Faulted += (sender, f) =>
         {
             // A radio already replaced can still report a late fault while it shuts down; that is not this radio's state.
@@ -1901,7 +1925,7 @@ public sealed class AppHost : IAsyncDisposable
         Log.Information("Radio changed band to {Band} ({Dial} Hz); following it", band, dialHz);
         Settings.Update(s => s.Operating.Band = band);
         Session.SetBand(band, mode, dialHz);
-        Usage?.Count("band_changed", UsageEvents.BandMode(band, ModeInfo.Name(mode)));
+        Usage?.Count("band_changed", UsageEvents.BandChanged(band, ModeInfo.Name(mode), "radio"));
         await StopTransmitterForRetuneAsync().ConfigureAwait(false);
     }
 

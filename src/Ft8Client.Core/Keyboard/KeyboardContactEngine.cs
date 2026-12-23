@@ -39,6 +39,9 @@ public sealed partial class KeyboardContactEngine
     private bool _logged;
     private bool _reportSent;
     private bool _heardToMe;
+    private bool _sentInContact;
+    private bool _tailEnder;
+    private bool _endReported = true;
     private DateTime? _tailEndersUntil;
     private DateTime? _cqAnswersUntil;
 
@@ -59,6 +62,13 @@ public sealed partial class KeyboardContactEngine
 
     /// <summary>Raised when a contact is logged.</summary>
     public event Action<KeyboardLogEntry>? Logged;
+
+    /// <summary>
+    /// Raised once per contact, when it stops being under way: logged, abandoned (Esc, Halt, or replaced by a new contact
+    /// or a CQ) or stopped by the watchdog. A contact logged with Log now after the watchdog stopped it was already
+    /// reported as stopped.
+    /// </summary>
+    public event Action<KeyboardContactEnd>? Ended;
 
     /// <summary>
     /// True from when a CQ is queued until a station answers it, the operator stops, or <see cref="CqAnswerWindow"/>
@@ -115,7 +125,11 @@ public sealed partial class KeyboardContactEngine
     /// </summary>
     public void CqSent(DateTime utc)
     {
-        if (InContact) _outcome = ContactOutcome.Abandoned;
+        if (InContact)
+        {
+            _outcome = ContactOutcome.Abandoned;
+            ReportEnd(replaced: true);
+        }
         CallingCq = true;
         _cqAnswersUntil = null;
         _tailEndersUntil = null;
@@ -167,6 +181,7 @@ public sealed partial class KeyboardContactEngine
             return;
         }
         if (!InContact) return;
+        _sentInContact = true;
         _timeOn ??= utc;
         _heardSinceMine.Clear();
         _heardToMe = false;
@@ -202,6 +217,7 @@ public sealed partial class KeyboardContactEngine
                 var cq = CallingCq;
                 var timeOn = cq ? _timeOn ?? utc : utc;
                 Begin(sender!, offsetHz, ContactFlow.CalledCq);
+                _tailEnder = !cq;
                 _timeOn = timeOn;
                 _steps[0] = new Step(true, "CQ", cq ? "CQ" : Loc.T("Tail-ender"), StepState.Done, timeOn, Macro.CqKey);
                 _steps[1] = new Step(false, "Their call", upper.Trim(), StepState.Done, utc, 0);
@@ -283,14 +299,18 @@ public sealed partial class KeyboardContactEngine
     {
         CallingCq = false;
         _tailEndersUntil = null;
-        if (InContact) _outcome = ContactOutcome.Abandoned;
+        if (!InContact) return;
+        _outcome = ContactOutcome.Abandoned;
+        ReportEnd(replaced: false);
     }
 
     /// <summary>The keyboard watchdog stopped transmitting.</summary>
     public void Watchdog()
     {
         CallingCq = false;
-        if (InContact) _outcome = ContactOutcome.Watchdog;
+        if (!InContact) return;
+        _outcome = ContactOutcome.Watchdog;
+        ReportEnd(replaced: false);
     }
 
     /// <summary>What the strip shows, or null when there has been no contact.</summary>
@@ -337,6 +357,14 @@ public sealed partial class KeyboardContactEngine
 
     private void Begin(string call, int offsetHz, ContactFlow flow)
     {
+        if (InContact)
+        {
+            _outcome = ContactOutcome.Abandoned;
+            ReportEnd(replaced: true);
+        }
+        _endReported = false;
+        _sentInContact = false;
+        _tailEnder = false;
         _partner = Callsign.Normalize(call);
         _partnerOffset = offsetHz;
         _flow = flow;
@@ -367,12 +395,22 @@ public sealed partial class KeyboardContactEngine
     {
         if (_logged || _partner is null) return;
         _logged = true;
+        var wasUnderWay = _outcome == ContactOutcome.InProgress;
         _outcome = ContactOutcome.Logged;
+        if (wasUnderWay) ReportEnd(replaced: false);
         _tailEndersUntil = utc + TailEnderWindow;
         var rx = Received;
         // The report is logged as sent only once it went out.
         Logged?.Invoke(new KeyboardLogEntry(new ContactLogEntry(_partner, rx.Grid, _reportSent ? ReportToSend : null, rx.Rst, _timeOn ?? utc, utc),
             rx.Name, rx.Qth, _partnerOffset));
+    }
+
+    // Once per contact: the first way it stopped being under way.
+    private void ReportEnd(bool replaced)
+    {
+        if (_endReported || _partner is null) return;
+        _endReported = true;
+        Ended?.Invoke(new KeyboardContactEnd(_flow, _tailEnder, _outcome, _sentInContact, replaced));
     }
 
     private static string Shorten(string text)
