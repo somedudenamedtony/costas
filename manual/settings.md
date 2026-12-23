@@ -382,8 +382,11 @@ there as soon as it is logged. In **Settings › Logbooks › Wavelog / Cloudlog
 4. Tick **Upload each new contact as soon as it is logged** and save.
 
 Contacts queue locally and retry when the site is down, even after restarting Costas. A contact already in that
-logbook is left alone and counts as sent. A wrong key or station id waits an hour before the next try; the
-**Wavelog/Cloudlog** light in the top bar (shown once this is set up) says what the logbook answered. Each
+logbook is left alone and counts as sent. A wrong key or station id pauses the uploads for an hour; the
+**Wavelog/Cloudlog** light in the top bar (shown once this is set up) turns red and says what the logbook answered.
+Fixing the setting and saving, or **Wavelog ▾ › Upload waiting contacts now** in the Log tab, tries again at once. A contact the
+logbook refuses for its own details (a bad date, band or callsign) is not retried: the Log shows it as failed with
+the logbook's reason, and the other contacts carry on. Each
 station profile has its own settings. Off by default. Simulation never contacts the site.
 
 #### Using Wavelog as your logbook for worked-before
