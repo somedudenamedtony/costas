@@ -31,6 +31,10 @@ Simulation never keys a radio, never uploads spots and does not write the decode
 title says *simulation*. Add `--home <folder>` to use a separate data folder, so testing does not touch your real
 log and settings.
 
+Simulation never opens the sound card either. If the folder (or file) after `--simulate` does not exist or holds no
+WAV files, Costas still starts, receives silence, and the audio light says why. The installed packages carry no
+`samples` folder, so on an installed copy point `--simulate` at recordings you downloaded.
+
 Decode one recording through `jt9`:
 
 ```
