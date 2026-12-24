@@ -63,7 +63,7 @@ public sealed class CatShareServiceTests
     public async Task ApplyAsync_TurnedOff_PortClosed()
     {
         await using var share = new CatShareService(null, () => NoHamlib);
-        await share.ApplyAsync(On());
+        await share.ApplyAsync(On(QuietPort()));
         var port = share.Port!.Value;
 
         await share.ApplyAsync(new CatShareOptions { Enabled = false, Port = port });
@@ -130,6 +130,29 @@ public sealed class CatShareServiceTests
         foreach (var o in others) o.Stop();
     }
 
+    // A free loopback port below every system's automatic range (Linux hands out 32768 and up, Windows and macOS 49152
+    // and up). The tests that close a port and then open it again to prove it was freed use one: a port 0 from the
+    // automatic range could be given to a test in another class, running in parallel, between the two.
+    private static int QuietPort()
+    {
+        for (var attempt = 0; attempt < 200; attempt++)
+        {
+            var port = Random.Shared.Next(10000, 20000);
+            try
+            {
+                using var probe = new TcpListener(IPAddress.Loopback, port);
+                probe.Start();
+                probe.Stop();
+                return port;
+            }
+            catch (SocketException)
+            {
+                // Taken: try another.
+            }
+        }
+        throw new InvalidOperationException("No free port found below the automatic range.");
+    }
+
     // Holds count ports in a row on loopback, with the one after them free, and returns the first.
     private static (int First, List<TcpListener> Held) Occupy(int count)
     {
@@ -177,13 +200,11 @@ public sealed class CatShareServiceTests
     [Fact]
     public async Task ApplyAsync_PortChanged_MovesToTheNewPort()
     {
-        using var probe = new TcpListener(IPAddress.Loopback, 0);
-        probe.Start();
-        var free = ((IPEndPoint)probe.LocalEndpoint).Port;
-        probe.Stop();
         await using var share = new CatShareService(null, () => NoHamlib);
-        await share.ApplyAsync(On());
+        await share.ApplyAsync(On(QuietPort()));
         var first = share.Port!.Value;
+        var free = QuietPort();
+        while (free == first) free = QuietPort();
 
         await share.ApplyAsync(On(free));
 
@@ -197,7 +218,7 @@ public sealed class CatShareServiceTests
     public async Task DisposeAsync_Running_ClosesPortAndLaterApplyDoesNothing()
     {
         var share = new CatShareService(null, () => NoHamlib);
-        await share.ApplyAsync(On());
+        await share.ApplyAsync(On(QuietPort()));
         var port = share.Port!.Value;
 
         await share.DisposeAsync();
