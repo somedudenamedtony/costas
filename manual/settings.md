@@ -636,6 +636,11 @@ See [Operating from a phone](phone.md).
   (never past the edge of the screen). The main window keeps the size you gave it, so zoomed in it holds less and may
   switch to the [compact Operate layout](operate.md#big-and-small-windows). Menus, drop-down lists and tooltips stay
   at their normal size. Windows' own display scaling (Settings › Display › Scale) still applies on top.
+- **Drawing** (Linux only): **Draw with the CPU instead of the graphics card**. Off by default. Try it if the screen
+  freezes or flickers while Costas runs beside another busy program, such as an SDR panadapter, on a computer with
+  built-in graphics. It takes effect the next time Costas starts. If Costas freezes before you can reach Settings,
+  start it once from a terminal with `--draw-with-cpu` (for example `costas --draw-with-cpu`, or
+  `./CostasApp.AppImage --draw-with-cpu`).
 - **Language**: **Same as this computer** (the default) follows the language Windows or Linux is set to, falling back
   to English when Costas has no translation for it. You can also pick **English**, **Deutsch** (German),
   **Nederlands** (Dutch) or **Español** (Spanish). Costas switches language the next time it starts. The German,
