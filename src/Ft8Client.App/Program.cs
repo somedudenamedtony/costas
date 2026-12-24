@@ -32,7 +32,9 @@ internal static class Program
         try
         {
             App.Host = AppHost.StartAsync(cmd).GetAwaiter().GetResult();
-            var code = BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+            var cpu = DrawingChoice.UseCpu(cmd, App.Host.Settings.Current.Appearance, OperatingSystem.IsLinux());
+            if (cpu) Log.Information("Drawing the windows with the CPU, not the graphics card");
+            var code = BuildAvaloniaApp(cpu).StartWithClassicDesktopLifetime(args);
             // The app has shut down (radio, jt9 and log closed), so an update that installs elsewhere can start Costas again.
             if (UpdateService.RunAfterExit is { } next) System.Diagnostics.Process.Start(next)?.Dispose();
             return code;
@@ -114,5 +116,12 @@ internal static class Program
     }
 
     /// <summary>Used by the designer and by Main.</summary>
-    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>().UsePlatformDetect().LogToTrace();
+    public static AppBuilder BuildAvaloniaApp() => BuildAvaloniaApp(drawWithCpu: false);
+
+    /// <summary>The app, drawn with the CPU on Linux when <paramref name="drawWithCpu"/> (<see cref="DrawingChoice"/>).</summary>
+    internal static AppBuilder BuildAvaloniaApp(bool drawWithCpu)
+    {
+        var builder = AppBuilder.Configure<App>().UsePlatformDetect().LogToTrace();
+        return drawWithCpu ? builder.With(new X11PlatformOptions { RenderingMode = [X11RenderingMode.Software] }) : builder;
+    }
 }

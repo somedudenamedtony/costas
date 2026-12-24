@@ -41,6 +41,12 @@ public sealed record CommandLine
     /// </summary>
     public string? Radio { get; init; }
 
+    /// <summary>
+    /// True when --draw-with-cpu was given: on Linux the windows are drawn with the CPU instead of the graphics card,
+    /// whatever the setting says. For a computer where Costas freezes the screen before Settings can be reached.
+    /// </summary>
+    public bool DrawWithCpu { get; init; }
+
     /// <summary>Parses arguments. Unknown arguments are ignored.</summary>
     public static CommandLine Parse(string[] args)
     {
@@ -53,6 +59,7 @@ public sealed record CommandLine
                 case "--simulate": c = c with { SimulateFolder = Next() ?? "samples" }; break;
                 case "--simulate-partner": c = c with { SimulatePartner = true, PartnerFile = Next() }; break;
                 case "--home": c = c with { Home = Next() }; break;
+                case "--draw-with-cpu": c = c with { DrawWithCpu = true }; break;
                 case "--radio" or "--profile": c = c with { Radio = Next()?.Trim() }; break;
             }
         }

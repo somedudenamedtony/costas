@@ -204,6 +204,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         Jt9Path = s.Paths.Jt9 ?? string.Empty;
         HamlibDir = s.Paths.HamlibDir ?? string.Empty;
         CheckUpdates = s.Updates.CheckEnabled;
+        DrawWithCpu = s.Appearance.DrawWithCpu;
         UsageEnabled = s.Usage.Enabled;
         ShowDeveloper = s.Developer.Enabled;
         DeveloperMode = s.Developer.Enabled;
@@ -1769,6 +1770,13 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial bool CheckUpdates { get; set; }
 
+    /// <summary>Linux: draw the windows with the CPU instead of the graphics card, from the next start.</summary>
+    [ObservableProperty]
+    public partial bool DrawWithCpu { get; set; }
+
+    /// <summary>True on Linux, where <see cref="DrawWithCpu"/> is offered.</summary>
+    public bool CanDrawWithCpu { get; } = OperatingSystem.IsLinux();
+
     /// <summary>Send anonymous usage statistics.</summary>
     [ObservableProperty]
     public partial bool UsageEnabled { get; set; }
@@ -2224,6 +2232,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             s.Appearance.Layout = Layout;
             s.Appearance.Language = Language.Setting;
             if (Zoom != _openedZoom) s.Appearance.Zoom = ZoomPercent(Zoom);
+            s.Appearance.DrawWithCpu = DrawWithCpu;
             s.Paths.Jt9 = string.IsNullOrWhiteSpace(Jt9Path) ? null : Jt9Path.Trim();
             s.Paths.HamlibDir = string.IsNullOrWhiteSpace(HamlibDir) ? null : HamlibDir.Trim();
             s.Updates.CheckEnabled = CheckUpdates;

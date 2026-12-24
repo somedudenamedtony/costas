@@ -1202,6 +1202,13 @@
                 <TextBlock Classes="help" Text="{l:Tr 'Makes text, buttons and lists bigger or smaller in every Costas window. Ctrl+Plus and Ctrl+Minus change it from any window, and Ctrl+0 goes back to 100 %. Zoomed in, the main window holds less, so the compact Operate layout may be used.'}" />
               </StackPanel>
             </Grid>
+            <Grid Classes="field" ColumnDefinitions="210,*" IsVisible="{Binding CanDrawWithCpu}">
+              <TextBlock Classes="label" Text="{l:Tr 'Drawing'}" />
+              <StackPanel Grid.Column="1">
+                <CheckBox Content="{l:Tr 'Draw with the CPU instead of the graphics card'}" IsChecked="{Binding DrawWithCpu}" />
+                <TextBlock Classes="help" Text="{l:Tr 'Try this if the screen freezes or flickers while Costas runs beside another busy program, such as an SDR panadapter, on built-in graphics. It takes effect when Costas next starts. If Costas freezes before you can get here, start it once with --draw-with-cpu.'}" />
+              </StackPanel>
+            </Grid>
           </StackPanel>
         </ScrollViewer>
       </TabItem>

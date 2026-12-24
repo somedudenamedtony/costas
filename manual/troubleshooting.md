@@ -341,6 +341,19 @@ in place of the .deb's, and shows a bar offering **Remove old copy**. Click it a
 `sudo apt remove costas` in a terminal. Your log and settings are kept. If an old tarball folder is the one opening,
 delete that folder.
 
+## Linux: the screen freezes or flickers while Costas runs
+
+On a computer with built-in graphics, Costas beside another program that draws a lot (an SDR panadapter, say) can be
+more than the graphics can handle: the waterfall and globe stop, rows flicker, or the whole screen stops answering.
+Two things to try, one at a time:
+
+- In Operate's **Heard here** panel, set the map to **Around me** instead of **World**, so the globe stops spinning.
+- Draw with the CPU: **Settings › Appearance › Drawing**, then restart Costas. If Costas freezes before you can get
+  there, start it once from a terminal with `costas --draw-with-cpu` (or `./CostasApp.AppImage --draw-with-cpu`).
+
+If either helps, please tell us through [Report a problem](#report-a-problem-or-send-feedback), with your graphics
+(for example *Intel integrated*) and screen size.
+
 ## Costas does not open after an update {#costas-does-not-open-after-an-update}
 
 The *Updating Costas* window changes to **Costas did not open** and brings you here when the new version has not

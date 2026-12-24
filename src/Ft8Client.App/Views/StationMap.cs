@@ -10,6 +10,7 @@ using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Ft8Client.App.ViewModels;
@@ -77,27 +78,89 @@ public sealed class StationMap : Control
     /// <summary>Furthest the globe tilts towards a pole, so north stays roughly up.</summary>
     internal const double MaxTilt = 80;
 
-    /// <summary>Creates a map that spins while its globe is visible; hover pauses it, dragging turns it by hand.</summary>
+    private readonly GlobeSpin _gate;
+    private Window? _window;
+
+    /// <summary>
+    /// Creates a map that spins while its globe is visible and Costas is in use; hover pauses it, dragging turns it by
+    /// hand, and it rests when the window is minimized or nobody has used it for a while (<see cref="GlobeSpin"/>).
+    /// </summary>
     public StationMap()
     {
-        _spin = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
-        _spin.Tick += (_, _) =>
-        {
-            if (!IsEffectivelyVisible || !World || IsPointerOver || _turned) return;
-            _longitude = (_longitude + 0.3) % 360;
-            InvalidateVisual();
-        };
+        // Starts resting; coming onto the screen counts as activity (OnAttachedToVisualTree), read from Time.
+        _gate = new GlobeSpin(DateTime.MinValue);
+        _spin = new DispatcherTimer { Interval = GlobeSpin.TurnInterval };
+        _spin.Tick += (_, _) => Step();
+    }
+
+    // One timer step: turn a little and redraw, or rest, and set the next step's interval to match.
+    private void Step()
+    {
+        var turning = ShouldTurn();
+        var interval = GlobeSpin.IntervalFor(turning);
+        if (_spin.Interval != interval) _spin.Interval = interval;
+        if (!turning) return;
+        _longitude = (_longitude + 0.3) % 360;
+        InvalidateVisual();
+    }
+
+    /// <summary>The clock the globe's rest reads; tests move a fake one.</summary>
+    internal TimeProvider Time { get; set; } = TimeProvider.System;
+
+    /// <summary>True when the globe turns on the next tick; for tests.</summary>
+    internal bool ShouldTurn() =>
+        _gate.ShouldTurn(IsEffectivelyVisible && World && !IsPointerOver && !_turned, WindowShown(), Time.GetUtcNow().UtcDateTime);
+
+    /// <summary>The timer step now: <see cref="GlobeSpin.TurnInterval"/> while turning, slower while resting; for tests.</summary>
+    internal TimeSpan SpinInterval => _spin.Interval;
+
+    /// <summary>Runs one timer step; for tests.</summary>
+    internal void TickForTests() => Step();
+
+    /// <summary>The longitude the globe faces; for tests.</summary>
+    internal double Longitude => _longitude;
+
+    // Not Window.IsActive: on some X11 setups it stays false while the window has the focus (seen under Xvfb with
+    // openbox), which would stop the globe for good. A window in the background gets no mouse or key activity, so it
+    // rests after RestAfter anyway. Hosted outside a window (a test, a preview), it is always shown.
+    private bool WindowShown() => _window is null || _window.WindowState != WindowState.Minimized;
+
+    private void OnActivity(object? sender, EventArgs e)
+    {
+        _gate.Activity(Time.GetUtcNow().UtcDateTime);
+        // Back from resting: turn at once rather than at the next slow tick.
+        if (_spin.Interval != GlobeSpin.TurnInterval && ShouldTurn()) _spin.Interval = GlobeSpin.TurnInterval;
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        _window = TopLevel.GetTopLevel(this) as Window;
+        if (_window is not null)
+        {
+            // Tunnel, handled too: activity anywhere in the window counts, whatever control takes the event.
+            _window.AddHandler(PointerMovedEvent, OnActivity, RoutingStrategies.Tunnel, handledEventsToo: true);
+            _window.AddHandler(PointerPressedEvent, OnActivity, RoutingStrategies.Tunnel, handledEventsToo: true);
+            _window.AddHandler(PointerWheelChangedEvent, OnActivity, RoutingStrategies.Tunnel, handledEventsToo: true);
+            _window.AddHandler(KeyDownEvent, OnActivity, RoutingStrategies.Tunnel, handledEventsToo: true);
+            _window.Activated += OnActivity;
+        }
+        _gate.Activity(Time.GetUtcNow().UtcDateTime);
         _spin.Start();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         _spin.Stop();
+        if (_window is not null)
+        {
+            _window.RemoveHandler(PointerMovedEvent, OnActivity);
+            _window.RemoveHandler(PointerPressedEvent, OnActivity);
+            _window.RemoveHandler(PointerWheelChangedEvent, OnActivity);
+            _window.RemoveHandler(KeyDownEvent, OnActivity);
+            _window.Activated -= OnActivity;
+            _window = null;
+        }
         base.OnDetachedFromVisualTree(e);
     }
 
