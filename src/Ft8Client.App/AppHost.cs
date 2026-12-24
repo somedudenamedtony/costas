@@ -465,6 +465,9 @@ public sealed class AppHost : IAsyncDisposable
     {
         var s = Settings.Current;
         Log.Information("{Product} {Version} starting; data in {Root}", AppInfo.ProductName, AppInfo.Version, Paths.Root);
+        // Which settings read as new (blue dots). Set before anything reads settings and not saved on its own: the next
+        // save keeps it, and until then the same start gives the same answer.
+        s.SeenNewSettings ??= NewSettings.Baseline(s, NewSettings.Ids);
         try
         {
             var moved = LegacyMigration.MigrateSecrets(Secrets, s.Profiles.Select(p => p.Id));
