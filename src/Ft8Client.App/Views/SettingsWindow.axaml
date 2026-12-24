@@ -1208,7 +1208,7 @@
                 <TextBlock Classes="help" Text="{l:Tr 'Makes text, buttons and lists bigger or smaller in every Costas window. Ctrl+Plus and Ctrl+Minus change it from any window, and Ctrl+0 goes back to 100 %. Zoomed in, the main window holds less, so the compact Operate layout may be used.'}" />
               </StackPanel>
             </Grid>
-            <Grid Classes="field" ColumnDefinitions="210,*" IsVisible="{Binding CanDrawWithCpu}">
+            <Grid Classes="field" ColumnDefinitions="210,*" IsVisible="{Binding CanDrawWithCpu}" v:NewSetting.Id="draw-with-cpu">
               <TextBlock Classes="label" Text="{l:Tr 'Drawing'}" />
               <StackPanel Grid.Column="1">
                 <CheckBox Content="{l:Tr 'Draw with the CPU instead of the graphics card'}" IsChecked="{Binding DrawWithCpu}" />
