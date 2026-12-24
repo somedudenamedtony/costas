@@ -334,7 +334,7 @@
                 <TextBlock Classes="help" Text="{l:Tr 'Adds what the radio reported during your last transmission of the contact, such as Pwr: 50W SWR: 1.2, to the end of the comment, so every logbook you send to shows it. A meter the radio does not report over CAT is left out.'}" TextWrapping="Wrap" />
               </StackPanel>
             </Grid>
-            <Grid Classes="field" ColumnDefinitions="210,*">
+            <Grid Classes="field" ColumnDefinitions="210,*" v:NewSetting.Id="call-busy-stations">
               <TextBlock Classes="label" Text="{l:Tr 'Station is busy'}" />
               <StackPanel Grid.Column="1" Spacing="4">
                 <CheckBox Content="{l:Tr 'Let me call a station that is in a contact or has gone quiet'}" IsChecked="{Binding CallBusyStations}" />
