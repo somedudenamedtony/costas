@@ -579,9 +579,25 @@ public class LateDecodeTests
     }
 
     [Fact]
+    public async Task Call_StationInContactWithAnotherByDefault_CallsItAnyway()
+    {
+        // Issue #342: the operator's Call on a busy station goes out (tail-ending), so the call is in before it moves on.
+        var r = new Rig();
+        r.Decoder.Script(CqSlot, TimeSpan.FromSeconds(0.5), "K1ABC N8WCR -10");
+        await r.RunUntilAsync(CqSlot.AddSeconds(14.5));
+
+        r.Session.Snapshot.CallBusyStations.Should().BeTrue();
+        r.Session.CallStation("N8WCR").Should().BeTrue();
+        await r.RunUntilAsync(MyFirstSlot.AddSeconds(2));
+
+        r.Sent.Should().ContainSingle().Which.Message.Should().Be("N8WCR W7LIT DN40");
+        r.Session.Snapshot.Contact!.Outcome.Should().Be(ContactOutcome.InProgress);
+    }
+
+    [Fact]
     public async Task Call_StationInContactWithAnother_NotCalledAndCardSaysWhy()
     {
-        var r = new Rig();
+        var r = new Rig(configure: c => c with { Contact = c.Contact with { CallBusyStations = false } });
         r.Decoder.Script(CqSlot, TimeSpan.FromSeconds(0.5), "K1ABC N8WCR -10");
         await r.RunUntilAsync(CqSlot.AddSeconds(14.5));
 
@@ -591,6 +607,7 @@ public class LateDecodeTests
         r.Sent.Should().BeEmpty();
         r.Radio.PttLog.Should().BeEmpty();
         var snap = r.Session.Snapshot;
+        snap.CallBusyStations.Should().BeFalse();
         snap.Contact!.Outcome.Should().Be(ContactOutcome.AnsweredOther);
         var card = ContactPanelViewModel.From(snap.Contact, snap, r.Clock.UtcNow, DistanceUnit.Miles, null);
         card.Caption.Should().Be("In another contact");

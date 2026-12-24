@@ -333,8 +333,10 @@
             <Grid Classes="field" ColumnDefinitions="210,*">
               <TextBlock Classes="label" Text="{l:Tr 'Station is busy'}" />
               <StackPanel Grid.Column="1" Spacing="4">
-                <CheckBox Content="{l:Tr 'Keep calling a station that is working someone else'}" IsChecked="{Binding KeepCallingWhenBusy}" />
-                <TextBlock Classes="help" Text="{l:Tr 'Off: when the station you call answers another caller, or is already in a contact when you click Call, Costas stops and says so. On: it keeps calling, as WSJT-X does, until the station answers you, the retry limit is reached, or you stop.'}" TextWrapping="Wrap" />
+                <CheckBox Content="{l:Tr 'Let me call a station that is in a contact or has gone quiet'}" IsChecked="{Binding CallBusyStations}" />
+                <TextBlock Classes="help" Text="{l:Tr 'On: Watching and Pinned rows have a Call button next to Call when free, and a Call on a station in a contact goes out straight away, so you can get your call in before it moves on. If it then picks someone else, Costas stops. Auto-call and Call when free are not affected.'}" TextWrapping="Wrap" />
+                <CheckBox Content="{l:Tr 'Keep calling a station that is working someone else'}" IsChecked="{Binding KeepCallingWhenBusy}" Margin="0,6,0,0" />
+                <TextBlock Classes="help" Text="{l:Tr 'Off: when the station you call answers another caller, Costas stops and says so. On: it keeps calling, as WSJT-X does, until the station answers you, the retry limit is reached, or you stop.'}" TextWrapping="Wrap" />
               </StackPanel>
             </Grid>
             <Grid Classes="field" ColumnDefinitions="210,*">

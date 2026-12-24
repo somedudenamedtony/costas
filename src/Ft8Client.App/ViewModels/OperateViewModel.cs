@@ -651,7 +651,7 @@ public sealed partial class OperateViewModel : ObservableObject
         foreach (var f in s.Rank.Following)
         {
             Following.Add(new FollowRowViewModel(f, now, Units, marked.Contains(f.Station.Call), keptOnly.Contains(f.Station.Call), s.Band,
-                s.Pileups.GetValueOrDefault(Callsign.Normalize(f.Station.Call)), _inContact));
+                s.Pileups.GetValueOrDefault(Callsign.Normalize(f.Station.Call)), _inContact, s.CallBusyStations));
         }
         HasFollowing = Following.Count > 0;
         FollowingTitle = Loc.F("Pinned · {0}", Following.Count);
@@ -659,7 +659,7 @@ public sealed partial class OperateViewModel : ObservableObject
         Watching.Clear();
         // A station marked "call when free" stays listed past the row limit, so its mark can always be seen and cancelled.
         foreach (var w in s.Rank.Watching.Where((w, i) => i < MaxWatching || marked.Contains(w.Station.Call)))
-            Watching.Add(new WatchRowViewModel(w, now, Units, marked.Contains(w.Station.Call), s.Band));
+            Watching.Add(new WatchRowViewModel(w, now, Units, marked.Contains(w.Station.Call), s.Band, s.CallBusyStations));
         WatchingCanFold = WatchingSummary.CanFold(s.Rank.Watching) && !Watching.Any(w => w.CallWhenFree);
         WatchingSummaryText = WatchingSummary.Text(s.Rank.Watching);
         OnPropertyChanged(nameof(WatchingFolded));
@@ -1045,6 +1045,13 @@ public sealed partial class OperateViewModel : ObservableObject
     {
         _line.Clicked();
         _commands.Call(row.Call);
+    }
+
+    /// <summary>Calls a Watching station now, although it is busy or quiet (issue #342).</summary>
+    [RelayCommand]
+    private void CallWatched(WatchRowViewModel? row)
+    {
+        if (row is not null) _commands.Call(row.Call);
     }
 
     /// <summary>Marks a Watching station to be called once its contact is over, or cancels the mark.</summary>

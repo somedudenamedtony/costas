@@ -92,6 +92,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         ChimeOnCaller = s.Operating.ChimeOnCaller;
         AnswerAllInTurn = s.Operating.AnswerAllInTurn;
         KeepCallingWhenBusy = s.Operating.KeepCallingWhenBusy;
+        CallBusyStations = s.Operating.CallBusyStations;
         var rtty = SettingsMapper.Rtty(s);
         RttySpeed = rtty.Baud.ToString("0.##", CultureInfo.InvariantCulture);
         RttyShift = rtty.ShiftHz.ToString(CultureInfo.InvariantCulture);
@@ -687,6 +688,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>Keep calling a station that is working someone else instead of stopping.</summary>
     [ObservableProperty]
     public partial bool KeepCallingWhenBusy { get; set; }
+
+    /// <summary>Show Call on stations that are busy or quiet, and let a Call on a busy station go out (issue #342).</summary>
+    [ObservableProperty]
+    public partial bool CallBusyStations { get; set; }
 
     /// <summary>RTTY speeds offered, in baud.</summary>
     public IReadOnlyList<string> RttySpeeds { get; } = [.. RttyFormat.Speeds.Select(b => b.ToString("0.##", CultureInfo.InvariantCulture))];
@@ -2167,6 +2172,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             s.Operating.ChimeOnCaller = ChimeOnCaller;
             s.Operating.AnswerAllInTurn = AnswerAllInTurn;
             s.Operating.KeepCallingWhenBusy = KeepCallingWhenBusy;
+            s.Operating.CallBusyStations = CallBusyStations;
             s.Operating.RttyBaud = Dbl(RttySpeed, 45, 75, RttyFormat.Standard.Baud);
             s.Operating.RttyShiftHz = Int(RttyShift, 170, 850, RttyFormat.Standard.ShiftHz);
             s.Operating.RttyReverse = RttyReverse;

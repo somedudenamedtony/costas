@@ -56,4 +56,13 @@ public sealed record ContactSettings
     /// operator stops. Off by default.
     /// </summary>
     public bool KeepCallingWhenBusy { get; init; }
+
+    /// <summary>
+    /// Let the operator call a station that is in a contact with someone else or has gone quiet (issue #342): Call
+    /// shows on those rows, and a Call on a station in another contact goes out (tail-ending) instead of ending as
+    /// <see cref="ContactOutcome.AnsweredOther"/>. The station's replies in that same contact do not end the call; if it
+    /// then picks another caller the call ends as usual, unless <see cref="KeepCallingWhenBusy"/> is on. Applies only to
+    /// a Call the operator makes, never to Auto-call or Call when free. On by default (owner decision 2026-12-23).
+    /// </summary>
+    public bool CallBusyStations { get; init; } = true;
 }

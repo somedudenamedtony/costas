@@ -121,8 +121,8 @@ public static class RemoteStateBuilder
                 log?.ContactsWith(x.Station.Call).Count ?? 0, units, nowUtc), s))],
             // A station marked Call when free stays listed past the row limit, so its mark can always be seen and cancelled.
             Watching = [.. s.Rank.Watching.Where((w, i) => i < MaxRows || marked.Contains(w.Station.Call))
-                .Select(x => new WatchRowViewModel(x, nowUtc, units, marked.Contains(x.Station.Call), s.Band))
-                .Select(x => new RemoteWatch(x.Call, x.Where, x.Why, x.Reason, x.CallWhenFree))],
+                .Select(x => new WatchRowViewModel(x, nowUtc, units, marked.Contains(x.Station.Call), s.Band, s.CallBusyStations))
+                .Select(x => new RemoteWatch(x.Call, x.Where, x.Why, x.Reason, x.CallWhenFree, x.ShowCall ? x.CallText : string.Empty))],
             Signal = Signal(s, nowUtc, ctx, log, band),
             TonightTitle = $"Worked this session · {s.Tonight.Count}",
             Tonight = [.. s.Tonight.OrderByDescending(t => t.TimeUtc).Take(MaxRecent).Select(t => new RemoteTonight(t.Call,
@@ -164,7 +164,7 @@ public static class RemoteStateBuilder
     private static RemotePinned Pinned(RankedStation f, SessionSnapshot s, DateTime nowUtc, DistanceUnit units, HashSet<string> marked, bool inContact)
     {
         var x = new FollowRowViewModel(f, nowUtc, units, marked.Contains(f.Station.Call), s.FollowedQuiet.Contains(f.Station.Call, StringComparer.Ordinal),
-            s.Band, s.Pileups.GetValueOrDefault(Callsign.Normalize(f.Station.Call)), inContact ? s.Contact!.DxCall : null);
+            s.Band, s.Pileups.GetValueOrDefault(Callsign.Normalize(f.Station.Call)), inContact ? s.Contact!.DxCall : null, s.CallBusyStations);
         return new RemotePinned(x.Call, x.Where, x.Why, x.Status, x.Db, x.LastHeard, x.ShowCall ? x.CallText : string.Empty,
             x.CanMarkFree, x.CallWhenFree) { Calling = x.Callers, InContact = x.IsInContact };
     }
