@@ -129,6 +129,10 @@ public sealed partial class MainViewModel : ObservableObject, IOperateCommands, 
         Update = new UpdateBarViewModel(host.Updates, () => BusyOnAir,
             () => Shutdown(), version => ShowUpdateSplash(version), (name, props) => host.Usage?.Track(name, props),
             () => new UpdateHandOff(host.Radios, host.Paths.Root, TimeProvider.System, r => RadioLauncher.Start(r, host.Args.Home)));
+        DrawingOffer = new DrawingOfferViewModel(
+            DrawingChoice.Offer(OperatingSystem.IsLinux(), host.RunMarker?.LastRunEndedBadly ?? false,
+                DrawingChoice.UseCpu(host.Args, host.Settings.Current.Appearance, OperatingSystem.IsLinux())),
+            () => host.Settings.Update(s => s.Appearance.DrawWithCpu = true));
         Logged = new LoggedNoticeViewModel(() => host.Clock.UtcNow, new LoggedContactStore(host.Qsos, host.Countries, host.LogHold, host.RebuildLogIndex));
         Mini = new MiniViewModel(Operate, this, () => HaltCommand.Execute(null));
         Mini.HuntDismissed += () => HuntDismissCommand.Execute(null);
@@ -281,6 +285,9 @@ public sealed partial class MainViewModel : ObservableObject, IOperateCommands, 
 
     /// <summary>The update bar.</summary>
     public UpdateBarViewModel Update { get; }
+
+    /// <summary>The Linux offer to draw with the CPU after a run that did not close properly.</summary>
+    public DrawingOfferViewModel DrawingOffer { get; }
 
     /// <summary>The "Logged" notice in the corner of the window.</summary>
     public LoggedNoticeViewModel Logged { get; }

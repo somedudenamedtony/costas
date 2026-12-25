@@ -22,7 +22,7 @@ public sealed class BackupRestoreViewModelTests : IDisposable
 
     public void Dispose()
     {
-        SqliteConnection.ClearAllPools();
+        foreach (var file in Directory.EnumerateFiles(_dir, "*.db", SearchOption.AllDirectories)) SqliteDatabase.ReleasePool(file);
         try { Directory.Delete(_dir, recursive: true); }
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
@@ -124,7 +124,7 @@ public sealed class BackupRestoreViewModelTests : IDisposable
         var copy = Copy("2026-12-21", 3);
         var vm = Vm([copy]);
         vm.RestoreCommand.Execute(null);
-        SqliteConnection.ClearAllPools();
+        SqliteDatabase.ReleasePool(copy.Path);
         File.Delete(copy.Path);
 
         vm.RestoreCommand.Execute(null);

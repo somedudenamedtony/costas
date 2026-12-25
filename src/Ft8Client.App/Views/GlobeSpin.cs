@@ -23,6 +23,16 @@ public sealed class GlobeSpin
     /// <summary>The timer step while turning: the globe's look and speed, unchanged.</summary>
     public static readonly TimeSpan TurnInterval = TimeSpan.FromMilliseconds(50);
 
+    /// <summary>
+    /// The timer step while turning when the windows are drawn with the CPU (Settings › Appearance › Drawing): four
+    /// redraws a second instead of twenty, each turning four times as far, so the globe keeps its speed for a fifth of the
+    /// drawing work. At 4K a twenty-a-second globe alone kept one CPU core busy (issue #311).
+    /// </summary>
+    public static readonly TimeSpan CalmTurnInterval = TimeSpan.FromMilliseconds(200);
+
+    /// <summary>Degrees of longitude per step at <see cref="TurnInterval"/>.</summary>
+    public const double TurnDegrees = 0.3;
+
     /// <summary>The timer step while resting: only to notice that it should turn again.</summary>
     public static readonly TimeSpan RestInterval = TimeSpan.FromSeconds(1);
 
@@ -46,5 +56,14 @@ public sealed class GlobeSpin
         free && windowShown && nowUtc - _lastActivityUtc < RestAfter;
 
     /// <summary>The timer step for the state <see cref="ShouldTurn"/> gave.</summary>
-    public static TimeSpan IntervalFor(bool turning) => turning ? TurnInterval : RestInterval;
+    public static TimeSpan IntervalFor(bool turning) => IntervalFor(turning, calm: false);
+
+    /// <summary>The timer step for the state <see cref="ShouldTurn"/> gave; <paramref name="calm"/> when drawing with the CPU.</summary>
+    public static TimeSpan IntervalFor(bool turning, bool calm) => !turning ? RestInterval : TurningInterval(calm);
+
+    /// <summary>The timer step while turning: <see cref="CalmTurnInterval"/> when <paramref name="calm"/>, else <see cref="TurnInterval"/>.</summary>
+    public static TimeSpan TurningInterval(bool calm) => calm ? CalmTurnInterval : TurnInterval;
+
+    /// <summary>Degrees to turn each step, so the globe turns at the same speed whichever interval is used.</summary>
+    public static double StepDegrees(bool calm) => TurnDegrees * TurningInterval(calm).Ticks / TurnInterval.Ticks;
 }

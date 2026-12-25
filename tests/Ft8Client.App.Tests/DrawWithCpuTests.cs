@@ -89,6 +89,18 @@ public class DrawWithCpuTests
     }
 
     [Fact]
+    public void Composition_Linux_RedrawsEachChangedPartOnItsOwn()
+    {
+        var linux = Program.Composition(linux: true);
+        linux.Should().NotBeNull();
+        linux!.UseRegionDirtyRectClipping.Should().BeTrue();
+        linux.MaxDirtyRects.Should().Be(Program.MaxDirtyRects);
+    }
+
+    [Fact]
+    public void Composition_NotLinux_AvaloniaDefault() => Program.Composition(linux: false).Should().BeNull();
+
+    [Fact]
     public void BuildAvaloniaApp_EitherChoice_Builds()
     {
         Program.BuildAvaloniaApp(drawWithCpu: true).Should().NotBeNull();

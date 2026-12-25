@@ -105,6 +105,55 @@ public class GlobeSpinTests
     }
 
     [Fact]
+    public void IntervalFor_Calm_FourRedrawsASecondAndTheSameRest()
+    {
+        GlobeSpin.IntervalFor(true, calm: true).Should().Be(TimeSpan.FromMilliseconds(200));
+        GlobeSpin.IntervalFor(false, calm: true).Should().Be(GlobeSpin.RestInterval);
+        GlobeSpin.IntervalFor(true, calm: false).Should().Be(GlobeSpin.TurnInterval);
+    }
+
+    [Fact]
+    public void StepDegrees_CalmOrNot_SameSpeed()
+    {
+        GlobeSpin.StepDegrees(false).Should().Be(0.3, "the globe turns exactly as before");
+        var normal = GlobeSpin.StepDegrees(false) / GlobeSpin.TurnInterval.TotalSeconds;
+        var calm = GlobeSpin.StepDegrees(true) / GlobeSpin.CalmTurnInterval.TotalSeconds;
+        calm.Should().BeApproximately(normal, 1e-9, "fewer, larger steps keep the globe's speed");
+    }
+
+    [Fact]
+    public async Task StationMap_Calm_TurnsInLargerStepsLessOftenAndWakesCalm()
+    {
+        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(GlobeSpinTests).Assembly);
+        await session.Dispatch(() =>
+        {
+            var clock = new SettableTime(T0);
+            var map = new StationMap { World = true, Width = 300, Height = 300, Time = clock, Calm = true };
+            var window = new Window { Content = map, Width = 400, Height = 400 };
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            try
+            {
+                var before = map.Longitude;
+                map.TickForTests();
+                map.Longitude.Should().BeApproximately((before + GlobeSpin.StepDegrees(true)) % 360, 1e-9);
+                map.SpinInterval.Should().Be(GlobeSpin.CalmTurnInterval);
+
+                clock.Now = T0 + GlobeSpin.RestAfter + TimeSpan.FromSeconds(1);
+                map.TickForTests();
+                map.SpinInterval.Should().Be(GlobeSpin.RestInterval, "it still rests when idle");
+
+                window.RaiseEvent(new Avalonia.Input.KeyEventArgs { RoutedEvent = Avalonia.Input.InputElement.KeyDownEvent, Key = Avalonia.Input.Key.A });
+                map.SpinInterval.Should().Be(GlobeSpin.CalmTurnInterval, "waking keeps the calm pace");
+            }
+            finally
+            {
+                window.Close();
+            }
+        }, CancellationToken.None);
+    }
+
+    [Fact]
     public async Task StationMap_WindowMinimized_Rests()
     {
         var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(GlobeSpinTests).Assembly);

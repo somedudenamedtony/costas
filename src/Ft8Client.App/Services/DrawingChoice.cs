@@ -17,6 +17,12 @@ namespace Ft8Client.App.Services;
 /// </summary>
 public static class DrawingChoice
 {
+    /// <summary>
+    /// True when this run draws with the CPU: set once by the program as it starts, before any window opens, and read by
+    /// controls that redraw on a timer (the spinning globe) to redraw less often.
+    /// </summary>
+    public static bool CpuInUse { get; internal set; }
+
     /// <summary>True to draw with the CPU.</summary>
     public static bool UseCpu(CommandLine args, AppearanceOptions appearance, bool linux)
     {
@@ -24,4 +30,10 @@ public static class DrawingChoice
         ArgumentNullException.ThrowIfNull(appearance);
         return linux && (args.DrawWithCpu || appearance.DrawWithCpu);
     }
+
+    /// <summary>
+    /// True to offer drawing with the CPU at start-up: on Linux, when the last run did not close properly (a frozen screen
+    /// often ends in the power button) and the windows are not drawn with the CPU already.
+    /// </summary>
+    public static bool Offer(bool linux, bool lastRunEndedBadly, bool drawingWithCpu) => linux && lastRunEndedBadly && !drawingWithCpu;
 }

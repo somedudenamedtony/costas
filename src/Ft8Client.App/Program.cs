@@ -7,6 +7,7 @@
 // see the GNU General Public License in LICENSE for details.
 
 using Avalonia;
+using Avalonia.Rendering.Composition;
 using Ft8Client.App.Engine;
 using Ft8Client.App.Services;
 using Serilog;
@@ -34,6 +35,7 @@ internal static class Program
             App.Host = AppHost.StartAsync(cmd).GetAwaiter().GetResult();
             var cpu = DrawingChoice.UseCpu(cmd, App.Host.Settings.Current.Appearance, OperatingSystem.IsLinux());
             if (cpu) Log.Information("Drawing the windows with the CPU, not the graphics card");
+            DrawingChoice.CpuInUse = cpu;
             var code = BuildAvaloniaApp(cpu).StartWithClassicDesktopLifetime(args);
             // The app has shut down (radio, jt9 and log closed), so an update that installs elsewhere can start Costas again.
             if (UpdateService.RunAfterExit is { } next) System.Diagnostics.Process.Start(next)?.Dispose();
@@ -54,6 +56,7 @@ internal static class Program
         {
             Log.Fatal(ex, "Unhandled exception");
             Ft8Client.Integrations.Crash.CrashReporter.Capture(ex);
+            App.Host?.RunMarker?.End();
             ReleasePtt();
             Console.Error.WriteLine(ex);
             return 1;
@@ -85,6 +88,8 @@ internal static class Program
                 Environment.CurrentManagedThreadId == s_mainThread ? "the UI thread" : "a background thread");
             // Queued at once, so a release that runs out of time cannot cost the report.
             if (ex is not null) Ft8Client.Integrations.Crash.CrashReporter.Capture(ex);
+            // A crash is reported on its own; it must not read as a frozen screen at the next start.
+            App.Host?.RunMarker?.End();
             ReleasePtt();
             // The process ends right after this handler: send the report now (only when online; the cache keeps it otherwise).
             Ft8Client.Integrations.Crash.CrashReporter.Flush(TimeSpan.FromSeconds(3));
@@ -122,6 +127,19 @@ internal static class Program
     internal static AppBuilder BuildAvaloniaApp(bool drawWithCpu)
     {
         var builder = AppBuilder.Configure<App>().UsePlatformDetect().LogToTrace();
+        if (Composition(OperatingSystem.IsLinux()) is { } composition) builder = builder.With(composition);
         return drawWithCpu ? builder.With(new X11PlatformOptions { RenderingMode = [X11RenderingMode.Software] }) : builder;
     }
+
+    /// <summary>
+    /// Linux only: redraw each changed part of the window on its own (up to <see cref="MaxDirtyRects"/> of them) rather than
+    /// one box around them all. The slot countdown near the top and the waterfall at the bottom change several times a
+    /// second, and one box around both was nearly the whole window, so all of it was redrawn every time (issue #311: at
+    /// 4K that took 42% of a CPU core, 35% with this). Windows keeps Avalonia's default, which has had no complaints.
+    /// </summary>
+    internal static CompositionOptions? Composition(bool linux) =>
+        linux ? new CompositionOptions { UseRegionDirtyRectClipping = true, MaxDirtyRects = MaxDirtyRects } : null;
+
+    /// <summary>The most separate parts redrawn on their own before Avalonia merges them (<see cref="Composition"/>).</summary>
+    internal const int MaxDirtyRects = 8;
 }
