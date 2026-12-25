@@ -30,6 +30,8 @@ public static class NewSettings
         "log-restore",
         // Contacts › Station is busy › Let me call a station that is in a contact or has gone quiet (issue #342).
         "call-busy-stations",
+        // Appearance › Drawing › Draw with the CPU instead of the graphics card (Linux only; hidden, so seen, elsewhere).
+        "draw-with-cpu",
     ];
 
     /// <summary>

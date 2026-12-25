@@ -145,11 +145,24 @@ public class SettingsWindowTests
                 marked.Should().AllSatisfy(c => (c is TabItem or Expander || (c is Grid g && g.Classes.Contains("field"))).Should()
                     .BeTrue($"{NewSetting.GetId(c)} is on a page, a section or a Grid.field"));
 
-                // Tests run with --simulate, where Restore the log is hidden: with nothing to show, it counts as seen
-                // so the menu's dot can clear. A setting that shows counts as seen once its page has been opened.
-                var contacts = pages.Items.OfType<TabItem>().Single(t => (string)t.Header! == "Contacts");
-                marked.Single(c => NewSetting.GetId(c) == "call-busy-stations").GetLogicalAncestors().Should().Contain(contacts);
-                foreach (var page in pages.Items.OfType<TabItem>().Where(t => t.IsVisible)) pages.SelectedItem = page;
+                // A mark this station never shows (Restore the log under --simulate, CPU drawing off Linux) counts as
+                // seen at once; the others point the way from the sidebar until their page and section are opened.
+                var nav = window.FindControl<StackPanel>("Nav")!;
+                var shown = marked.Where(c => c.IsVisible && c.GetLogicalAncestors().OfType<Control>().TakeWhile(a => a is not TabControl).All(a => a.IsVisible)).ToList();
+                marked.Count.Should().BeGreaterThan(shown.Count, "Restore the log is hidden in simulation, so the hidden path is covered too");
+                shown.Should().NotBeEmpty("the busy-station setting is on the Contacts page on every platform");
+                foreach (var c in shown)
+                {
+                    var page = c as TabItem ?? c.GetLogicalAncestors().OfType<TabItem>().First();
+                    if (ReferenceEquals(pages.SelectedItem, page)) continue;
+                    NavDot(nav, (string)page.Header!).Should().BeTrue($"the sidebar points at {page.Header} for {NewSetting.GetId(c)}");
+                }
+                foreach (var c in shown)
+                {
+                    pages.SelectedItem = c as TabItem ?? c.GetLogicalAncestors().OfType<TabItem>().First();
+                    foreach (var e in c.GetLogicalAncestors().OfType<Expander>()) e.IsExpanded = true;
+                    NavDot(nav, (string)((TabItem)pages.SelectedItem!).Header!).Should().BeFalse("the page has been looked at");
+                }
                 window.Close();
             }, CancellationToken.None);
 
@@ -243,6 +256,13 @@ public class SettingsWindowTests
             AppearanceTests.DeleteWhenSettled(dir);
         }
     }
+
+    private static bool NavDot(StackPanel nav, string title) =>
+        nav.Children.OfType<Button>().Single(b => TitleOf(b) == title)
+            .GetLogicalDescendants().OfType<Avalonia.Controls.Shapes.Ellipse>().Any();
+
+    private static string? TitleOf(Button b) =>
+        b.Content is TextBlock t ? t.Text : (b.Content as Control)?.GetLogicalDescendants().OfType<TextBlock>().FirstOrDefault()?.Text;
 
     // A page with a new setting has a dot beside its title, so the title is the first text in the button.
     private static IEnumerable<string?> NavTitles(StackPanel nav) =>
