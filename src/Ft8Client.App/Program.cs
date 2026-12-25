@@ -7,6 +7,7 @@
 // see the GNU General Public License in LICENSE for details.
 
 using Avalonia;
+using Avalonia.Rendering.Composition;
 using Ft8Client.App.Engine;
 using Ft8Client.App.Services;
 using Serilog;
@@ -122,6 +123,19 @@ internal static class Program
     internal static AppBuilder BuildAvaloniaApp(bool drawWithCpu)
     {
         var builder = AppBuilder.Configure<App>().UsePlatformDetect().LogToTrace();
+        if (Composition(OperatingSystem.IsLinux()) is { } composition) builder = builder.With(composition);
         return drawWithCpu ? builder.With(new X11PlatformOptions { RenderingMode = [X11RenderingMode.Software] }) : builder;
     }
+
+    /// <summary>
+    /// Linux only: redraw each changed part of the window on its own (up to <see cref="MaxDirtyRects"/> of them) rather than
+    /// one box around them all. The slot countdown near the top and the waterfall at the bottom change several times a
+    /// second, and one box around both was nearly the whole window, so all of it was redrawn every time (issue #311: at
+    /// 4K that took 42% of a CPU core, 35% with this). Windows keeps Avalonia's default, which has had no complaints.
+    /// </summary>
+    internal static CompositionOptions? Composition(bool linux) =>
+        linux ? new CompositionOptions { UseRegionDirtyRectClipping = true, MaxDirtyRects = MaxDirtyRects } : null;
+
+    /// <summary>The most separate parts redrawn on their own before Avalonia merges them (<see cref="Composition"/>).</summary>
+    internal const int MaxDirtyRects = 8;
 }
