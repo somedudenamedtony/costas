@@ -391,6 +391,9 @@ public sealed class AppHost : IAsyncDisposable
     /// <summary>This copy's hold on the data folder; released last on shutdown.</summary>
     public SingleInstance? Instance { get; private init; }
 
+    /// <summary>Whether the last run closed properly, and this run's marker (<see cref="Services.RunMarker"/>); null until started.</summary>
+    public RunMarker? RunMarker { get; private set; }
+
     /// <summary>What happened at start to a backup copy the operator chose to restore, or null when none was waiting.</summary>
     public LogRestoreOutcome? RestoredAtStart { get; private init; }
 
@@ -458,6 +461,9 @@ public sealed class AppHost : IAsyncDisposable
         var host = new AppHost(args, paths, settings) { Crashes = crashes, Instance = instance, Radios = folders, RestoredAtStart = restored };
         started = host;
         await host.InitializeAsync().ConfigureAwait(false);
+        // Once started: a start that fails has its own report and must not read as a frozen screen next time.
+        host.RunMarker = RunMarker.Start(paths.Root, DateTime.UtcNow);
+        if (host.RunMarker.LastRunEndedBadly) Log.Warning("The last run of Costas did not close properly (reset, power cut, frozen screen or killed)");
         return host;
     }
 
@@ -2179,6 +2185,8 @@ public sealed class AppHost : IAsyncDisposable
         {
             Log.Warning(ex, "Writing the log's journal into the database on exit failed");
         }
+        // Closed properly: the next start has nothing to offer. Before the lock goes, so the next copy reads it after.
+        RunMarker?.End();
         // Last: an update starts the new version as soon as this returns, and it must be able to take the lock.
         Instance?.Dispose();
         _decoder?.Dispose();

@@ -30,4 +30,10 @@ public static class DrawingChoice
         ArgumentNullException.ThrowIfNull(appearance);
         return linux && (args.DrawWithCpu || appearance.DrawWithCpu);
     }
+
+    /// <summary>
+    /// True to offer drawing with the CPU at start-up: on Linux, when the last run did not close properly (a frozen screen
+    /// often ends in the power button) and the windows are not drawn with the CPU already.
+    /// </summary>
+    public static bool Offer(bool linux, bool lastRunEndedBadly, bool drawingWithCpu) => linux && lastRunEndedBadly && !drawingWithCpu;
 }

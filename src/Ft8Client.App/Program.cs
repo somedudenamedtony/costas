@@ -56,6 +56,7 @@ internal static class Program
         {
             Log.Fatal(ex, "Unhandled exception");
             Ft8Client.Integrations.Crash.CrashReporter.Capture(ex);
+            App.Host?.RunMarker?.End();
             ReleasePtt();
             Console.Error.WriteLine(ex);
             return 1;
@@ -87,6 +88,8 @@ internal static class Program
                 Environment.CurrentManagedThreadId == s_mainThread ? "the UI thread" : "a background thread");
             // Queued at once, so a release that runs out of time cannot cost the report.
             if (ex is not null) Ft8Client.Integrations.Crash.CrashReporter.Capture(ex);
+            // A crash is reported on its own; it must not read as a frozen screen at the next start.
+            App.Host?.RunMarker?.End();
             ReleasePtt();
             // The process ends right after this handler: send the report now (only when online; the cache keeps it otherwise).
             Ft8Client.Integrations.Crash.CrashReporter.Flush(TimeSpan.FromSeconds(3));

@@ -345,13 +345,17 @@ delete that folder.
 
 On a computer with built-in graphics, Costas beside another program that draws a lot (an SDR panadapter, say) can be
 more than the graphics can handle: the waterfall and globe stop, rows flicker, or the whole screen stops answering.
-Two things to try, one at a time:
 
-- In Operate's **Heard here** panel, set the map to **Around me** instead of **World**, so the globe stops spinning.
 - Draw with the CPU: **Settings › Appearance › Drawing**, then restart Costas. If Costas freezes before you can get
   there, start it once from a terminal with `costas --draw-with-cpu` (or `./CostasApp.AppImage --draw-with-cpu`).
+  After a freeze that needed a reset or the power button, Costas offers this itself the next time it starts: click
+  **Draw with the CPU** on the bar at the top of the window.
+- If drawing with the CPU makes Costas feel slow or jerky, ease its load: set the map in Operate's **Heard here**
+  panel to **Around me** instead of **World**, and keep the Costas window smaller than the whole screen. The drawing
+  work grows with the window's size. While drawing with the CPU, the globe turns in fewer, larger steps for the same
+  reason.
 
-If either helps, please tell us through [Report a problem](#report-a-problem-or-send-feedback), with your graphics
+If this helps, please tell us through [Report a problem](#report-a-problem-or-send-feedback), with your graphics
 (for example *Intel integrated*) and screen size.
 
 ## Costas does not open after an update {#costas-does-not-open-after-an-update}

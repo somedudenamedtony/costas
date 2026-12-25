@@ -648,7 +648,9 @@ See [Operating from a phone](phone.md).
   freezes or flickers while Costas runs beside another busy program, such as an SDR panadapter, on a computer with
   built-in graphics. It takes effect the next time Costas starts. If Costas freezes before you can reach Settings,
   start it once from a terminal with `--draw-with-cpu` (for example `costas --draw-with-cpu`, or
-  `./CostasApp.AppImage --draw-with-cpu`).
+  `./CostasApp.AppImage --draw-with-cpu`). After a run that did not close properly (a reset, a power cut, a frozen
+  screen), Costas offers to turn this on with a bar at the top of the window. While it is on, the globe on the map
+  turns in fewer, larger steps, at the same speed.
 - **Language**: **Same as this computer** (the default) follows the language Windows or Linux is set to, falling back
   to English when Costas has no translation for it. You can also pick **English**, **Deutsch** (German),
   **Nederlands** (Dutch) or **Español** (Spanish). Costas switches language the next time it starts. The German,

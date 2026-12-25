@@ -421,6 +421,34 @@
         </DockPanel>
       </DockPanel>
     </Border>
+    <!-- Linux, after a run that did not close properly (issue #311: a whole-PC freeze on built-in graphics that drawing
+         with the CPU avoided). Same look as the update bar. -->
+    <Border x:Name="DrawingOfferBar" IsVisible="{Binding DrawingOffer.Visible}" Classes.slim="{Binding Operate.Compact}" CornerRadius="6"
+            Background="{DynamicResource CardBackgroundBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1">
+      <Border.Styles>
+        <Style Selector="Border#DrawingOfferBar">
+          <Setter Property="Margin" Value="16,0,16,8" />
+          <Setter Property="Padding" Value="12,8" />
+        </Style>
+        <Style Selector="Border#DrawingOfferBar.slim">
+          <Setter Property="Margin" Value="16,0,16,6" />
+          <Setter Property="Padding" Value="10,2" />
+        </Style>
+        <Style Selector="Border#DrawingOfferBar.slim Button">
+          <Setter Property="Padding" Value="9,1" />
+          <Setter Property="MinHeight" Value="24" />
+          <Setter Property="FontSize" Value="12" />
+        </Style>
+      </Border.Styles>
+      <DockPanel LastChildFill="True">
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+          <Button Content="{l:Tr 'Draw with the CPU'}" Classes="accent" Command="{Binding DrawingOffer.TurnOnCommand}" IsVisible="{Binding !DrawingOffer.Done}" />
+          <Button Content="{l:Tr 'Not now'}" Command="{Binding DrawingOffer.DismissCommand}" IsVisible="{Binding !DrawingOffer.Done}" />
+          <Button Content="{l:Tr 'OK'}" Command="{Binding DrawingOffer.DismissCommand}" IsVisible="{Binding DrawingOffer.Done}" />
+        </StackPanel>
+        <TextBlock Text="{Binding DrawingOffer.Text}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0" />
+      </DockPanel>
+    </Border>
     </StackPanel>
 
     <Panel Grid.Row="4">
