@@ -28,6 +28,8 @@ public static class NewSettings
     [
         // Logbooks › Backups › Restore the log (after v0.1.1143).
         "log-restore",
+        // Contacts › Station is busy › Let me call a station that is in a contact or has gone quiet (issue #342).
+        "call-busy-stations",
     ];
 
     /// <summary>

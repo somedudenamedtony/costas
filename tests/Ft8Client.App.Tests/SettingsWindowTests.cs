@@ -146,7 +146,10 @@ public class SettingsWindowTests
                     .BeTrue($"{NewSetting.GetId(c)} is on a page, a section or a Grid.field"));
 
                 // Tests run with --simulate, where Restore the log is hidden: with nothing to show, it counts as seen
-                // so the menu's dot can clear.
+                // so the menu's dot can clear. A setting that shows counts as seen once its page has been opened.
+                var contacts = pages.Items.OfType<TabItem>().Single(t => (string)t.Header! == "Contacts");
+                marked.Single(c => NewSetting.GetId(c) == "call-busy-stations").GetLogicalAncestors().Should().Contain(contacts);
+                foreach (var page in pages.Items.OfType<TabItem>().Where(t => t.IsVisible)) pages.SelectedItem = page;
                 window.Close();
             }, CancellationToken.None);
 
