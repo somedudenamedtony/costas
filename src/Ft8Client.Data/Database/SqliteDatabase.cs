@@ -32,9 +32,7 @@ public sealed class SqliteDatabase
         ConfigureDapper();
         var dir = Path.GetDirectoryName(Path.GetFullPath(path));
         if (dir is not null) Directory.CreateDirectory(dir);
-        _connectionString = new SqliteConnectionStringBuilder { DataSource = path, Pooling = true, ForeignKeys = true,
-            DefaultTimeout = (int)BusyTimeout.TotalSeconds,
-        }.ToString();
+        _connectionString = FileConnectionString(path);
         using var c = Open();
         c.Execute("PRAGMA journal_mode=WAL;");
         Migrate(c);
@@ -89,6 +87,23 @@ public sealed class SqliteDatabase
         c.Execute("PRAGMA wal_checkpoint(TRUNCATE);");
         SqliteConnection.ClearPool(c);
     }
+
+    /// <summary>
+    /// Closes the idle pooled connections to the database at <paramref name="path"/> (spelled as given to the
+    /// constructor), so the file can be moved, replaced or deleted. It touches only that file's pool: clearing every pool
+    /// at once (<see cref="SqliteConnection.ClearAllPools"/>) can, in Microsoft.Data.Sqlite 10, close a connection another
+    /// thread is opening on a different file, which then fails with "Cannot access a disposed object".
+    /// </summary>
+    public static void ReleasePool(string path)
+    {
+        using var c = new SqliteConnection(FileConnectionString(path));
+        SqliteConnection.ClearPool(c);
+    }
+
+    private static string FileConnectionString(string path) =>
+        new SqliteConnectionStringBuilder { DataSource = path, Pooling = true, ForeignKeys = true,
+            DefaultTimeout = (int)BusyTimeout.TotalSeconds,
+        }.ToString();
 
     /// <summary>The schema version of an open connection.</summary>
     public static int Version(SqliteConnection c) => c.ExecuteScalar<int>("PRAGMA user_version;");
