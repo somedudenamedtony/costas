@@ -17,6 +17,12 @@ namespace Ft8Client.App.Services;
 /// </summary>
 public static class DrawingChoice
 {
+    /// <summary>
+    /// True when this run draws with the CPU: set once by the program as it starts, before any window opens, and read by
+    /// controls that redraw on a timer (the spinning globe) to redraw less often.
+    /// </summary>
+    public static bool CpuInUse { get; internal set; }
+
     /// <summary>True to draw with the CPU.</summary>
     public static bool UseCpu(CommandLine args, AppearanceOptions appearance, bool linux)
     {

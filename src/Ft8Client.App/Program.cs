@@ -35,6 +35,7 @@ internal static class Program
             App.Host = AppHost.StartAsync(cmd).GetAwaiter().GetResult();
             var cpu = DrawingChoice.UseCpu(cmd, App.Host.Settings.Current.Appearance, OperatingSystem.IsLinux());
             if (cpu) Log.Information("Drawing the windows with the CPU, not the graphics card");
+            DrawingChoice.CpuInUse = cpu;
             var code = BuildAvaloniaApp(cpu).StartWithClassicDesktopLifetime(args);
             // The app has shut down (radio, jt9 and log closed), so an update that installs elsewhere can start Costas again.
             if (UpdateService.RunAfterExit is { } next) System.Diagnostics.Process.Start(next)?.Dispose();

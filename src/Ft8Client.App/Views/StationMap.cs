@@ -13,6 +13,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Ft8Client.App.Services;
 using Ft8Client.App.ViewModels;
 using Ft8Client.Core;
 using Ft8Client.Core.Geo;
@@ -89,7 +90,7 @@ public sealed class StationMap : Control
     {
         // Starts resting; coming onto the screen counts as activity (OnAttachedToVisualTree), read from Time.
         _gate = new GlobeSpin(DateTime.MinValue);
-        _spin = new DispatcherTimer { Interval = GlobeSpin.TurnInterval };
+        _spin = new DispatcherTimer { Interval = GlobeSpin.TurningInterval(Calm) };
         _spin.Tick += (_, _) => Step();
     }
 
@@ -97,12 +98,18 @@ public sealed class StationMap : Control
     private void Step()
     {
         var turning = ShouldTurn();
-        var interval = GlobeSpin.IntervalFor(turning);
+        var interval = GlobeSpin.IntervalFor(turning, Calm);
         if (_spin.Interval != interval) _spin.Interval = interval;
         if (!turning) return;
-        _longitude = (_longitude + 0.3) % 360;
+        _longitude = (_longitude + GlobeSpin.StepDegrees(Calm)) % 360;
         InvalidateVisual();
     }
+
+    /// <summary>
+    /// True to turn in fewer, larger steps (<see cref="GlobeSpin.CalmTurnInterval"/>): when the windows are drawn with the
+    /// CPU, where every redraw costs CPU time. Tests set it directly.
+    /// </summary>
+    internal bool Calm { get; set; } = DrawingChoice.CpuInUse;
 
     /// <summary>The clock the globe's rest reads; tests move a fake one.</summary>
     internal TimeProvider Time { get; set; } = TimeProvider.System;
@@ -111,7 +118,7 @@ public sealed class StationMap : Control
     internal bool ShouldTurn() =>
         _gate.ShouldTurn(IsEffectivelyVisible && World && !IsPointerOver && !_turned, WindowShown(), Time.GetUtcNow().UtcDateTime);
 
-    /// <summary>The timer step now: <see cref="GlobeSpin.TurnInterval"/> while turning, slower while resting; for tests.</summary>
+    /// <summary>The timer step now: <see cref="GlobeSpin.TurningInterval"/> while turning, slower while resting; for tests.</summary>
     internal TimeSpan SpinInterval => _spin.Interval;
 
     /// <summary>Runs one timer step; for tests.</summary>
@@ -129,7 +136,8 @@ public sealed class StationMap : Control
     {
         _gate.Activity(Time.GetUtcNow().UtcDateTime);
         // Back from resting: turn at once rather than at the next slow tick.
-        if (_spin.Interval != GlobeSpin.TurnInterval && ShouldTurn()) _spin.Interval = GlobeSpin.TurnInterval;
+        var turn = GlobeSpin.TurningInterval(Calm);
+        if (_spin.Interval != turn && ShouldTurn()) _spin.Interval = turn;
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
