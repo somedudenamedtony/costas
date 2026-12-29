@@ -86,6 +86,9 @@ public sealed class QsoRecord
     /// <summary>True when LoTW confirms it.</summary>
     public bool LotwConfirmed { get; set; }
 
+    /// <summary>True when the QRZ Logbook confirms it (<c>app_qrzlog_status</c> C): what QRZ's own awards credit.</summary>
+    public bool QrzConfirmed { get; set; }
+
     /// <summary>LoTW upload through TQSL: <c>none</c>, <c>uploaded</c> or <c>failed</c>.</summary>
     public string LotwUploadState { get; set; } = Log.UploadState.None;
 
