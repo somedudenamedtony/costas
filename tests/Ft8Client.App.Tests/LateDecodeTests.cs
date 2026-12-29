@@ -725,8 +725,10 @@ public class LateDecodeTests
         r.Decoder.Script(MySecondSlot.AddSeconds(15), TimeSpan.FromSeconds(0.5), TimeSpan.FromSeconds(0.3), "K1ABC N8WCR -10");
         await r.RunUntilAsync(MySecondSlot.AddSeconds(32));
 
-        r.Sent.Select(x => x.Message).Should().Equal("N8WCR W7LIT DN40", "N8WCR W7LIT DN40");
-        r.Sent[1].StartedUtc.Should().BeOnOrAfter(MySecondSlot.AddSeconds(30));
+        // The click may still start in this slot (the click late-start limit) and goes again in the next one either way.
+        r.Sent.Should().OnlyContain(x => x.Message == "N8WCR W7LIT DN40");
+        r.Sent.Count.Should().BeGreaterThanOrEqualTo(2);
+        r.Sent[^1].StartedUtc.Should().BeOnOrAfter(MySecondSlot.AddSeconds(30), "its report to K1ABC in between did not stop the call");
         var snap = r.Session.Snapshot;
         snap.Contact!.Outcome.Should().Be(ContactOutcome.InProgress);
         ContactPanelViewModel.From(snap.Contact, snap, r.Clock.UtcNow, DistanceUnit.Miles, null).ShowBusyChoices.Should().BeFalse();
