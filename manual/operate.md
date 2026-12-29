@@ -169,7 +169,8 @@ The stations you need that you can call right now, best first. At most 12 rows; 
 
 In FT8 the list fills in about 13 seconds into each slot, from Costas's early decode pass, so you can pick a station
 before the slot ends. When the full decode lands a couple of seconds later, the rows already shown keep their order:
-stations found only by the full decode go in at their rank, and stations that can no longer be called drop out.
+stations found only by the full decode go in at their rank, and stations that can no longer be called drop out. A
+station the full decode finds calling you still moves straight to the top.
 
 A station calling CQ stays listed for 2 minutes after it was last heard (change this in
 [Settings › Who to call](settings.md#who-to-call)), so one missed decode does not drop it. *Doing now* then says
@@ -203,6 +204,7 @@ again to stop.
 - Only stations heard in their latest slot are called. A CQ caller that missed a slot waits until it is heard again.
 - Stations you have worked drop out of the list as usual, so they are not called again.
 - If someone you marked **Call when free** comes free, that station goes first.
+- A station calling you is at the top of Next in line, so Auto-call answers it before calling anyone else.
 - A DXpedition Fox is worked the Hound way, just as when you click **Call**.
 
 Auto-call stops when you press **Esc** (even the first Esc, which keeps the contact for 4 slots so a late `RR73` still logs),
@@ -235,7 +237,7 @@ narrows **Chance** and **Where** (long text ends in "…"; hover for the full re
 **Last worked**, **Signal**, **Distance** and the **#** rank, in that order. **Last heard** is the last to go. Widen the window and
 they come back at the widths you set.
 
-How the order works: stations heard in the most recent slot come first, so the top row is one you can call right
+How the order works: a station calling you goes to the top, since it is waiting for your answer. After that, stations heard in the most recent slot come first, so the top row is one you can call right
 away. Within a slot, stations are grouped by need (new DXCC first). Within the same need, a station that reports
 hearing you itself on PSK Reporter comes before one only heard by others in its area, then by chance, then by how well
 they hear you, then by their signal. [Auto-call](#auto-call) works down the list in this order. The **ⓘ** beside the title shows the current rules in one sentence; click it to change
@@ -290,7 +292,8 @@ they then come back into Next in line as a *New call*.
 It has the same columns as Next in line, lined up under them (including the amber *calling* tag under a busy station's call), with two differences:
 
 - **Why** says whether your contact with them on this band and mode is confirmed: ***Not confirmed*** or *Confirmed*.
-  Stations not confirmed are listed first, as working them again is the usual reason to call.
+  Stations not confirmed are listed first, as working them again is the usual reason to call. A station calling you
+  goes above them all, as in Next in line.
 - **Doing now** says why they cannot be called right now instead, in grey: *In a contact with EA5HVK*, *Went quiet
   2 minutes ago* (counting up, like Last heard). The **Call** button still works, so you can call a station that went
   quiet, is finishing a contact, or is in a contact with someone else (see
