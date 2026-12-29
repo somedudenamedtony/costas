@@ -19,4 +19,10 @@ public sealed record TwelveDaysProgress(int Edition, DateTime StartUtc, DateTime
 {
     /// <summary>True when 12 days are confirmed.</summary>
     public bool Reached => ConfirmedDays >= QrzAwardBuilder.TwelveDaysGoal;
+
+    /// <summary>Each day worked but not confirmed, in order.</summary>
+    public IReadOnlyList<AwardItem> Unconfirmed { get; init; } = [];
+
+    /// <summary>Each day confirmed, in order.</summary>
+    public IReadOnlyList<AwardItem> ConfirmedItems { get; init; } = [];
 }

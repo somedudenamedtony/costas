@@ -82,7 +82,8 @@ public static class AwardBuilder
             .ToList();
         var five = bands.Where(b => FiveBands.Contains(b.Band!)).ToList();
         var vucc = BandPlan.Bands.Any(b => b.Band == VuccBand)
-            ? new AwardProgress("VUCC", VuccBand, grids6.Worked.Count, grids6.Confirmed.Count, VuccGoal, null, [], [])
+            ? new AwardProgress("VUCC", VuccBand, grids6.Worked.Count, grids6.Confirmed.Count, VuccGoal, null, [], grids6.UnconfirmedItems())
+              { ConfirmedItems = grids6.ConfirmedItems() }
             : null;
 
         return new AwardSummary(dxcc, bands, five.Count(b => b.Confirmed >= DxccGoal), five.Count(b => b.Worked >= DxccGoal),
@@ -111,7 +112,10 @@ public static class AwardBuilder
         // Counted against the item list, so a key the country file no longer has (a deleted entity) is not counted.
         new(title, band, all.Count(i => t.Worked.Contains(i.Key)), all.Count(i => t.Confirmed.Contains(i.Key)), goal, all.Count,
             all.Where(i => !t.Worked.Contains(i.Key)).ToList(),
-            all.Where(i => t.Worked.Contains(i.Key) && !t.Confirmed.Contains(i.Key)).ToList());
+            all.Where(i => t.Worked.Contains(i.Key) && !t.Confirmed.Contains(i.Key)).ToList())
+        {
+            ConfirmedItems = all.Where(i => t.Confirmed.Contains(i.Key)).ToList(),
+        };
 
     private sealed class Tally
     {
@@ -124,5 +128,11 @@ public static class AwardBuilder
             Worked.Add(key);
             if (confirmed) Confirmed.Add(key);
         }
+
+        // Keys are their own names (grids), sorted.
+        public List<AwardItem> UnconfirmedItems() =>
+            Worked.Where(k => !Confirmed.Contains(k)).Order(StringComparer.Ordinal).Select(k => new AwardItem(k, k)).ToList();
+
+        public List<AwardItem> ConfirmedItems() => Confirmed.Order(StringComparer.Ordinal).Select(k => new AwardItem(k, k)).ToList();
     }
 }

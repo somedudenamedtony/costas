@@ -20,4 +20,10 @@ public sealed record MrcRegion(string Continent, int Worked, int Confirmed, int 
 {
     /// <summary>True when enough credits are confirmed.</summary>
     public bool Reached => Confirmed >= Goal;
+
+    /// <summary>Each entity-and-band credit worked on this continent, by entity name then band order.</summary>
+    public IReadOnlyList<MrcCredit> Credits { get; init; } = [];
+
+    /// <summary>The continent's entities with no contact on any band, by name.</summary>
+    public IReadOnlyList<AwardItem> NotWorked { get; init; } = [];
 }
