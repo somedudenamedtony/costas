@@ -71,4 +71,10 @@ public sealed record ContactView(string DxCall, string? DxGrid, ContactFlow Flow
     /// (<see cref="ContactEngine.HoundCallLimit"/>) runs out; null before the first call goes out and once the Fox answers.
     /// </summary>
     public DateTime? HoundCallEndsUtc { get; init; }
+
+    /// <summary>
+    /// For a contact that ended as <see cref="ContactOutcome.AnsweredOther"/>, the station the DX station is working
+    /// instead, when known; otherwise null.
+    /// </summary>
+    public string? OtherCall { get; init; }
 }

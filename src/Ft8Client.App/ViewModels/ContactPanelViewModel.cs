@@ -72,6 +72,18 @@ public sealed class ContactPanelViewModel
     /// <summary>True while a Hound is still calling its Fox, so the 2-minute calling limit can be started again.</summary>
     public bool CanRestartHoundCall { get; private init; }
 
+    /// <summary>
+    /// True when the contact stopped because the station was busy (it picked another caller, or was already in a
+    /// contact): the card offers Call anyway and Call when free (owner request 2026-12-29).
+    /// </summary>
+    public bool ShowBusyChoices { get; private init; }
+
+    /// <summary>True when that busy station is already marked to be called when free; the card says so in place of the button.</summary>
+    public bool WhenFreeSet { get; private init; }
+
+    /// <summary>"Calling AB0EZ when it is free · Pinned", shown once Call when free is set; blank otherwise.</summary>
+    public string WhenFreeText { get; private init; } = string.Empty;
+
     /// <summary>Log now is enabled.</summary>
     public bool CanLogNow { get; private init; }
 
@@ -164,6 +176,9 @@ public sealed class ContactPanelViewModel
         if (station is not null) parts.Add(StationText.Where(station, units));
         // Why it stopped, on the card itself: "N8WCR answered K1ABC instead. Stopped calling."
         if (c.Outcome == ContactOutcome.AnsweredOther) parts = [c.StatusText];
+        // Stopped because the station is busy: the operator can call it anyway or have it called once it is free.
+        var busy = c is { Outcome: ContactOutcome.AnsweredOther, Flow: not ContactFlow.Hound };
+        var whenFree = busy && s.CallWhenFree.Any(x => Callsign.EqualsCall(x, c.DxCall));
         // A contact is always FT8 or FT4 for now; one left over after a switch to a keyboard mode keeps FT8 timing.
         if (!ModeInfo.IsSlotted(s.Mode)) s = s with { Mode = Mode.Ft8 };
         var slotLen = ModeInfo.SlotLength(s.Mode);
@@ -235,6 +250,11 @@ public sealed class ContactPanelViewModel
             HoundNote = c.Flow == ContactFlow.Hound ? HoundNoteFor(c) : string.Empty,
             HoundLine = c.Flow == ContactFlow.Hound ? HoundLineFor(c, s, nowUtc) : string.Empty,
             CanRestartHoundCall = c is { Flow: ContactFlow.Hound, Outcome: ContactOutcome.InProgress, Held: false, HoundCallEndsUtc: not null },
+            ShowBusyChoices = busy,
+            WhenFreeSet = whenFree,
+            WhenFreeText = !whenFree ? string.Empty
+                : s.Followed.Any(f => Callsign.EqualsCall(f, c.DxCall)) ? Loc.F("Calling {0} when it is free · Pinned", c.DxCall)
+                : Loc.F("Calling {0} when it is free", c.DxCall),
             Active = c.Outcome == ContactOutcome.InProgress,
             Steps = [.. steps.Select((x, i) => x with
             {

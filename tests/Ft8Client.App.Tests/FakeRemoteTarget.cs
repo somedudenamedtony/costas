@@ -34,6 +34,12 @@ internal sealed class FakeRemoteTarget : IRemoteTarget
         return Task.FromResult(call != "NOBODY");
     }
 
+    public Task<bool> CallAnywayAsync(string call)
+    {
+        Calls.Add("callAnyway " + call);
+        return Task.FromResult(call != "NOBODY");
+    }
+
     public void AnswerCaller(string call) => Calls.Add("answer " + call);
 
     public void AnswerAfterThisContact(string call) => Calls.Add("answerAfter " + call);

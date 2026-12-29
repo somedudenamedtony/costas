@@ -111,6 +111,12 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
     private DateTime? _quickSlot;
     private readonly Dictionary<DateTime, HashSet<string>> _fedToEngine = [];
     private DateTime? _finishedShownAt;
+
+    /// <summary>
+    /// How long a contact card that stopped because the station was busy stays in the top slot after its first slot,
+    /// unless another contact or CQ takes its place first.
+    /// </summary>
+    public static readonly TimeSpan BusyCardHold = TimeSpan.FromMinutes(2);
     private LoggedContact? _lastLogged;
     private DateTime _lastContactUtc = DateTime.MinValue;
     private SessionSnapshot _snapshot = new();
@@ -328,7 +334,10 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
     {
         lock (_gate)
         {
-            if (_finishedShownAt is { } f && e.SlotStartUtc > f)
+            // A call that stopped because the station was busy stays longer, so Call anyway and Call when free on its card
+            // can still be clicked (owner request 2026-12-29); not while calling CQ, whose own card belongs in the top slot.
+            var hold = _engine.View is { Outcome: ContactOutcome.AnsweredOther } && !_engine.CallingCq ? BusyCardHold : TimeSpan.Zero;
+            if (_finishedShownAt is { } f && e.SlotStartUtc > f + hold)
             {
                 _engine.ClearFinished();
                 _finishedShownAt = null;
@@ -1051,8 +1060,34 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
     /// </summary>
     Task<bool> Ft8Client.App.Remote.IRemoteTarget.CallStationAsync(string call) => CallStationAsync(call, ContactAttemptSource.Remote);
 
+    /// <summary>
+    /// Call anyway, on a contact card that stopped because the station picked another caller or was already in a contact
+    /// (owner request 2026-12-29): calls it again as a tail-ender, as <see cref="CallStationAsync"/> does, whatever the
+    /// "Call busy stations" setting says. Replies it sends to the station it is working do not end the call. False when it
+    /// is not in the station list.
+    /// </summary>
+    public Task<bool> CallAnywayAsync(string call) => CallStationAsync(call, ContactAttemptSource.Manual, anyway: true);
+
+    Task<bool> Ft8Client.App.Remote.IRemoteTarget.CallAnywayAsync(string call) => CallStationAsync(call, ContactAttemptSource.Remote, anyway: true);
+
+    /// <summary>
+    /// Call when free, on a contact card that stopped because the station was busy (owner request 2026-12-29): pins the
+    /// station so it stays at the top of the list, and marks it to be called once its contact is over. Transmits nothing
+    /// now unless the station is already free. False when it could not be pinned (not heard, or the pin list is full); the
+    /// mark is still set when the station is heard.
+    /// </summary>
+    public bool CallWhenFreeAndPin(string call)
+    {
+        var pinned = SetFollowed(call, true) || Snapshot.Followed.Any(f => Callsign.EqualsCall(f, call));
+        SetCallWhenFree(call, true);
+        return pinned;
+    }
+
     /// <summary>Calls a station from the given operator workflow.</summary>
-    public async Task<bool> CallStationAsync(string call, ContactAttemptSource source = ContactAttemptSource.Manual)
+    public async Task<bool> CallStationAsync(string call, ContactAttemptSource source = ContactAttemptSource.Manual) =>
+        await CallStationAsync(call, source, anyway: false).ConfigureAwait(false);
+
+    private async Task<bool> CallStationAsync(string call, ContactAttemptSource source, bool anyway)
     {
         if (RefuseWspr()) return false;
         if (ModeInfo.IsKeyboard(Config.Mode)) return CallStation(call);
@@ -1068,9 +1103,9 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
                 else _engine.Abandon(now);
             }
         }
-        if (!switching) return CallStation(call, afterHalt: false, source);
+        if (!switching) return CallStation(call, afterHalt: false, source, anyway);
         await _tx.HaltAsync().ConfigureAwait(false);
-        return CallStation(call, afterHalt: true, source);
+        return CallStation(call, afterHalt: true, source, anyway);
     }
 
     // A station that can be called now: one waiting for me, or one in the station list heard in a known slot.
@@ -1078,7 +1113,7 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
         _engine.Waiting.Any(w => Callsign.EqualsCall(w.Call, call)) || _tracker.Find(call)?.Parity is not null;
 
     // afterHalt: my transmission in this slot was just cut off for this call, so the slot may be used again.
-    private bool CallStation(string call, bool afterHalt, ContactAttemptSource source)
+    private bool CallStation(string call, bool afterHalt, ContactAttemptSource source, bool anyway = false)
     {
         if (RefuseWspr()) return false;
         if (ModeInfo.IsKeyboard(Config.Mode)) return CallKeyboardStation(call);
@@ -1099,6 +1134,11 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
                 // A station heard working someone else (reports or grids exchanged, not signing off) will not hear me:
                 // the contact ends at once and says so rather than calling into its contact.
                 var busyWith = s is { State: StationState.InContact, Partner: { } p } && !Callsign.EqualsCall(p, _config.MyCall) ? p : null;
+                // Call anyway from the card that stopped: the station it went to work is on that card even when the
+                // station list has not caught up, so its replies to that station do not stop this call again.
+                if (anyway && busyWith is null && _engine.View is { Outcome: ContactOutcome.AnsweredOther, OtherCall: { } other } v &&
+                    Callsign.EqualsCall(v.DxCall, s.Call) && !Callsign.EqualsCall(other, _config.MyCall))
+                    busyWith = other;
                 // A Fox (Fox/Hound DXpedition) is worked as a Hound: my calls at 1000 Hz or above, where it listens.
                 if (s.RunsFox) HoundCallOffset(SlotMath.Opposite(parity));
                 if (source == ContactAttemptSource.Manual)
@@ -1106,7 +1146,7 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
                     if (_snapshot.Rank.Line.Any(r => Callsign.EqualsCall(r.Station.Call, call))) source = ContactAttemptSource.Ranked;
                     else if (_snapshot.Rank.Worked.Any(r => Callsign.EqualsCall(r.Station.Call, call))) source = ContactAttemptSource.Repeat;
                 }
-                _engine.CallStation(s.Call, s.Grid, s.LastSnr, parity, s.OffsetHz, now, busyWith, fox: s.RunsFox, source: source);
+                _engine.CallStation(s.Call, s.Grid, s.LastSnr, parity, s.OffsetHz, now, busyWith, fox: s.RunsFox, source: source, anyway: anyway);
             }
             if (refused is null) _fault = null;
         }

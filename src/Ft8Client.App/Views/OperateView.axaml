@@ -359,6 +359,16 @@
                              Foreground="{Binding NeedKind, Converter={x:Static v:Converters.KindBrush}}" />
                 </StackPanel>
                 <TextBlock x:Name="PanelSubline" Text="{Binding Subline}" />
+                <!-- Stopped because the station is busy (owner request 2026-12-29): call it anyway as a tail-ender, or have it
+                     called once its contact is over, which also pins it. -->
+                <StackPanel x:Name="BusyChoices" Orientation="Horizontal" Spacing="8" Margin="0,6,0,0" IsVisible="{Binding ShowBusyChoices}">
+                  <Button x:Name="CallAnywayButton" Content="{l:Tr 'Call anyway'}" Command="{Binding $parent[UserControl].((vm:OperateViewModel)DataContext).CallBusyAnywayCommand}"
+                          ToolTip.Tip="{l:Tr 'Calls this station again now, while it works the other station. Its replies to that station do not stop the call; a report to anyone else does.'}" />
+                  <Button x:Name="CallWhenFreeButton" Content="{l:Tr 'Call when free'}" Command="{Binding $parent[UserControl].((vm:OperateViewModel)DataContext).CallBusyWhenFreeCommand}"
+                          IsVisible="{Binding !WhenFreeSet}"
+                          ToolTip.Tip="{l:Tr 'Pins this station at the top of the list and calls it in your next slot once its contact is over.'}" />
+                  <TextBlock x:Name="WhenFreeNote" Text="{Binding WhenFreeText}" Classes="secondary" VerticalAlignment="Center" IsVisible="{Binding WhenFreeSet}" />
+                </StackPanel>
                 <!-- The Hound banner: where the Fox is, where I transmit and how long is left, then what happens next. -->
                 <Border Classes="houndBanner" IsVisible="{Binding HoundMode}" Margin="0,6,0,0" HorizontalAlignment="Left">
                   <StackPanel Spacing="2">
