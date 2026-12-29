@@ -16,7 +16,7 @@ namespace Ft8Client.App.ViewModels;
 
 /// <summary>
 /// One row of Pinned (issue #259): a station the operator pinned at the top of the call list whatever it is doing, with
-/// Call, Call when free and the filled pin that unpins it on the row.
+/// Call, Call when free (or Queue during a contact) and the filled pin that unpins it on the row.
 /// </summary>
 public sealed partial class FollowRowViewModel : ObservableObject
 {
@@ -55,6 +55,39 @@ public sealed partial class FollowRowViewModel : ObservableObject
         Callers = Core.Pileups.PileupText.RowBadge(pileup);
         CallersTip = Core.Pileups.PileupText.RowTip(pileup);
         CallText = r.CallingMe ? Loc.T("Answer") : Loc.T("Call");
+        _callingMe = r.CallingMe;
+    }
+
+    private readonly bool _callingMe;
+
+    /// <summary>
+    /// True when Queue shows beside Call (owner request 2026-12-29): I am in a contact with another station (FT8 or FT4)
+    /// and this one can be called now. A busy station has Call when free for the same thing.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool ShowQueue { get; private set; }
+
+    /// <summary>"Queue", or "Queued" once queued.</summary>
+    [ObservableProperty]
+    public partial string QueueText { get; private set; } = string.Empty;
+
+    /// <summary>The Queue button's tooltip.</summary>
+    [ObservableProperty]
+    public partial string? QueueTip { get; private set; }
+
+    /// <summary>The station is queued to be called (or answered) when the contact is over.</summary>
+    [ObservableProperty]
+    public partial bool Queued { get; private set; }
+
+    /// <summary>Shows the Queue button while <paramref name="inContact"/> (working another station in FT8 or FT4).</summary>
+    /// <param name="inContact">I am in a contact that Queue can wait for.</param>
+    /// <param name="queued">The station is queued.</param>
+    public void SetCallNext(bool inContact, bool queued)
+    {
+        ShowQueue = inContact && Callable && !IsInContact;
+        Queued = ShowQueue && queued;
+        QueueText = CallNextButton.Text(Queued);
+        QueueTip = CallNextButton.Tip(Call, _callingMe, Queued);
     }
 
     private readonly DateTime _heardEndUtc;

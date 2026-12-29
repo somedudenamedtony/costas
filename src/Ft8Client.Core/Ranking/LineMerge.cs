@@ -16,8 +16,10 @@ public static class LineMerge
 {
     /// <summary>
     /// Merges a newly ranked list into the one on screen. Stations on both keep the order they are shown in, with the
-    /// new data. A station only in <paramref name="fresh"/> goes in at its place there. A station no longer in
-    /// <paramref name="fresh"/> drops out. The result holds exactly the stations of <paramref name="fresh"/>.
+    /// new data. A station only in <paramref name="fresh"/> goes in at its place there, and so does a station calling
+    /// me now (<see cref="RankedStation.CallingMeNow"/>), so a caller found by the full decode moves to the top at once
+    /// (owner request 2026-12-29). A station no longer in <paramref name="fresh"/> drops out. The result holds exactly
+    /// the stations of <paramref name="fresh"/>.
     /// </summary>
     /// <param name="shown">The list on screen, from the early pass.</param>
     /// <param name="fresh">The list ranked after the full decode.</param>
@@ -28,12 +30,17 @@ public static class LineMerge
         var byCall = new Dictionary<string, RankedStation>(StringComparer.Ordinal);
         foreach (var r in fresh) byCall.TryAdd(r.Station.Call, r);
         var wasShown = new HashSet<string>(shown.Select(r => r.Station.Call), StringComparer.Ordinal);
+        // A caller goes in at its fresh rank like a new station, rather than in the place it was shown.
+        foreach (var r in fresh)
+        {
+            if (r.CallingMeNow) wasShown.Remove(r.Station.Call);
+        }
 
         // Stations still listed, in the order shown, with their new data.
         var kept = new Queue<RankedStation>();
         foreach (var r in shown)
         {
-            if (byCall.Remove(r.Station.Call, out var now)) kept.Enqueue(now);
+            if (wasShown.Contains(r.Station.Call) && byCall.Remove(r.Station.Call, out var now)) kept.Enqueue(now);
         }
 
         var result = new List<RankedStation>(fresh.Count);

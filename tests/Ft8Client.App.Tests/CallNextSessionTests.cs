@@ -165,6 +165,152 @@ public class CallNextSessionTests
     }
 
     [Fact]
+    public async Task CallNext_InContact_StationPinned()
+    {
+        var r = new Rig();
+        r.Decoder.Script(Slot(0), "CQ VK3XYZ QF22", "CQ JA1AAA PM95");
+        await r.RunUntilAsync(Slot(0).AddSeconds(14.8));
+        r.Session.CallStation("VK3XYZ");
+
+        r.Session.CallNext("JA1AAA", true);
+
+        var s = r.Session.Snapshot;
+        s.Followed.Should().Equal("JA1AAA");
+        s.Rank.Following.Select(f => f.Station.Call).Should().Equal("JA1AAA");
+        s.Rank.Line.Should().NotContain(x => x.Station.Call == "JA1AAA", "a pinned station is listed in Pinned only");
+        s.CallWhenFree.Should().Equal("JA1AAA");
+    }
+
+    [Fact]
+    public async Task CallNext_Cancelled_StaysPinnedAndNothingSent()
+    {
+        var r = new Rig();
+        r.Decoder.Script(Slot(0), "CQ VK3XYZ QF22", "CQ JA1AAA PM95");
+        await r.RunUntilAsync(Slot(0).AddSeconds(14.8));
+        r.Session.CallStation("VK3XYZ");
+        r.Session.CallNext("JA1AAA", true);
+
+        r.Session.CallNext("JA1AAA", false);
+
+        r.Session.Snapshot.Followed.Should().Equal(["JA1AAA"], "taking a station off the queue leaves the pin; the pin icon unpins");
+        r.Session.Snapshot.CallWhenFree.Should().BeEmpty();
+        r.Decoder.Script(Slot(2), "W7LIT VK3XYZ RR73", "CQ JA1AAA PM95");
+        r.Decoder.Script(Slot(4), "CQ JA1AAA PM95");
+        await r.RunUntilAsync(Slot(5).AddSeconds(14));
+        r.Sent.Should().NotContain(m => m.StartsWith("JA1AAA", StringComparison.Ordinal), "pinning never transmits");
+    }
+
+    [Fact]
+    public async Task CallNext_NotInContact_NotPinned()
+    {
+        var r = new Rig();
+        r.Decoder.Script(Slot(0), "CQ JA1AAA PM95");
+        await r.RunUntilAsync(Slot(0).AddSeconds(14.8));
+
+        r.Session.CallNext("JA1AAA", true);
+
+        r.Session.Snapshot.Followed.Should().BeEmpty("with no contact to wait for it is an ordinary call");
+    }
+
+    [Fact]
+    public async Task CallNext_StationNotHeard_NotPinned()
+    {
+        var r = new Rig();
+        r.Decoder.Script(Slot(0), "CQ VK3XYZ QF22");
+        await r.RunUntilAsync(Slot(0).AddSeconds(14.8));
+        r.Session.CallStation("VK3XYZ");
+
+        r.Session.CallNext("JA1AAA", true);
+
+        r.Session.Snapshot.Followed.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task CallNext_TheStationInContact_NotPinned()
+    {
+        var r = new Rig();
+        r.Decoder.Script(Slot(0), "CQ VK3XYZ QF22");
+        await r.RunUntilAsync(Slot(0).AddSeconds(14.8));
+        r.Session.CallStation("VK3XYZ");
+
+        r.Session.CallNext("VK3XYZ", true);
+
+        r.Session.Snapshot.Followed.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task CallNext_PinnedFull_QueuedWithoutPinOrFault()
+    {
+        var r = new Rig();
+        string[] others = ["K1AAA", "K2BBB", "K3CCC", "K4DDD", "K5EEE", "K6FFF", "K7GGG", "K8HHH"];
+        r.Decoder.Script(Slot(0), [.. others.Select(c => $"CQ {c} FN42"), "CQ VK3XYZ QF22", "CQ JA1AAA PM95"]);
+        await r.RunUntilAsync(Slot(0).AddSeconds(14.8));
+        foreach (var c in others) r.Session.SetFollowed(c, true).Should().BeTrue();
+        r.Session.CallStation("VK3XYZ");
+
+        r.Session.CallNext("JA1AAA", true);
+
+        var s = r.Session.Snapshot;
+        s.CallWhenFree.Should().Equal(["JA1AAA"], "a full Pinned list does not stop the queue");
+        s.Followed.Should().Equal(others);
+        s.Rank.Line.Should().Contain(x => x.Station.Call == "JA1AAA", "unpinned, it stays in Next in line with its Queued button");
+        s.Fault.Should().BeNull("the queue worked, so no pin-limit note");
+    }
+
+    [Fact]
+    public async Task CallNext_AlreadyPinned_KeepsItsPlace()
+    {
+        var r = new Rig();
+        r.Decoder.Script(Slot(0), "CQ VK3XYZ QF22", "CQ JA1AAA PM95", "CQ K1AAA FN42");
+        await r.RunUntilAsync(Slot(0).AddSeconds(14.8));
+        r.Session.SetFollowed("JA1AAA", true);
+        r.Session.SetFollowed("K1AAA", true);
+        r.Session.CallStation("VK3XYZ");
+
+        r.Session.CallNext("JA1AAA", true);
+
+        r.Session.Snapshot.Followed.Should().Equal("JA1AAA", "K1AAA");
+        r.Session.Snapshot.CallWhenFree.Should().Equal("JA1AAA");
+    }
+
+    [Fact]
+    public async Task CallNext_CallerWaiting_Pinned()
+    {
+        var r = new Rig();
+        r.Decoder.Script(Slot(0), "CQ VK3XYZ QF22");
+        await r.RunUntilAsync(Slot(0).AddSeconds(14.8));
+        r.Session.CallStation("VK3XYZ");
+        r.Decoder.Script(Slot(2), "W7LIT VK3XYZ -05", "W7LIT JA1AAA PM95");
+        await r.RunUntilAsync(Slot(2).AddSeconds(14.8));
+
+        r.Session.CallNext("JA1AAA", true);
+
+        r.Session.Snapshot.Followed.Should().Equal("JA1AAA");
+        r.Session.Snapshot.Waiting.Single(w => w.Call == "JA1AAA").AnswerAfter.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task CallNext_QueuedPinnedStationWorked_UnpinnedOnceLogged()
+    {
+        var r = new Rig();
+        r.Decoder.Script(Slot(0), "CQ VK3XYZ QF22", "CQ JA1AAA PM95");
+        await r.RunUntilAsync(Slot(0).AddSeconds(14.8));
+        r.Session.CallStation("VK3XYZ");
+        r.Session.CallNext("JA1AAA", true);
+
+        r.Decoder.Script(Slot(2), "W7LIT VK3XYZ -05", "CQ JA1AAA PM95");
+        r.Decoder.Script(Slot(4), "W7LIT VK3XYZ RR73", "CQ JA1AAA PM95");
+        r.Decoder.Script(Slot(6), "CQ JA1AAA PM95");
+        r.Decoder.Script(Slot(8), "W7LIT JA1AAA -08");
+        r.Decoder.Script(Slot(10), "W7LIT JA1AAA RR73");
+        await r.RunUntilAsync(Slot(11).AddSeconds(14));
+
+        r.Sent.Should().Contain("JA1AAA W7LIT DN40");
+        r.Session.Snapshot.LastLogged!.Call.Should().Be("JA1AAA");
+        r.Session.Snapshot.Followed.Should().BeEmpty("a pinned station is unpinned once a contact with it is logged");
+    }
+
+    [Fact]
     public async Task CallNext_CallerWaiting_AnsweredAfterContactAndCanBeCancelled()
     {
         var r = new Rig();

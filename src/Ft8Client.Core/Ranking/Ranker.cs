@@ -47,7 +47,7 @@ public static class Ranker
                 ContestTag = dupe ? Loc.T("Dupe") : mult is null ? null : Loc.F("New mult · {0}", mult),
             };
 
-            if (s.State == StationState.CallingMe && s.HeardInLastOwnSlot) callingMe.Add(ranked);
+            if (ranked.CallingMeNow) callingMe.Add(ranked);
 
             // A followed station keeps its place at the top whatever it is doing (issue #259), and is in no other list.
             if (followed.TryGetValue(s.Call, out var order))
@@ -150,9 +150,12 @@ public static class Ranker
 
     private static int CompareLine(RankedStation a, RankedStation b, RankingSettings settings)
     {
-        // Stations heard in the most recent slot first, so the top row can be called at once; within a slot the usual
-        // order (owner decision 2026-11-24, issue #200).
-        var c = b.Station.LastHeardUtc.CompareTo(a.Station.LastHeardUtc);
+        // A station calling me now leads, whatever its need: it is waiting for my answer (owner request 2026-12-29).
+        var c = b.CallingMeNow.CompareTo(a.CallingMeNow);
+        if (c != 0) return c;
+        // Then stations heard in the most recent slot first, so the top row can be called at once; within a slot the
+        // usual order (owner decision 2026-11-24, issue #200).
+        c = b.Station.LastHeardUtc.CompareTo(a.Station.LastHeardUtc);
         if (c != 0) return c;
         c = LineBucket(a).CompareTo(LineBucket(b));
         if (c != 0) return c;

@@ -113,4 +113,60 @@ public class OperateCallNextLayoutTests
             }
         }, CancellationToken.None);
     }
+
+    // A queued station is pinned (owner request 2026-12-29): the Pinned row's unpin pin, Call and Queue fit beside its status.
+    [Theory]
+    [InlineData(1100)]
+    [InlineData(1280)]
+    [InlineData(1920)]
+    public async Task OperateView_InContact_PinnedRowQueueFits(int width)
+    {
+        var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(OperateCallNextLayoutTests).Assembly);
+        await session.Dispatch(() =>
+        {
+            var vm = new OperateViewModel(DispatchProxy.Create<IOperateCommands, NoCommands>(), () => Slot.AddSeconds(8));
+            vm.Apply(new SessionSnapshot
+            {
+                Mode = Mode.Ft8,
+                LastDecodedSlot = Slot,
+                Contact = new ContactView("K1ABC", "FN42", ContactFlow.CalledCq, ContactOutcome.InProgress, -10, null, [], false, false, string.Empty),
+                Rank = new RankResult([Cq("VK3XYZ")], [], [], []) { Following = [Cq("ZL2RPA"), Cq("JA1ABC", StationState.CallingMe)] },
+                Followed = ["ZL2RPA", "JA1ABC"],
+                CallWhenFree = ["ZL2RPA"],
+            }, [], 0);
+            var window = new Window { Width = width, Height = 720, Content = new OperateView { DataContext = vm } };
+            window.Show();
+            try
+            {
+                for (var i = 0; i < 3; i++)
+                {
+                    window.UpdateLayout();
+                    Dispatcher.UIThread.RunJobs();
+                }
+                var list = window.GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Name == "LeftScroll");
+                var named = list.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible).ToList();
+                List<Button> Named(string prefix) => [.. named.Where(b => AutomationProperties.GetName(b) is { } n && n.StartsWith(prefix, StringComparison.Ordinal))];
+                var unpins = Named("Unpin ");
+                unpins.Should().HaveCount(2);
+                foreach (var unpin in unpins)
+                {
+                    var cell = unpin.FindAncestorOfType<StackPanel>()!;
+                    var buttons = cell.Children.OfType<Button>().Where(b => b.IsEffectivelyVisible).ToList();
+                    buttons.Select(b => b.Content as string ?? "pin").Should().Equal(
+                        unpin == unpins[0] ? ["pin", "Call", "Queued"] : ["pin", "Answer", "Queue"]);
+                    double Left(Control c) => c.TranslatePoint(new Point(0, 0), list)!.Value.X;
+                    double Right(Control c) => c.TranslatePoint(new Point(c.Bounds.Width, 0), list)!.Value.X;
+                    Right(buttons[^1]).Should().BeLessThanOrEqualTo(list.Viewport.Width + 0.5, $"Queue is not cut off at {width} px");
+                    for (var b = 1; b < buttons.Count; b++)
+                        Right(buttons[b - 1]).Should().BeLessThanOrEqualTo(Left(buttons[b]) - 10 + 0.5, $"buttons do not overlap at {width} px");
+                    var status = ((Grid)cell.Parent!).Children.OfType<TextBlock>().First();
+                    Right(status).Should().BeLessThanOrEqualTo(Left(cell) + 0.5, $"the status stops short of the buttons at {width} px");
+                }
+            }
+            finally
+            {
+                window.Close();
+            }
+        }, CancellationToken.None);
+    }
 }

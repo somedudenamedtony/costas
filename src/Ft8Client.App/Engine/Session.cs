@@ -1179,7 +1179,8 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
     /// as Calling you does. The queue is the Call when free list, so a queued station that starts working someone else
     /// waits until it is free, and the mark lapses as those do (Halt, the Tx watchdog, a band or mode change, the station
     /// no longer heard). <paramref name="on"/> false takes it off the queue. Outside a contact a queued station that can be
-    /// called is called at once, as the click would have done a moment earlier. FT8 and FT4 only.
+    /// called is called at once, as the click would have done a moment earlier. A queued station is also pinned, room
+    /// permitting, so it moves to Pinned. FT8 and FT4 only.
     /// </summary>
     public void CallNext(string call, bool on)
     {
@@ -1198,8 +1199,25 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
                 _engine.OperatorActivity(now);
                 // A caller waiting in Calling you is answered by the engine when this contact ends, as "Answer after this
                 // contact" does; anyone else goes on the Call when free list. The station I am working is never queued.
-                if (_engine.Waiting.Any(w => Callsign.EqualsCall(w.Call, call))) _engine.AnswerAfterThisContact(call, now, on);
-                else if (on && _tracker.Find(call) is not null && !Callsign.EqualsCall(_engine.DxCall ?? string.Empty, call)) _callWhenFree.Add(call);
+                bool queued = false;
+                if (_engine.Waiting.Any(w => Callsign.EqualsCall(w.Call, call)))
+                {
+                    _engine.AnswerAfterThisContact(call, now, on);
+                    queued = on;
+                }
+                else if (on && _tracker.Find(call) is not null && !Callsign.EqualsCall(_engine.DxCall ?? string.Empty, call))
+                {
+                    _callWhenFree.Add(call);
+                    queued = true;
+                }
+                // A queued station is pinned too (owner request 2026-12-29), so it stays in sight in Pinned, with its Queued
+                // button, whatever it does until the contact is over. With Pinned full it is queued all the same, unpinned.
+                // Taking it off the queue leaves the pin: the pin icon unpins.
+                if (queued && _tracker.Find(call) is not null && !_followed.Contains(call) && !_followed.IsFull)
+                {
+                    _followed.Add(call);
+                    _tracker.SetKept(_followed.Calls);
+                }
             }
         }
         if (callNow) CallStation(call, afterHalt: false, ContactAttemptSource.Manual);
