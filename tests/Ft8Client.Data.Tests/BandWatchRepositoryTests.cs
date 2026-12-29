@@ -102,7 +102,7 @@ public class BandWatchRepositoryTests
         using (var c = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=" + path + ";Pooling=False"))
         {
             c.Open();
-            c.Execute("DROP TABLE band_watch; PRAGMA user_version = 9;");
+            c.Execute("DROP TABLE band_watch; ALTER TABLE qso DROP COLUMN qrz_confirmed; PRAGMA user_version = 9;");
             c.Execute("INSERT INTO band_stat (slot_start_utc, band, mode, decodes) VALUES ('2026-12-21 13:00:00', '20m', 'FT8', 12)");
         }
 

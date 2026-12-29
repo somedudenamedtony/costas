@@ -41,6 +41,6 @@ internal static class ValueTexts
         // Log filters and Awards.
         Loc.N("All bands"), Loc.N("All time"), Loc.N("Today (UTC)"), Loc.N("Last 7 days"), Loc.N("Last 30 days"),
         Loc.N("This year"), Loc.N("Custom range (UTC)"), Loc.N("Confirmed or not"), Loc.N("Confirmed"), Loc.N("Not confirmed"),
-        Loc.N("All stations"), Loc.N("This station"), Loc.N("All digital"), Loc.N("All modes"),
+        Loc.N("All stations"), Loc.N("This station"), Loc.N("All digital"), Loc.N("All modes"), Loc.N("ARRL and CQ"),
     ];
 }
