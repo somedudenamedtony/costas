@@ -1286,11 +1286,11 @@ public sealed partial class OperateViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Repeats order: stations that can be called now first, then those not confirmed on this band and mode, then the
-    /// ranker's order (calling me, chance, signal).
+    /// Repeats order: stations calling me now first (owner request 2026-12-29), then those that can be called now, then
+    /// those not confirmed on this band and mode, then the ranker's order (chance, signal).
     /// </summary>
     public static IReadOnlyList<RankedStation> RepeatOrder(IReadOnlyList<RankedStation> worked, Func<RankedStation, bool>? confirmed = null) =>
-        worked.OrderBy(r => r.Callable ? 0 : 1).ThenBy(r => confirmed?.Invoke(r) == true ? 1 : 0).ToList();
+        worked.OrderBy(r => r.CallingMeNow ? 0 : 1).ThenBy(r => r.Callable ? 0 : 1).ThenBy(r => confirmed?.Invoke(r) == true ? 1 : 0).ToList();
 
     // For a new band: the bands the country is already in the log on. Then whether the station uses LoTW.
     private string WhyTip(RankedStation r, LogIndex? log)
