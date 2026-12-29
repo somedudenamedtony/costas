@@ -154,6 +154,10 @@ buttons, what it is doing now: *Calling CQ, 3 slots*,
   can call it straight away (see [Calling a busy station](contacts.md#calling-a-busy-station)).
 - **Call when free** while it is busy or only briefly quiet, the same as on a Watching row (see
   [Call when free](#call-when-free)). Click it again each time you want another try: nothing is called again on its own.
+- **Queue** beside **Call** during one of your own contacts (FT8 and FT4), when it can be called now: the station is
+  called as soon as your contact is over, and the button reads **Queued** (click to take it off). Clicking **Queue**
+  on a Next in line or Repeats row pins the station too, so queued stations gather here (see
+  [Calling a station next](contacts.md#calling-a-station-next)).
 - The filled pin beside those buttons unpins it, and it goes back to the list it belongs in.
 
 Once a contact with a pinned station is logged, it is unpinned on its own: you have worked it. A contact that ends
