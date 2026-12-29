@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 # Captures golden decoder output for each sample WAV by running jt9 directly with the
 # same options Jt9Decoder uses. Re-run only when the pinned jt9 version changes on purpose.
-# Usage: scripts/capture-golden.sh [path/to/jt9]
+# Usage: scripts/capture-golden.sh [path/to/jt9] [series]
+# With a series (such as 3.0), writes <sample>.golden-<series>.txt, which GoldenDecodeTests uses for a jt9 of that
+# WSJT-X series (its decodes differ a little from 2.7's in order, signal reports and a priori flags); without one,
+# <sample>.golden.txt, used for every other version.
 set -euo pipefail
 JT9=${1:-$(command -v jt9 || echo third_party/wsjtx/bin/jt9)}
+SERIES=${2:-}
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 VERSION=$("$(dirname "$JT9")/wsjtx_app_version" -v 2>/dev/null || echo unknown)
 
@@ -30,7 +34,7 @@ for wav in "$ROOT"/samples/ft8/*.wav "$ROOT"/samples/ft4/*.wav; do
   done
   [ -n "$q" ] && args+=(-Q "$q")
   cp "$wav" "$work/"
-  out="${wav%.wav}.golden.txt"
+  out="${wav%.wav}.golden${SERIES:+-$SERIES}.txt"
   {
     echo "# jt9 golden output. $VERSION"
     echo "# args: $ctx"

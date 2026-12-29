@@ -117,14 +117,11 @@ public class OperateCallNextTests
     }
 
     [Fact]
-    public void Apply_RowOfTheStationInContact_KeepsPlainCall()
+    public void Apply_StationInContactListed_HiddenAndOthersQueue()
     {
-        var (vm, commands) = Build(Snap(Working("JA1AAA"), [Cq("JA1AAA")]));
-        vm.Line[0].CallText.Should().Be("Call");
-        vm.Line[0].CallsNext.Should().BeFalse();
-
-        vm.CallRowCommand.Execute(vm.Line[0]);
-        commands.Calls.Should().Equal("JA1AAA");
+        var (vm, _) = Build(Snap(Working("JA1AAA"), [Cq("JA1AAA"), Cq("VK3XYZ")]));
+        vm.Line.Select(r => r.Call).Should().Equal("VK3XYZ");
+        vm.Line[0].CallText.Should().Be("Queue");
     }
 
     [Fact]

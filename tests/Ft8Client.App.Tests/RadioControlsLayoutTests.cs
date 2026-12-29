@@ -143,6 +143,55 @@ public class RadioControlsLayoutTests
             NoBarHalt(window);
         });
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(3)]
+    public Task RadioControls_FullRow_LineBetweenTuneAndOffset(int tab) =>
+        RunAsync(1440, 900, (host, vm, window) =>
+        {
+            host.RadioPower.ShowForTests(new RigPower(100, 100));
+            vm.Tab = tab;
+            Settle(window);
+
+            var buttons = RadioButtons(window, expectPowerAndAccessory: false);
+            var tune = buttons.Single(b => b.Name == "TuneButton");
+            var offset = buttons.Single(b => b.Name == "OffsetButton");
+            var divider = Divider(tune);
+            divider.IsEffectivelyVisible.Should().BeTrue();
+            divider.Opacity.Should().Be(RadioControls.ShownOpacity, "the offset shares Tune's line, so the line separates the two groups");
+            divider.Bounds.Height.Should().BeGreaterThan(0);
+            var x = Left(divider, window);
+            x.Should().BeGreaterThan(Left(tune, window) + tune.Bounds.Width, "the line comes after Tune");
+            x.Should().BeLessThan(Left(offset, window), "and before the transmit offset");
+        });
+
+    [Theory]
+    [InlineData(160, 0)]
+    [InlineData(900, RadioControls.ShownOpacity)]
+    public Task RadioControls_OffsetWrapsToLineStart_LineFades(int rowWidth, double expected) =>
+        RunAsync(1440, 900, (host, vm, window) =>
+        {
+            var controls = new RadioControls { DataContext = vm, Width = rowWidth };
+            var narrow = new Window { Content = controls, Width = 1000, Height = 300 };
+            narrow.Show();
+            try
+            {
+                Settle(narrow);
+                var tune = controls.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "TuneButton");
+                var offset = controls.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "OffsetButton");
+                var wrapped = offset.TranslatePoint(default, controls)!.Value.Y > tune.TranslatePoint(default, controls)!.Value.Y + 1;
+                wrapped.Should().Be(expected == 0, $"a {rowWidth} px row {(expected == 0 ? "wraps" : "keeps")} the offset {(expected == 0 ? "onto its own line" : "on Tune's line")}");
+                Divider(tune).Opacity.Should().Be(expected, "a line at the start of a row separates nothing");
+            }
+            finally
+            {
+                narrow.Close();
+            }
+        });
+
+    private static Border Divider(Visual inRow) =>
+        inRow.FindAncestorOfType<RadioControls>()!.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "TxDivider");
+
     [Fact]
     public Task RadioControls_BackToOperate_MoveBackToContactCard() =>
         RunAsync(1440, 900, (host, vm, window) =>

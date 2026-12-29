@@ -2634,5 +2634,11 @@
  "{0} will be called when this contact is over. Click to take it off the queue.": "{0} wird gerufen, sobald dieses QSO vorbei ist. Klicken, um es aus der Warteschlange zu nehmen.",
  "Answer {0} when this contact is over. The contact you are in carries on.": "{0} antworten, sobald dieses QSO vorbei ist. Das laufende QSO geht weiter.",
  "Call {0} when this contact is over. The contact you are in carries on. If {0} is busy by then, it is called once it is free.": "{0} rufen, sobald dieses QSO vorbei ist. Das laufende QSO geht weiter. Ist {0} dann beschäftigt, wird es gerufen, sobald es frei ist.",
- "Queue": "Vormerken"
+ "Queue": "Vormerken",
+ "Download the Mac build from the release page, quit Costas and drag the new Costas into Applications over this one; your log and settings stay.": "Laden Sie die Mac-Version von der Release-Seite, beenden Sie Costas und ziehen Sie das neue Costas in „Programme“ über dieses; Logbuch und Einstellungen bleiben erhalten.",
+ "Its audio devices were not found: turn on DAX in your Mac's SmartSDR client, then pick its DAX receive and transmit devices on the Audio step.": "Seine Audiogeräte wurden nicht gefunden: Schalten Sie DAX im SmartSDR-Client Ihres Macs ein und wählen Sie dann im Schritt Audio dessen DAX-Empfangs- und Sendegeräte.",
+ "macOS does not let Costas use audio inputs. Open System Settings › Privacy & Security › Microphone, turn Costas on, then quit and reopen Costas.": "macOS erlaubt Costas keine Audioeingänge. Öffnen Sie Systemeinstellungen › Datenschutz & Sicherheit › Mikrofon, schalten Sie Costas ein, beenden Sie Costas und öffnen Sie es erneut.",
+ "System Settings › General › Date & Time › Set time and date automatically": "Systemeinstellungen › Allgemein › Datum & Uhrzeit › Datum und Uhrzeit automatisch einstellen",
+ "the Mac's Date & Time settings": "den Datum-&-Uhrzeit-Einstellungen des Macs",
+ "This Mac does not allow apps to use audio inputs (Privacy & Security › Microphone is managed), so Costas cannot hear the radio.": "Dieser Mac erlaubt Apps keine Audioeingänge (Datenschutz & Sicherheit › Mikrofon wird verwaltet), daher kann Costas das Funkgerät nicht hören."
 }

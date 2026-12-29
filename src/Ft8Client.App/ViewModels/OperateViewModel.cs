@@ -590,6 +590,7 @@ public sealed partial class OperateViewModel : ObservableObject
     public void Apply(SessionSnapshot s, IReadOnlyList<TonightRowViewModel> tonight, int tonightTotal)
     {
         _snap = s;
+        var wasInContact = _inContact;
         _inContact = s.Contact is { Outcome: ContactOutcome.InProgress } c ? c.DxCall : null;
         _contactHeld = s.Contact is { Held: true };
         _queued = [.. s.CallWhenFree.Select(Callsign.Normalize), .. s.Waiting.Where(w => w.AnswerAfter).Select(w => Callsign.Normalize(w.Call))];
@@ -637,8 +638,14 @@ public sealed partial class OperateViewModel : ObservableObject
             }
         }
         ApplyFollowChange(s);
+        // The station in contact leaves Next in line and Repeats the moment the contact starts, even with the pointer over
+        // the list (the operator just clicked it), and comes back where it was if the contact ends without a log.
+        if (!string.Equals(wasInContact, _inContact, StringComparison.Ordinal))
+        {
+            if (_line.Applied is { } shown) ApplyLine(shown);
+            if (_repeats.Applied is { } shownRepeats) ApplyRepeats(shownRepeats);
+        }
         ListUpdated = _line.HasPending;
-        MarkInContact();
         // Lookups arrive between re-ranks; show them now rather than at the next slot.
         var byCall = s.Stations.ToDictionary(x => x.Call, StringComparer.Ordinal);
         foreach (var row in Line)
@@ -650,6 +657,7 @@ public sealed partial class OperateViewModel : ObservableObject
             if (byCall.TryGetValue(row.Call, out var st)) row.UpdatePlace(st, Units);
         }
         MarkCallers();
+        MarkCallNext();
 
         var marked = s.CallWhenFree.ToHashSet(StringComparer.Ordinal);
         Following.Clear();
@@ -1164,8 +1172,9 @@ public sealed partial class OperateViewModel : ObservableObject
     /// <summary>Closes the details strip (Esc). The row stays selected.</summary>
     public void CloseDetails() => Details = null;
 
-    private void ApplyLine(IReadOnlyList<RankedStation> list)
+    private void ApplyLine(IReadOnlyList<RankedStation> ranked)
     {
+        var list = WithoutContact(ranked, _inContact);
         var keep = Selected?.Call;
         var now = _now();
         var log = Log?.Invoke();
@@ -1185,8 +1194,8 @@ public sealed partial class OperateViewModel : ObservableObject
         // The station left the line: its strip has no row to open under, so it closes rather than coming back later.
         if (sel is null && keep is not null) Details = null;
         MarkDetails();
-        MarkInContact();
         MarkCallers();
+        MarkCallNext();
     }
 
     // Marks rows with other stations calling them, so a pileup shows before the operator clicks Call.
@@ -1197,26 +1206,26 @@ public sealed partial class OperateViewModel : ObservableObject
         foreach (var r in Repeats) r.UpdateCallers(_snap.Pileups.GetValueOrDefault(Callsign.Normalize(r.Call)));
     }
 
-    // Highlights the station in contact in Next in line and Repeats. While I am in a contact (FT8 or FT4), the other rows'
-    // Call buttons read Call next and queue the station rather than ending the contact; after the first Esc (the contact
-    // kept, nothing sent) Call switches stations at once, as before.
-    private void MarkInContact()
+    /// <summary>
+    /// The list without the station in contact (owner request 2026-12-29): the contact card already shows it, and a row
+    /// offering to call the station being worked was confusing. Pinned keeps it, since a pinned station stays put.
+    /// </summary>
+    public static IReadOnlyList<RankedStation> WithoutContact(IReadOnlyList<RankedStation> list, string? inContact) =>
+        inContact is null ? list : [.. list.Where(r => !Callsign.EqualsCall(r.Station.Call, inContact))];
+
+    // While I am in a contact (FT8 or FT4), the Call buttons of Next in line and Repeats read Queue and queue the station
+    // rather than ending the contact; after the first Esc (the contact kept, nothing sent) Call switches stations at once,
+    // as before. The station in contact is not listed (WithoutContact).
+    private void MarkCallNext()
     {
         var callsNext = _inContact is not null && !_contactHeld && _snap is not null && ModeInfo.IsSlotted(_snap.Mode);
-        foreach (var r in Line)
-        {
-            r.IsInContact = _inContact is not null && Callsign.EqualsCall(r.Call, _inContact);
-            r.SetCallNext(callsNext && !r.IsInContact, _queued.Contains(Callsign.Normalize(r.Call)));
-        }
-        foreach (var r in Repeats)
-        {
-            r.IsInContact = _inContact is not null && Callsign.EqualsCall(r.Call, _inContact);
-            r.SetCallNext(callsNext && !r.IsInContact, _queued.Contains(Callsign.Normalize(r.Call)));
-        }
+        foreach (var r in Line) r.SetCallNext(callsNext && !Callsign.EqualsCall(r.Call, _inContact!), _queued.Contains(Callsign.Normalize(r.Call)));
+        foreach (var r in Repeats) r.SetCallNext(callsNext && !Callsign.EqualsCall(r.Call, _inContact!), _queued.Contains(Callsign.Normalize(r.Call)));
     }
 
-    private void ApplyRepeats(IReadOnlyList<RankedStation> list)
+    private void ApplyRepeats(IReadOnlyList<RankedStation> ranked)
     {
+        var list = WithoutContact(ranked, _inContact);
         var now = _now();
         var log = Log?.Invoke();
         Repeats.Clear();
@@ -1231,8 +1240,8 @@ public sealed partial class OperateViewModel : ObservableObject
             Details = null;
         }
         MarkDetails();
-        MarkInContact();
         MarkCallers();
+        MarkCallNext();
         RepeatsMoreText = list.Count > MaxRepeats ? Loc.F("and {0} more", list.Count - MaxRepeats) : string.Empty;
         if (_snap is not null)
             RepeatsEmptyText = Repeats.Count > 0 ? string.Empty : Loc.F("Nobody you have worked on {0} is on the air right now.", BandPlan.Display(_snap.Band));

@@ -255,10 +255,6 @@ public sealed partial class StationRowViewModel : ObservableObject
     [ObservableProperty]
     public partial bool DetailsOpen { get; set; }
 
-    /// <summary>The station I am in a contact with right now.</summary>
-    [ObservableProperty]
-    public partial bool IsInContact { get; set; }
-
     /// <summary>Other stations calling this one right now: "3 calling", or blank. Updated every snapshot.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasCallers))]
