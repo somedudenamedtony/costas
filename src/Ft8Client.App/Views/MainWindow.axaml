@@ -104,6 +104,47 @@
           </Button.Flyout>
         </Button>
         <TextBlock Text="MHz" Classes="secondary" VerticalAlignment="Bottom" Margin="0,0,0,6" IsVisible="{DynamicResource StandardSkin}" />
+        <!-- The radio settled off the band's usual frequency (owner request 2026-12-29): beside the dial here, and in every
+             skin, since the instrument faceplates' dial sits just above this row. Only Go to retunes the radio. When the top
+             bar is short of room it folds into one "−14 Hz ▾" button whose menu holds the rest (FitStatusLights). -->
+        <Border x:Name="DriftNotice" IsVisible="{Binding DriftLongVisible}" Margin="12,0,0,0" Padding="10,2,4,2" CornerRadius="12" BorderThickness="1"
+                VerticalAlignment="Center" Background="{DynamicResource CautionBackgroundBrush}" BorderBrush="{DynamicResource CautionBorderBrush}"
+                ToolTip.Tip="{Binding DriftTip}">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="{Binding DriftText}" Foreground="{DynamicResource CautionBrush}" FontWeight="SemiBold" VerticalAlignment="Center"
+                       AutomationProperties.Name="{Binding DriftTip}" />
+            <Button Content="{Binding DriftGoText}" Command="{Binding DriftGoCommand}" IsEnabled="{Binding CanChangeBand}" Padding="8,1"
+                    VerticalAlignment="Center" ToolTip.Tip="{l:Tr 'Tune the radio back to the usual frequency'}" />
+            <Button Classes="link" Content="✕" Command="{Binding DriftDismissCommand}" Padding="4,0" VerticalAlignment="Center"
+                    ToolTip.Tip="{l:Tr 'Hide until the dial moves'}" AutomationProperties.Name="{l:Tr 'Hide until the dial moves'}" />
+          </StackPanel>
+        </Border>
+        <Button x:Name="DriftFoldedButton" Classes="drift" IsVisible="{Binding DriftFoldedVisible}" Margin="12,0,0,0" Padding="10,2" VerticalAlignment="Center"
+                ToolTip.Tip="{Binding DriftTip}" AutomationProperties.Name="{Binding DriftTip}">
+          <TextBlock Text="{Binding DriftShortText, StringFormat='{}{0} ▾'}" FontWeight="SemiBold" />
+          <Button.Styles>
+            <Style Selector="Button.drift">
+              <Setter Property="Background" Value="{DynamicResource CautionBackgroundBrush}" />
+              <Setter Property="BorderBrush" Value="{DynamicResource CautionBorderBrush}" />
+              <Setter Property="BorderThickness" Value="1" />
+              <Setter Property="CornerRadius" Value="12" />
+              <Setter Property="Foreground" Value="{DynamicResource CautionBrush}" />
+            </Style>
+          </Button.Styles>
+          <Button.Flyout>
+            <Flyout Placement="BottomEdgeAlignedLeft">
+              <StackPanel Classes="flyout" Spacing="8" MaxWidth="300">
+                <TextBlock Text="{Binding DriftText}" Classes="title" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding DriftExplain}" Classes="secondary" TextWrapping="Wrap" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button Content="{Binding DriftGoText}" Command="{Binding DriftGoCommand}" IsEnabled="{Binding CanChangeBand}" Click="OnDriftChosen" />
+                  <Button Classes="link" Content="{l:Tr 'Hide until the dial moves'}" Command="{Binding DriftDismissCommand}" Click="OnDriftChosen"
+                          VerticalAlignment="Center" />
+                </StackPanel>
+              </StackPanel>
+            </Flyout>
+          </Button.Flyout>
+        </Button>
       </StackPanel>
       <StackPanel x:Name="TopRight" DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
         <Button Classes="tab" Classes.selected="{Binding Tab, Converter={x:Static v:Converters.IntEquals}, ConverterParameter=0}"

@@ -2739,5 +2739,10 @@
  "Pins this station at the top of the list and calls it in your next slot once its contact is over.": "Heftet diese Station oben in der Liste an und ruft sie in Ihrem nächsten Slot, sobald ihr QSO vorbei ist.",
  "Calling {0} when it is free · Pinned": "{0} wird gerufen, sobald frei · Angeheftet",
  "Calling {0} when it is free": "{0} wird gerufen, sobald frei",
- "Queue {0}": "{0} vormerken"
+ "Queue {0}": "{0} vormerken",
+ "Tune the radio back to the usual frequency": "Funkgerät auf die übliche Frequenz zurückstellen",
+ "Hide until the dial moves": "Ausblenden, bis sich die Frequenz ändert",
+ "Dial {0} low": "Frequenz {0} zu tief",
+ "Dial {0} high": "Frequenz {0} zu hoch",
+ "The radio's dial is off the usual {0} frequency for {1}, {2} MHz. Costas never retunes the radio by itself.": "Die Frequenz des Funkgeräts liegt neben der üblichen {0}-Frequenz für {1}, {2} MHz. Costas stimmt das Funkgerät nie von selbst um."
 }

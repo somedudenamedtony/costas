@@ -683,6 +683,49 @@ public sealed partial class MainViewModel : ObservableObject, IOperateCommands, 
     [ObservableProperty]
     public partial bool QuietCanGo { get; set; }
 
+    /// <summary>The off-frequency notice beside the dial is shown: the radio settled off the band's usual frequency.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DriftLongVisible), nameof(DriftFoldedVisible))]
+    public partial bool DriftVisible { get; set; }
+
+    /// <summary>
+    /// Set by the window when the top bar is short of room: the notice folds into one small "−14 Hz ▾" button whose menu
+    /// holds the rest.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DriftLongVisible), nameof(DriftFoldedVisible))]
+    public partial bool DriftFolded { get; set; }
+
+    /// <summary>The whole notice shows in the top bar.</summary>
+    public bool DriftLongVisible => DriftVisible && !DriftFolded;
+
+    /// <summary>The folded notice shows in the top bar.</summary>
+    public bool DriftFoldedVisible => DriftVisible && DriftFolded;
+
+    /// <summary>"Dial 14 Hz low".</summary>
+    [ObservableProperty]
+    public partial string DriftText { get; set; } = string.Empty;
+
+    /// <summary>What moved, from what, and that Costas does not retune by itself.</summary>
+    [ObservableProperty]
+    public partial string DriftExplain { get; set; } = string.Empty;
+
+    /// <summary>"−14 Hz": the folded notice's text.</summary>
+    [ObservableProperty]
+    public partial string DriftShortText { get; set; } = string.Empty;
+
+    /// <summary>"Go to 14.074".</summary>
+    [ObservableProperty]
+    public partial string DriftGoText { get; set; } = string.Empty;
+
+    /// <summary>The notice's tooltip: its text and the explanation.</summary>
+    [ObservableProperty]
+    public partial string DriftTip { get; set; } = string.Empty;
+
+    /// <summary>Decides when the off-frequency notice shows; tests swap in one that does not wait for the dial to settle.</summary>
+    internal DialDriftWatch DriftWatch { get; set; } = new();
+    private DialDrift? _drift;
+
     private QuietReadout? _quiet;
 
     /// <summary>Raised when the window should ask for the operator's attention (flash in the taskbar).</summary>
@@ -746,6 +789,7 @@ public sealed partial class MainViewModel : ObservableObject, IOperateCommands, 
         RefreshHuntGo(); // after CanChangeBand, so Go hides as soon as a transmission starts
         _quiet = s.Quiet;
         RefreshQuiet();
+        RefreshDrift(s);
         CqText = s.CallingCq ? Loc.T("Stop CQ") : Loc.T("Call CQ");
         UpdateTune(s);
         UpdateAccessories();
@@ -849,6 +893,7 @@ public sealed partial class MainViewModel : ObservableObject, IOperateCommands, 
             SlotLabel = Transmitting ? Loc.T("Transmitting") : Loc.T("Receiving");
         }
         UpdateTune(_host.Session.Snapshot);
+        RefreshDrift(_host.Session.Snapshot); // a dial that has just settled off frequency shows without waiting for a decode
         Operate.Tick();
         Wspr.Tick(now);
         Logged.Tick();
@@ -924,6 +969,7 @@ public sealed partial class MainViewModel : ObservableObject, IOperateCommands, 
     {
         BarShowsCqAndSlot = ShowCqAndSlotInBar(value);
         RefreshQuiet();
+        RefreshDrift(_host.Session.Snapshot);
         if (value >= 0 && value < TabNames.Length) _host.Usage.Count("view_opened", Prop("view", TabNames[value]));
         RefreshView(value);
         RefreshWsprVisibility(_host.Session.Config.Mode);
@@ -1261,6 +1307,68 @@ public sealed partial class MainViewModel : ObservableObject, IOperateCommands, 
         if (_quiet?.GoToDialHz is not { } hz || !CanChangeBand) return;
         Activity();
         if (await _host.TuneDialAsync(hz) is { } refused) StatusText = refused;
+    }
+
+    // The notice beside the dial when the radio has settled off the band's usual FT8, FT4 or WSPR frequency (owner request
+    // 2026-12-29). It only offers: the radio is the source of truth, and only a click on Go to retunes it.
+    private void RefreshDrift(SessionSnapshot s)
+    {
+        var drift = DriftWatch.Update(_host.Frequencies, s.Band, s.Mode, s.DialHz, _host.ChosenDialHz, _host.Clock.UtcNow);
+        // A Hound sits on the Fox's frequency on purpose; and when the quiet readout already says the dial is off (with its
+        // own Go to), one notice is enough.
+        if (s.Contact is { Outcome: ContactOutcome.InProgress, Flow: ContactFlow.Hound }) drift = null;
+        if (QuietVisible && _quiet?.Cause == QuietCause.DialOff) drift = null;
+        _drift = drift;
+        DriftVisible = drift is not null;
+        if (drift is null) return;
+        DriftText = DriftDescription(drift);
+        DriftShortText = DriftShort(drift);
+        DriftGoText = Loc.F("Go to {0}", DialText.Mhz(drift.Usual.DialHz));
+        DriftExplain = Loc.F("The radio's dial is off the usual {0} frequency for {1}, {2} MHz. Costas never retunes the radio by itself.",
+            ModeInfo.Name(drift.Usual.Mode), BandPlan.Display(drift.Usual.Band), DialText.Mhz(drift.Usual.DialHz));
+        DriftTip = DriftText + ". " + DriftExplain;
+    }
+
+    /// <summary>"Dial 14 Hz low", "Dial 2.5 kHz high".</summary>
+    internal static string DriftDescription(DialDrift drift)
+    {
+        var amount = DriftAmount(drift.OffsetHz);
+        return drift.OffsetHz < 0 ? Loc.F("Dial {0} low", amount) : Loc.F("Dial {0} high", amount);
+    }
+
+    /// <summary>"−14 Hz", "+2.5 kHz": the short form for a top bar short of room.</summary>
+    internal static string DriftShort(DialDrift drift) => (drift.OffsetHz < 0 ? "\u2212" : "+") + DriftAmount(drift.OffsetHz);
+
+    // "14 Hz", "2.5 kHz": how far, without the direction.
+    private static string DriftAmount(long offsetHz)
+    {
+        var off = Math.Abs(offsetHz);
+        return off < 1000
+            ? off.ToString(CultureInfo.InvariantCulture) + " Hz"
+            : (off / 1000.0).ToString("0.###", CultureInfo.InvariantCulture) + " kHz";
+    }
+
+    /// <summary>
+    /// The off-frequency notice's "Go to 14.074": tunes back to the band's usual frequency through the same path as a
+    /// frequency typed in the frequency menu. Only ever run from the operator's click.
+    /// </summary>
+    [RelayCommand]
+    private async Task DriftGoAsync()
+    {
+        if (_drift is not { } drift || !CanChangeBand) return;
+        Activity();
+        _host.Usage.Count("dial_drift_go", Prop("mode", ModeInfo.Name(drift.Usual.Mode)));
+        if (await _host.TuneDialAsync(drift.Usual.DialHz) is { } refused) StatusText = refused;
+        RefreshDrift(_host.Session.Snapshot);
+    }
+
+    /// <summary>Hides the off-frequency notice until the radio's dial moves again.</summary>
+    [RelayCommand]
+    private void DriftDismiss()
+    {
+        if (_drift is not { } drift) return;
+        DriftWatch.Dismiss(drift.DialHz);
+        RefreshDrift(_host.Session.Snapshot);
     }
 
     /// <summary>Hides the Hunt alert.</summary>

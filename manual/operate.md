@@ -34,7 +34,23 @@ per-band transmit level is used, and the new band is remembered for next time. D
 when the band changed are dropped, so a station from the old band can't come back or be answered on the new one. Costas
 does not move the radio back.
 Any contact or CQ in progress ends, and a transmission waiting for the next slot is cancelled. Tuning off the standard
-FT8/FT4 frequency within the same band only changes the frequency shown.
+FT8/FT4 frequency within the same band only changes the frequency shown, and an amber notice appears beside it
+([below](#off-the-usual-frequency)).
+
+### Off the usual frequency
+
+If the radio's dial settles off the band's usual FT8, FT4 or WSPR frequency (a knob nudged, a radio that drifted), an
+amber notice appears beside the dial: *Dial 14 Hz low* with a **Go to 14.074** button (the band's real frequency).
+Click it and Costas tunes the radio back in USB data, exactly as if you had typed the frequency in the
+[frequency menu](#typing-a-frequency). Costas never moves the radio by itself: the notice only offers. **✕** hides it
+until the dial moves again. On a narrow window the notice folds into a small *−14 Hz ▾* button; click it for the same
+choices.
+
+The notice waits until the dial has stayed put for 3 seconds, so it does not flicker while you turn the knob. It stays
+away when the move is on purpose or already covered: a frequency you tuned to in Costas (typed, saved, or a Go to), a
+Hound contact on a Fox's frequency, PSK31, PSK63 and RTTY (where you tune to each station), a dial outside the band,
+and when the *Why it's quiet* line already says the dial is off. It shows while you transmit too, but Go to waits until
+the transmission ends.
 
 If the radio goes outside the amateur bands (a broadcast station, say), Costas keeps the last band in the menu, says
 *The radio is on 15.000 MHz, outside the amateur bands* in the status line, and will not transmit until you tune back.
