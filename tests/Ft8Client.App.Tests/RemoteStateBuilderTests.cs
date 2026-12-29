@@ -137,6 +137,40 @@ public class RemoteStateBuilderTests
         s.Contact.HoundNote.Should().Contain("every slot");
     }
 
+    private static Ft8Client.Core.Contacts.ContactView BusyStop() =>
+        new("N8WCR", "EN81", Ft8Client.Core.Contacts.ContactFlow.AnswerCq, Ft8Client.Core.Contacts.ContactOutcome.AnsweredOther, null, null,
+            [new Ft8Client.Core.Contacts.ContactStep(true, "N8WCR W7LIT DN40", Ft8Client.Core.Contacts.StepState.Done, 1, Now.AddSeconds(-30))],
+            false, false, "N8WCR answered K1ABC instead. Stopped calling.") { OtherCall = "K1ABC" };
+
+    [Fact]
+    public void Build_StoppedBecauseBusy_OffersTheBusyChoices()
+    {
+        var s = RemoteStateBuilder.Build(Snap() with { Contact = BusyStop() }, Now, Ctx, "you", null);
+
+        s.Contact!.BusyChoices.Should().BeTrue();
+        s.Contact.WhenFreeSet.Should().BeFalse();
+        s.Contact.Subline.Should().Be("N8WCR answered K1ABC instead. Stopped calling.");
+    }
+
+    [Fact]
+    public void Build_BusyStationMarked_SaysSoUnderTheReason()
+    {
+        var snap = Snap() with { Contact = BusyStop(), CallWhenFree = ["N8WCR"], Followed = ["N8WCR"] };
+
+        var s = RemoteStateBuilder.Build(snap, Now, Ctx, "you", null);
+
+        s.Contact!.WhenFreeSet.Should().BeTrue();
+        s.Contact.Subline.Should().Be("N8WCR answered K1ABC instead. Stopped calling. Calling N8WCR when it is free · Pinned.");
+    }
+
+    [Fact]
+    public void Build_ContactInProgress_NoBusyChoices()
+    {
+        var c = BusyStop() with { Outcome = Ft8Client.Core.Contacts.ContactOutcome.InProgress, OtherCall = null };
+
+        RemoteStateBuilder.Build(Snap() with { Contact = c }, Now, Ctx, "you", null).Contact!.BusyChoices.Should().BeFalse();
+    }
+
     [Fact]
     public void Build_Decodes_NewestFirstWithKinds()
     {

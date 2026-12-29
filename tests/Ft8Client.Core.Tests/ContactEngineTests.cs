@@ -267,6 +267,63 @@ public class ContactEngineTests
     }
 
     [Fact]
+    public void CallStation_CallAnywayWithBusySettingOff_TailEnds()
+    {
+        // The busy card's Call anyway (owner request 2026-12-29) overrides the setting: it calls as a tail-ender.
+        var s = new Sim(new ContactSettings { CallBusyStations = false });
+        s.E.CallStation("ZL2RPA", "RF70", -19, SlotParity.Odd, 1500, Sim.T0, busyWith: "K1ABC", anyway: true);
+
+        s.E.InContact.Should().BeTrue();
+        s.Step().Should().Be("ZL2RPA W7LIT DN40");
+        s.Step("K1ABC ZL2RPA R-10");
+        s.E.InContact.Should().BeTrue("its replies to the station it is working do not stop the call");
+        s.Step().Should().Be("ZL2RPA W7LIT DN40");
+    }
+
+    [Fact]
+    public void CallStation_CallAnywayThenDxPicksSomeoneElse_StopsAndNamesThem()
+    {
+        var s = new Sim(new ContactSettings { CallBusyStations = false });
+        s.E.CallStation("ZL2RPA", "RF70", -19, SlotParity.Odd, 1500, Sim.T0, busyWith: "K1ABC", anyway: true);
+        s.Step().Should().Be("ZL2RPA W7LIT DN40");
+        s.Step("W9XYZ ZL2RPA -08");
+
+        s.E.InContact.Should().BeFalse();
+        s.E.View!.Outcome.Should().Be(ContactOutcome.AnsweredOther);
+        s.E.View.OtherCall.Should().Be("W9XYZ");
+    }
+
+    [Fact]
+    public void CallStation_CallAnywayByCostasItself_StillNotCalled()
+    {
+        // Anyway is an operator click; a call Costas starts itself never goes to a busy station.
+        var s = new Sim();
+        s.E.CallStation("ZL2RPA", "RF70", -19, SlotParity.Odd, 1500, Sim.T0, busyWith: "K1ABC", byOperator: false, anyway: true);
+
+        s.E.InContact.Should().BeFalse();
+        s.E.View!.Outcome.Should().Be(ContactOutcome.AnsweredOther);
+        s.Sent.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void View_BusyAtStart_NamesTheOtherStation()
+    {
+        var s = new Sim(new ContactSettings { CallBusyStations = false });
+        s.E.CallStation("ZL2RPA", "RF70", -19, SlotParity.Odd, 1500, Sim.T0, busyWith: "k1abc");
+
+        s.E.View!.OtherCall.Should().Be("K1ABC");
+    }
+
+    [Fact]
+    public void View_ContactInProgress_HasNoOtherCall()
+    {
+        var s = new Sim();
+        s.E.CallStation("ZL2RPA", "RF70", -19, SlotParity.Odd, 1500, Sim.T0);
+
+        s.E.View!.OtherCall.Should().BeNull();
+    }
+
+    [Fact]
     public void ContactSettings_Default_LetsTheOperatorCallBusyStations() =>
         new ContactSettings().CallBusyStations.Should().BeTrue();
 

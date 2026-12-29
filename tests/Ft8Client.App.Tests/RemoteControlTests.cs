@@ -109,6 +109,47 @@ public class RemoteControlTests
         _target.Calls.Should().Equal(expected);
     }
 
+    [Fact]
+    public async Task HandleAsync_CallAnyway_CallsTheBusyStation()
+    {
+        var rc = Make();
+        var note = await rc.HandleAsync("phone", new RemoteCommand("callAnyway", "n8wcr"));
+
+        note.Should().BeNull();
+        _target.Calls.Should().Equal("callAnyway N8WCR");
+        rc.Lease.IsHeld.Should().BeTrue("calling is an operator action");
+        _target.ActivityCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task HandleAsync_CallAnywayNotHeard_SaysSo()
+    {
+        var note = await Make().HandleAsync("phone", new RemoteCommand("callAnyway", "NOBODY"));
+
+        note.Should().Be("NOBODY is not in the station list.");
+    }
+
+    [Fact]
+    public async Task HandleAsync_CallWhenFreePin_PinsThenMarks()
+    {
+        var note = await Make().HandleAsync("phone", new RemoteCommand("callWhenFreePin", "n8wcr"));
+
+        note.Should().BeNull();
+        _target.Calls.Should().Equal("pin N8WCR", "free N8WCR");
+    }
+
+    [Fact]
+    public async Task HandleAsync_CallWhenFreePinListFull_StillMarksAndSaysWhy()
+    {
+        _target.FollowAccepted = false;
+        _target.Snapshot = new SessionSnapshot { Followed = ["K1A", "K1B", "K1C", "K1D", "K1E", "K1F", "K1G", "K1H"] };
+
+        var note = await Make().HandleAsync("phone", new RemoteCommand("callWhenFreePin", "N8WCR"));
+
+        note.Should().Be("You have pinned 8 stations already. Unpin one to pin N8WCR.");
+        _target.Calls.Should().Equal("pin N8WCR", "free N8WCR");
+    }
+
     [Theory]
     [InlineData(Mode.Ft8, true, "autoCall")]
     [InlineData(Mode.Ft4, true, "autoCall")]
@@ -173,6 +214,8 @@ public class RemoteControlTests
     [InlineData("call")] // No callsign.
     [InlineData("pin")] // No callsign, no on or off.
     [InlineData("callWhenFree")]
+    [InlineData("callAnyway")] // No callsign.
+    [InlineData("callWhenFreePin")] // No callsign.
     [InlineData("autoCall")] // No on or off.
     public async Task HandleAsync_NotUnderstood_DoesNotTakeControlOrResetWatchdog(string type)
     {

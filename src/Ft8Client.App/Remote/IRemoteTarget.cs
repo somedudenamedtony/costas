@@ -25,6 +25,12 @@ public interface IRemoteTarget
     /// <summary>Calls a station, ending a contact with another station first; false when it is not in the station list.</summary>
     Task<bool> CallStationAsync(string call);
 
+    /// <summary>
+    /// Call anyway on a contact that stopped because the station was busy: calls it as a tail-ender whatever the busy
+    /// station setting says; false when it is not in the station list.
+    /// </summary>
+    Task<bool> CallAnywayAsync(string call) => CallStationAsync(call);
+
     /// <summary>Answers a waiting caller now.</summary>
     void AnswerCaller(string call);
 

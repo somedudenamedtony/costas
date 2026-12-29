@@ -996,6 +996,29 @@ public sealed partial class MainViewModel : ObservableObject, IOperateCommands, 
     }
 
     /// <inheritdoc />
+    public void CallAnyway(string call)
+    {
+        Activity();
+        _host.Usage.Count("call_anyway", Prop("mode", SelectedMode));
+        _ = CallAnywayAsync(call);
+    }
+
+    // Back on the UI thread after the session has called the busy station again.
+    private async Task CallAnywayAsync(string call)
+    {
+        if (!await _host.Session.CallAnywayAsync(call)) StatusText = Loc.F("{0} is not in the station list.", call);
+    }
+
+    /// <inheritdoc />
+    public void CallWhenFreeAndPin(string call)
+    {
+        Activity();
+        _host.Usage.Count("call_when_free", Prop("mode", SelectedMode));
+        _host.Usage.Count("station_pinned", Prop("mode", SelectedMode));
+        _host.Session.CallWhenFreeAndPin(call);
+    }
+
+    /// <inheritdoc />
     public void Follow(string call, bool on)
     {
         Activity();

@@ -68,10 +68,19 @@ When the other station does not answer, Costas tries again, and gives up after t
 what they missed.
 
 If the station you called answers someone else before it has replied to you (it sends its report or grid to another
-call), Costas stops calling it straight away. The panel shows *In another contact* for one slot with the reason under
-the callsign, for example *F5RXL answered K1ABC instead. Stopped calling.* If they come back to you within 5 minutes, they
-show in the Calling you bar with a **Resume** button, as below. A station that only signs off an earlier contact
-(RR73, 73) or calls CQ again does not end your call.
+call), Costas stops calling it straight away. The panel shows *In another contact* with the reason under the callsign,
+for example *F5RXL answered K1ABC instead. Stopped calling.*, and two buttons under it:
+
+- **Call anyway** calls it again in your next slot, while it works the other station. What it sends to that station
+  does not stop you; if it then picks someone else, Costas stops again. This works whatever the busy-station setting
+  below says.
+- **Call when free** [pins](operate.md#pinned) the station at the top of your list and calls it in your next slot once
+  its contact is over (it signs off or calls CQ), the same as [Call when free](operate.md#call-when-free) on a Watching
+  row. The button is then replaced by *Calling F5RXL when it is free · Pinned*.
+
+The panel stays up to 2 minutes so you have time to choose, unless you start another contact or call CQ first.
+If they come back to you within 5 minutes, they show in the Calling you bar with a **Resume** button, as below. A
+station that only signs off an earlier contact (RR73, 73) or calls CQ again does not end your call.
 
 ### Calling a busy station
 

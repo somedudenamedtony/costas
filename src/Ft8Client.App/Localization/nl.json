@@ -2629,5 +2629,10 @@
  "This Hamlib does not know the chosen radio model. Open Station setup and choose the radio again.": "Deze Hamlib kent het gekozen radiomodel niet. Open de stationsinstelling en kies de radio opnieuw.",
  "{0} Details: {1}": "{0} Details: {1}",
  "New setting": "Nieuwe instelling",
- "New settings to look at": "Nieuwe instellingen om te bekijken"
+ "New settings to look at": "Nieuwe instellingen om te bekijken",
+ "Call anyway": "Toch roepen",
+ "Calls this station again now, while it works the other station. Its replies to that station do not stop the call; a report to anyone else does.": "Roept dit station nu opnieuw, terwijl het met het andere station werkt. Antwoorden aan dat station stoppen de oproep niet; een rapport aan iemand anders wel.",
+ "Pins this station at the top of the list and calls it in your next slot once its contact is over.": "Zet dit station bovenaan de lijst vast en roept het in je volgende slot zodra zijn verbinding voorbij is.",
+ "Calling {0} when it is free · Pinned": "{0} wordt geroepen zodra vrij · Vastgezet",
+ "Calling {0} when it is free": "{0} wordt geroepen zodra vrij"
 }

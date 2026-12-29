@@ -1054,6 +1054,20 @@ public sealed partial class OperateViewModel : ObservableObject
         if (row is not null) _commands.Call(row.Call);
     }
 
+    /// <summary>Call anyway, on the card of a contact that stopped because the station was busy.</summary>
+    [RelayCommand]
+    private void CallBusyAnyway()
+    {
+        if (Contact is { ShowBusyChoices: true } c) _commands.CallAnyway(c.Call);
+    }
+
+    /// <summary>Call when free, on the card of a contact that stopped because the station was busy: also pins it.</summary>
+    [RelayCommand]
+    private void CallBusyWhenFree()
+    {
+        if (Contact is { ShowBusyChoices: true, WhenFreeSet: false } c) _commands.CallWhenFreeAndPin(c.Call);
+    }
+
     /// <summary>Marks a Watching station to be called once its contact is over, or cancels the mark.</summary>
     [RelayCommand]
     private void ToggleCallWhenFree(WatchRowViewModel row) => _commands.CallWhenFree(row.Call, !row.CallWhenFree);

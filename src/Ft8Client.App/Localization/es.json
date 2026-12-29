@@ -2629,5 +2629,10 @@
  "This Hamlib does not know the chosen radio model. Open Station setup and choose the radio again.": "Esta versión de Hamlib no conoce el modelo de radio elegido. Abre la configuración de la estación y vuelve a elegir la radio.",
  "{0} Details: {1}": "{0} Detalles: {1}",
  "New setting": "Ajuste nuevo",
- "New settings to look at": "Ajustes nuevos por ver"
+ "New settings to look at": "Ajustes nuevos por ver",
+ "Call anyway": "Llamar de todos modos",
+ "Calls this station again now, while it works the other station. Its replies to that station do not stop the call; a report to anyone else does.": "Vuelve a llamar a esta estación ahora, mientras trabaja con la otra estación. Sus respuestas a esa estación no detienen la llamada; un reporte a cualquier otra sí.",
+ "Pins this station at the top of the list and calls it in your next slot once its contact is over.": "Fija esta estación arriba de la lista y la llama en tu próximo turno cuando termine su contacto.",
+ "Calling {0} when it is free · Pinned": "Se llamará a {0} cuando quede libre · Fijada",
+ "Calling {0} when it is free": "Se llamará a {0} cuando quede libre"
 }
