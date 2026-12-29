@@ -88,9 +88,17 @@ public sealed class OperatingSettings
 
     /// <summary>
     /// Latest a transmission the operator has just asked for (calling a station, CQ) may start after the slot's Tx start,
-    /// in ms, leaving out the part already past. 0 to 5000; past it the message waits for the next slot.
+    /// in ms, leaving out the part already past. 0 to 5000; past it the message waits for the next slot. Default 5000
+    /// (owner request 2026-12-29: the fastest way out after a click), the latest start that still decodes (see
+    /// docs/03-architecture.md); 3000 before schema 6.
     /// </summary>
-    public int CommandStartLimitMs { get; set; } = 3000;
+    public int CommandStartLimitMs { get; set; } = DefaultCommandStartLimitMs;
+
+    /// <summary>Default for <see cref="CommandStartLimitMs"/>.</summary>
+    public const int DefaultCommandStartLimitMs = 5000;
+
+    /// <summary>The default for <see cref="CommandStartLimitMs"/> before schema 6.</summary>
+    public const int OldDefaultCommandStartLimitMs = 3000;
 
     /// <summary>
     /// In FT8 and FT4, double-clicking another station in Next in line or Repeats during a contact abandons the contact

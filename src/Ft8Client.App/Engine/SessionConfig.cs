@@ -56,11 +56,12 @@ public sealed record SessionConfig
 
     /// <summary>
     /// Latest start after the slot's Tx start for a transmission the operator has just asked for (calling a station or
-    /// CQ). Past the late-start limit the part of the message already past is left out; up to 3 s missing still decodes
-    /// at full sensitivity down to about -18 dB (measured with ft8sim and jt9). Set by the operator
-    /// (<c>Operating.CommandStartLimitMs</c>, 0 to 5 s, default 3 s).
+    /// CQ). Past the late-start limit the part of the message already past is left out; measured with ft8sim and jt9, up
+    /// to 4.5 s missing still decodes down to about -15 dB and 5 s missing down to about -5 dB, with a fair chance at
+    /// -10 to -15 dB; 6 s missing never decodes. Set by the operator (<c>Operating.CommandStartLimitMs</c>, 0 to 5 s,
+    /// default 5 s).
     /// </summary>
-    public TimeSpan CommandStartLimit { get; init; } = TimeSpan.FromSeconds(3);
+    public TimeSpan CommandStartLimit { get; init; } = TimeSpan.FromSeconds(5);
 
     /// <summary>The most an FT4 click may start late: its message is 5.04 s long, so later leaves too little of it.</summary>
     public static readonly TimeSpan Ft4CommandStartCap = TimeSpan.FromSeconds(3);

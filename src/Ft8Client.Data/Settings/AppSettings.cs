@@ -12,7 +12,7 @@ namespace Ft8Client.Data.Settings;
 public sealed class AppSettings
 {
     /// <summary>Current schema version.</summary>
-    public const int CurrentSchema = 5;
+    public const int CurrentSchema = 6;
 
     /// <summary>Schema version of the file.</summary>
     public int Schema { get; set; } = CurrentSchema;
