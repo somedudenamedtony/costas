@@ -38,8 +38,8 @@ public sealed class RigReadToleranceTests
 
         public string[] Lines() => File.ReadAllLines(Log);
 
-        public RigctldOptions Options(string settings, bool powerOn = false) =>
-            new(Exe, 3073, "/dev/ttyCostasFake", 19200, Config: $"log={Log},{settings}", PowerOnAtStart: powerOn);
+        public RigctldOptions Options(string settings, bool powerOn = false, int model = 3073) =>
+            new(Exe, model, "/dev/ttyCostasFake", 19200, Config: $"log={Log},{settings}", PowerOnAtStart: powerOn);
 
         public void Dispose()
         {
@@ -294,5 +294,37 @@ public sealed class RigReadToleranceTests
             firstMayGo.TrySetResult();
             secondMayGo.TrySetResult();
         }
+    }
+
+    [Fact]
+    public async Task StartAsync_FtxOneOpeningForFourSeconds_Starts()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "The stand-in rigctld is a Python script run directly.");
+        using var fake = new FakeRigctld();
+        var ct = TestContext.Current.CancellationToken;
+
+        await using var rig = await RigctldRig.StartAsync(fake.Options("opendelay=4", model: Ft8Client.Rig.Find.RadioIds.FtxOneModel),
+            NullProcessGuard.Instance, SystemClock.Instance, ct);
+
+        (await rig.GetFrequencyAsync(ct)).Should().Be(14_074_000);
+    }
+
+    [Fact]
+    public async Task StartAsync_OtherRadioOpeningForFourSeconds_NotAnswering()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "The stand-in rigctld is a Python script run directly.");
+        using var fake = new FakeRigctld();
+        var ct = TestContext.Current.CancellationToken;
+
+        var start = () => RigctldRig.StartAsync(fake.Options("opendelay=4"), NullProcessGuard.Instance, SystemClock.Instance, ct);
+
+        (await start.Should().ThrowAsync<RigException>()).Which.Message.Should().Contain("not answering");
+    }
+
+    [Fact]
+    public void OpenWait_FtxOne_LongerThanOtherSerialRadios()
+    {
+        RigctldRig.OpenWait(Ft8Client.Rig.Find.RadioIds.FtxOneModel).Should().Be(TimeSpan.FromSeconds(8));
+        RigctldRig.OpenWait(RigctldRig.Ft710Model).Should().Be(TimeSpan.FromSeconds(3));
     }
 }

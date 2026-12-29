@@ -94,7 +94,7 @@ public class RigControlTests
     {
         var exe = HamlibModels.Find("rigctld", null);
         var python = HamlibModels.Find("python3", null);
-        Assert.SkipWhen(exe is null || python is null || !OperatingSystem.IsLinux(), "Needs Linux with rigctld and python3.");
+        Assert.SkipWhen(exe is null || python is null || !(OperatingSystem.IsLinux() || OperatingSystem.IsMacOS()), "Needs Linux or macOS with rigctld and python3.");
         var ct = TestContext.Current.CancellationToken;
         var log = Path.Combine(Path.GetTempPath(), $"ft710-{Guid.NewGuid():N}.log");
         using var emu = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(python!,
