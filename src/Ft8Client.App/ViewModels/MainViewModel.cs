@@ -365,8 +365,14 @@ public sealed partial class MainViewModel : ObservableObject, IOperateCommands, 
 
     /// <summary>Selected view: 0 Operate, 1 Raw decodes, 2 Reach, 3 Log, 4 Awards.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CurrentTabOut), nameof(CanPopOut), nameof(CurrentTabName))]
+    [NotifyPropertyChangedFor(nameof(CurrentTabOut), nameof(CanPopOut), nameof(CurrentTabName), nameof(OnAirGoesToOperate))]
     public partial int Tab { get; set; }
+
+    /// <summary>True when clicking the ON AIR bar takes the operator back to Operate: any view but Operate itself.</summary>
+    public bool OnAirGoesToOperate => Tab != 0;
+
+    /// <summary>The ON AIR bar was clicked (not its Halt button): show Operate. It never changes what is sent.</summary>
+    public void GoToOperate() => SelectTab(0);
 
     // Views popped out into their own windows, by tab number. Operate (0) never pops out: it is the main window's job.
     private readonly HashSet<int> _out = [];
