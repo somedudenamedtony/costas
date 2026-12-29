@@ -695,6 +695,11 @@
                             <Button Content="{Binding CallText}" IsVisible="{Binding ShowCall}" VerticalAlignment="Center"
                                     Command="{Binding $parent[UserControl].((vm:OperateViewModel)DataContext).CallFollowedCommand}" CommandParameter="{Binding}"
                                     AutomationProperties.Name="{Binding Call, StringFormat={l:Tr 'Call or answer {0}'}}" />
+                            <!-- During a contact, Queue beside Call as on Next in line: a queued station is pinned, and Queued takes it off. -->
+                            <Button Content="{Binding QueueText}" IsVisible="{Binding ShowQueue}" VerticalAlignment="Center" MinWidth="70"
+                                    HorizontalContentAlignment="Center"
+                                    Command="{Binding $parent[UserControl].((vm:OperateViewModel)DataContext).QueueFollowedCommand}" CommandParameter="{Binding}"
+                                    ToolTip.Tip="{Binding QueueTip}" AutomationProperties.Name="{Binding Call, StringFormat={l:Tr 'Queue {0}'}}" />
                             <Button Content="{Binding CallWhenFreeText}" IsVisible="{Binding CanMarkFree}" VerticalAlignment="Center" MinWidth="112"
                                     HorizontalContentAlignment="Center"
                                     Command="{Binding $parent[UserControl].((vm:OperateViewModel)DataContext).ToggleFollowedCallWhenFreeCommand}" CommandParameter="{Binding}"

@@ -437,6 +437,32 @@ public class RemoteStateBuilderTests
     }
 
     [Fact]
+    public void Build_PinnedInContact_CallableRowCarriesQueue()
+    {
+        var snap = Pinning();
+        snap = snap with { Contact = InContactWith("W9ZZZ"), CallWhenFree = [] };
+        var s = RemoteStateBuilder.Build(snap, Now, Ctx, "you", null);
+
+        s.Pinned[0].Next.Should().Be("next");
+        s.Pinned[1].Next.Should().BeEmpty("a busy station has Call when free for the same thing");
+    }
+
+    [Fact]
+    public void Build_PinnedQueuedInContact_ReadsQueued()
+    {
+        var snap = Pinning();
+        snap = snap with { Contact = InContactWith("W9ZZZ"), CallWhenFree = ["K1PIN"] };
+
+        RemoteStateBuilder.Build(snap, Now, Ctx, "you", null).Pinned[0].Next.Should().Be("queued");
+    }
+
+    [Fact]
+    public void Build_PinnedNoContact_NoQueue()
+    {
+        RemoteStateBuilder.Build(Pinning(), Now, Ctx, "you", null).Pinned.Should().OnlyContain(p => p.Next == string.Empty);
+    }
+
+    [Fact]
     public void Build_NothingPinned_NoPinnedRows()
     {
         RemoteStateBuilder.Build(Snap(), Now, Ctx, "you", null).Pinned.Should().BeEmpty();
