@@ -59,10 +59,12 @@ public partial class OperateView : UserControl
             vm.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName is nameof(OperateViewModel.SideCollapsed) or nameof(OperateViewModel.Compact)) Relayout(Bounds.Width);
+                if (e.PropertyName == nameof(OperateViewModel.QueueShown)) WidenForQueue();
             };
             FollowWindowSize();
             Relayout(Bounds.Width);
             HideFt8Columns();
+            WidenForQueue();
             // Follow new text only while the operator is at the end; scrolled back to read, the box stays put.
             vm.Keyboard.Conversation.CollectionChanged += (_, _) =>
             {
@@ -245,15 +247,38 @@ public partial class OperateView : UserControl
         // window Where and Why widen to show their text in full, from room Doing now does not need.
         if (name == "Calls")
         {
-            layout.GiveWay([(9, 100), (2, 110)], [10, 8, 3, 0, 6]);
+            layout.GiveWay(CallsShrink(Vm?.QueueShown == true), CallsDrop);
             layout.AutoSize(star: 5, grow: [2, 4]);
         }
         // Watching the same way: Where and Why widen into Doing now's spare room.
         if (name == "Watching") layout.AutoSize(star: 5, grow: [1, 3]);
         _columns[name] = layout;
         HideFt8Columns();
+        WidenForQueue();
         return layout;
     }
+
+    /// <summary>How much wider the Call column is while Queue shows beside Call: the button's width and its gap.</summary>
+    internal const double QueueWidth = 88;
+
+    // During a contact Next in line and Repeats rows have Queue beside Call (owner request 2026-12-29): the Call column
+    // widens for it, and on a narrow window the other columns give way as usual, so both buttons stay on screen.
+    private void WidenForQueue()
+    {
+        if (!_columns.TryGetValue("Calls", out var calls)) return;
+        var queue = Vm?.QueueShown == true;
+        calls.GiveWay(CallsShrink(queue), CallsDrop);
+        calls.SetExtra(calls.Count - 1, queue ? QueueWidth : 0);
+    }
+
+    // Next in line and Repeats on a narrow window: the columns that trim first, in order, and how far. While Queue shows,
+    // Chance trims on down to its word (Good, Fair, Long shot) and Where to 56 px, so Last heard still fits on a laptop
+    // beside both buttons.
+    internal static (int Column, double Min)[] CallsShrink(bool queue) =>
+        queue ? [(9, 100), (2, 110), (9, 60), (2, 56)] : [(9, 100), (2, 110)];
+
+    // Then these hide, in order: Last worked, Signal, Distance, the rank, and only as a last resort Last heard.
+    internal static readonly int[] CallsDrop = [10, 8, 3, 0, 6];
 
     /// <summary>Next in line and Repeats in PSK and RTTY: Signal and Chance hide (FT8 slots and PSK Reporter).</summary>
     internal static readonly int[] KeyboardHiddenCalls = [8, 9];

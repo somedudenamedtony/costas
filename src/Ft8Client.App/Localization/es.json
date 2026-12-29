@@ -2723,6 +2723,11 @@
  "{0} Details: {1}": "{0} Detalles: {1}",
  "New setting": "Ajuste nuevo",
  "New settings to look at": "Ajustes nuevos por ver",
+ "Queued": "En cola",
+ "{0} will be called when this contact is over. Click to take it off the queue.": "{0} será llamado cuando termine este contacto. Haga clic para quitarlo de la cola.",
+ "Answer {0} when this contact is over. The contact you are in carries on.": "Responder a {0} cuando termine este contacto. El contacto en curso continúa.",
+ "Call {0} when this contact is over. The contact you are in carries on. If {0} is busy by then, it is called once it is free.": "Llamar a {0} cuando termine este contacto. El contacto en curso continúa. Si {0} está ocupado entonces, se le llama en cuanto quede libre.",
+ "Queue": "Encolar",
  "Download the Mac build from the release page, quit Costas and drag the new Costas into Applications over this one; your log and settings stay.": "Descargue la versión para Mac desde la página de la versión, cierre Costas y arrastre el nuevo Costas a Aplicaciones sobre este; su registro y sus ajustes se conservan.",
  "Its audio devices were not found: turn on DAX in your Mac's SmartSDR client, then pick its DAX receive and transmit devices on the Audio step.": "No se encontraron sus dispositivos de audio: active DAX en el cliente SmartSDR de su Mac y luego elija sus dispositivos DAX de recepción y transmisión en el paso Audio.",
  "macOS does not let Costas use audio inputs. Open System Settings › Privacy & Security › Microphone, turn Costas on, then quit and reopen Costas.": "macOS no permite que Costas use entradas de audio. Abra Ajustes del Sistema › Privacidad y seguridad › Micrófono, active Costas y luego cierre y vuelva a abrir Costas.",
@@ -2733,5 +2738,6 @@
  "Calls this station again now, while it works the other station. Its replies to that station do not stop the call; a report to anyone else does.": "Vuelve a llamar a esta estación ahora, mientras trabaja con la otra estación. Sus respuestas a esa estación no detienen la llamada; un reporte a cualquier otra sí.",
  "Pins this station at the top of the list and calls it in your next slot once its contact is over.": "Fija esta estación arriba de la lista y la llama en tu próximo turno cuando termine su contacto.",
  "Calling {0} when it is free · Pinned": "Se llamará a {0} cuando quede libre · Fijada",
- "Calling {0} when it is free": "Se llamará a {0} cuando quede libre"
+ "Calling {0} when it is free": "Se llamará a {0} cuando quede libre",
+ "Queue {0}": "Encolar {0}"
 }

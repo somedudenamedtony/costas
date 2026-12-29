@@ -49,6 +49,12 @@ public interface IRemoteTarget
     /// <summary>Marks a busy station to be called once its current contact is over, or cancels the mark.</summary>
     void SetCallWhenFree(string call, bool on);
 
+    /// <summary>
+    /// Call next: during a contact, queues a station to be called (or a caller to be answered) once the contact is over,
+    /// or takes it off the queue. Outside a contact it calls the station, as Call does.
+    /// </summary>
+    void CallNext(string call, bool on);
+
     /// <summary>Turns Auto-call (calling down Next in line, one station after another) on or off.</summary>
     void SetAutoCall(bool on);
 

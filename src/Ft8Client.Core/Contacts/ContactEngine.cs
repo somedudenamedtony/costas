@@ -264,12 +264,15 @@ public sealed class ContactEngine
         return Begin(w, nowUtc, source);
     }
 
-    /// <summary>Marks a waiting caller to be answered when the current contact ends.</summary>
-    public void AnswerAfterThisContact(string call, DateTime nowUtc)
+    /// <summary>Marks a waiting caller to be answered when the current contact ends, or (<paramref name="on"/> false) takes the mark off.</summary>
+    /// <param name="call">The caller.</param>
+    /// <param name="nowUtc">Now.</param>
+    /// <param name="on">True to mark it, false to cancel the mark.</param>
+    public void AnswerAfterThisContact(string call, DateTime nowUtc, bool on = true)
     {
         OperatorActivity(nowUtc);
         var i = _waiting.FindIndex(x => Callsign.EqualsCall(x.Call, call));
-        if (i >= 0) _waiting[i] = _waiting[i] with { AnswerAfter = true };
+        if (i >= 0) _waiting[i] = _waiting[i] with { AnswerAfter = on };
     }
 
     /// <summary>

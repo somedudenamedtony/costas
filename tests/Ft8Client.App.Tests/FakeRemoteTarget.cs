@@ -57,6 +57,8 @@ internal sealed class FakeRemoteTarget : IRemoteTarget
 
     public void SetCallWhenFree(string call, bool on) => Calls.Add((on ? "free " : "notFree ") + call);
 
+    public void CallNext(string call, bool on) => Calls.Add((on ? "next " : "notNext ") + call);
+
     public void SetAutoCall(bool on) => Calls.Add(on ? "autoCall" : "autoCallOff");
 
     public void ToggleCq() => Calls.Add("cq");

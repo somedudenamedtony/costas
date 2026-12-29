@@ -145,8 +145,36 @@ public sealed partial class RepeatRowViewModel : ObservableObject
     /// <summary>Tooltip for <see cref="LastWorked"/>: contact count, exact time, band, mode and confirmation.</summary>
     public string LastWorkedTip { get; }
 
-    /// <summary>"Answer" for a station calling me, otherwise "Call".</summary>
+    /// <summary>"Answer" for a station calling me, otherwise "Call". It calls (or answers) at once, during a contact too.</summary>
     public string CallText { get; }
+
+    /// <summary>
+    /// The Queue button beside Call (owner request 2026-12-29): shown while I am in a contact with another station (FT8
+    /// or FT4), it queues this station to be called when the contact is over (<see cref="CallNextButton"/>).
+    /// </summary>
+    [ObservableProperty]
+    public partial bool ShowQueue { get; private set; }
+
+    /// <summary>"Queue", or "Queued" once queued.</summary>
+    [ObservableProperty]
+    public partial string QueueText { get; private set; } = string.Empty;
+
+    /// <summary>The Queue button's tooltip.</summary>
+    [ObservableProperty]
+    public partial string? QueueTip { get; private set; }
+
+    /// <summary>The station is queued to be called (or answered) when the contact is over.</summary>
+    [ObservableProperty]
+    public partial bool Queued { get; private set; }
+
+    /// <summary>Shows the Queue button while <paramref name="inContact"/> (working another station in FT8 or FT4).</summary>
+    public void SetCallNext(bool inContact, bool queued)
+    {
+        ShowQueue = inContact;
+        Queued = inContact && queued;
+        QueueText = CallNextButton.Text(Queued);
+        QueueTip = CallNextButton.Tip(Call, Source.CallingMe, Queued);
+    }
 
     /// <summary>How long since the station was last decoded: "45 seconds ago".</summary>
     [ObservableProperty]

@@ -217,7 +217,8 @@ The phone's **Operate** tab is a set of tiles built for a small screen rather th
   row has **Call**, or **Call when free** while the station is busy (tap again to cancel) with **Call** beside it to call
   it straight away ([Calling a busy station](contacts.md#calling-a-busy-station)), and the filled pin that unpins it. The tile shows only while something is pinned.
 - **Next in line**: a compact table with each station's signal, why you need it, how many others are calling it, a pin,
-  and **Call**. Tap the pin to move the station into Pinned; pinning never transmits. Tap **Best first** to sort by
+  and **Call**. During a contact a **Queue** button sits under **Call**: it queues the station for when your contact is
+  over, as at the desk ([Calling a station next](contacts.md#calling-a-station-next)); tap **Queued** to take it off. Tap the pin to move the station into Pinned; pinning never transmits. Tap **Best first** to sort by
   signal or by call instead; the phone remembers your choice.
 - **Logged this session**: the count and the last few calls. Tap it for the Log tab.
 

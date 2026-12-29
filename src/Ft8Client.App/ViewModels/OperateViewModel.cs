@@ -53,6 +53,10 @@ public sealed partial class OperateViewModel : ObservableObject
     private HashSet<string>? _lastFollowed;
     private SessionSnapshot? _snap;
     private string? _inContact;
+    // Stations queued with Call next (Call when free marks, and callers to answer after this contact), for the Call buttons.
+    private HashSet<string> _queued = new(StringComparer.Ordinal);
+    // A contact kept after the first Esc: transmitting has stopped, so Call switches stations at once again.
+    private bool _contactHeld;
 
     /// <summary>Creates the view model.</summary>
     public OperateViewModel(IOperateCommands commands, Func<DateTime> now)
@@ -588,6 +592,8 @@ public sealed partial class OperateViewModel : ObservableObject
         _snap = s;
         var wasInContact = _inContact;
         _inContact = s.Contact is { Outcome: ContactOutcome.InProgress } c ? c.DxCall : null;
+        _contactHeld = s.Contact is { Held: true };
+        _queued = [.. s.CallWhenFree.Select(Callsign.Normalize), .. s.Waiting.Where(w => w.AnswerAfter).Select(w => Callsign.Normalize(w.Call))];
         var now = _now();
         CqText = s.CallingCq ? Loc.T("Stop CQ") : Loc.T("Call CQ");
         AbandonStopsCq = s.CallingCq && _inContact is null;
@@ -651,6 +657,7 @@ public sealed partial class OperateViewModel : ObservableObject
             if (byCall.TryGetValue(row.Call, out var st)) row.UpdatePlace(st, Units);
         }
         MarkCallers();
+        MarkCallNext();
 
         var marked = s.CallWhenFree.ToHashSet(StringComparer.Ordinal);
         Following.Clear();
@@ -1054,6 +1061,15 @@ public sealed partial class OperateViewModel : ObservableObject
         _commands.Call(row.Call);
     }
 
+    /// <summary>Queues a Next in line row to be called when the contact is over, or takes it off the queue.</summary>
+    [RelayCommand]
+    private void QueueRow(StationRowViewModel? row)
+    {
+        if (row is not { ShowQueue: true }) return;
+        _line.Clicked();
+        _commands.CallNext(row.Call, !row.Queued);
+    }
+
     /// <summary>Calls a Watching station now, although it is busy or quiet (issue #342).</summary>
     [RelayCommand]
     private void CallWatched(WatchRowViewModel? row)
@@ -1125,6 +1141,15 @@ public sealed partial class OperateViewModel : ObservableObject
     {
         _repeats.Clicked();
         _commands.Call(row.Call);
+    }
+
+    /// <summary>Queues a Repeats row to be called when the contact is over, or takes it off the queue.</summary>
+    [RelayCommand]
+    private void QueueRepeat(RepeatRowViewModel? row)
+    {
+        if (row is not { ShowQueue: true }) return;
+        _repeats.Clicked();
+        _commands.CallNext(row.Call, !row.Queued);
     }
 
     /// <summary>Resend.</summary>
@@ -1200,6 +1225,7 @@ public sealed partial class OperateViewModel : ObservableObject
         if (sel is null && keep is not null) Details = null;
         MarkDetails();
         MarkCallers();
+        MarkCallNext();
     }
 
     // Marks rows with other stations calling them, so a pileup shows before the operator clicks Call.
@@ -1216,6 +1242,24 @@ public sealed partial class OperateViewModel : ObservableObject
     /// </summary>
     public static IReadOnlyList<RankedStation> WithoutContact(IReadOnlyList<RankedStation> list, string? inContact) =>
         inContact is null ? list : [.. list.Where(r => !Callsign.EqualsCall(r.Station.Call, inContact))];
+
+    /// <summary>
+    /// Next in line and Repeats rows show a Queue button beside Call: I am in a contact (FT8 or FT4, not kept after the
+    /// first Esc). The view widens the Call column for it.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool QueueShown { get; private set; }
+
+    // While I am in a contact (FT8 or FT4), Next in line and Repeats rows get a Queue button beside Call that queues the
+    // station rather than ending the contact (Call still switches at once); not after the first Esc, when nothing is
+    // being sent. The station in contact is not listed (WithoutContact).
+    private void MarkCallNext()
+    {
+        var callsNext = _inContact is not null && !_contactHeld && _snap is not null && ModeInfo.IsSlotted(_snap.Mode);
+        QueueShown = callsNext;
+        foreach (var r in Line) r.SetCallNext(callsNext && !Callsign.EqualsCall(r.Call, _inContact!), _queued.Contains(Callsign.Normalize(r.Call)));
+        foreach (var r in Repeats) r.SetCallNext(callsNext && !Callsign.EqualsCall(r.Call, _inContact!), _queued.Contains(Callsign.Normalize(r.Call)));
+    }
 
     private void ApplyRepeats(IReadOnlyList<RankedStation> ranked)
     {
@@ -1235,6 +1279,7 @@ public sealed partial class OperateViewModel : ObservableObject
         }
         MarkDetails();
         MarkCallers();
+        MarkCallNext();
         RepeatsMoreText = list.Count > MaxRepeats ? Loc.F("and {0} more", list.Count - MaxRepeats) : string.Empty;
         if (_snap is not null)
             RepeatsEmptyText = Repeats.Count > 0 ? string.Empty : Loc.F("Nobody you have worked on {0} is on the air right now.", BandPlan.Display(_snap.Band));

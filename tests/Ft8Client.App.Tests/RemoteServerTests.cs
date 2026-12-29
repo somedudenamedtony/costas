@@ -313,6 +313,7 @@ public sealed class RemoteServerTests : IAsyncLifetime
 
     [Theory]
     [InlineData("callWhenFree")]
+    [InlineData("callNext")]
     [InlineData("autoCall")]
     public async Task HandleAsync_LinkedUserStartsAutoCallOrMarkBeforeSwitching_Refused(string type)
     {
@@ -331,6 +332,7 @@ public sealed class RemoteServerTests : IAsyncLifetime
     [InlineData("pin", true)] // pinning never transmits
     [InlineData("pin", false)]
     [InlineData("callWhenFree", false)] // turning things off never starts a transmission
+    [InlineData("callNext", false)]
     [InlineData("autoCall", false)]
     public async Task HandleAsync_LinkedUserNothingGoesOutAsThem_CarriedOutWithoutSwitching(string type, bool? on)
     {

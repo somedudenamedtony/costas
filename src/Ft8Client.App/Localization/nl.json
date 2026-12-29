@@ -2723,6 +2723,11 @@
  "{0} Details: {1}": "{0} Details: {1}",
  "New setting": "Nieuwe instelling",
  "New settings to look at": "Nieuwe instellingen om te bekijken",
+ "Queued": "Gepland",
+ "{0} will be called when this contact is over. Click to take it off the queue.": "{0} wordt geroepen zodra dit QSO voorbij is. Klik om het uit de wachtrij te halen.",
+ "Answer {0} when this contact is over. The contact you are in carries on.": "{0} antwoorden zodra dit QSO voorbij is. Het lopende QSO gaat door.",
+ "Call {0} when this contact is over. The contact you are in carries on. If {0} is busy by then, it is called once it is free.": "{0} roepen zodra dit QSO voorbij is. Het lopende QSO gaat door. Is {0} dan bezig, dan wordt het geroepen zodra het vrij is.",
+ "Queue": "Inplannen",
  "Download the Mac build from the release page, quit Costas and drag the new Costas into Applications over this one; your log and settings stay.": "Download de Mac-versie van de releasepagina, sluit Costas af en sleep de nieuwe Costas over deze heen naar Apps; je log en instellingen blijven bewaard.",
  "Its audio devices were not found: turn on DAX in your Mac's SmartSDR client, then pick its DAX receive and transmit devices on the Audio step.": "De audioapparaten zijn niet gevonden: zet DAX aan in de SmartSDR-client op je Mac en kies daarna bij de stap Audio de DAX-ontvangst- en zendapparaten.",
  "macOS does not let Costas use audio inputs. Open System Settings › Privacy & Security › Microphone, turn Costas on, then quit and reopen Costas.": "macOS staat Costas geen audio-ingangen toe. Open Systeeminstellingen › Privacy en beveiliging › Microfoon, zet Costas aan en sluit en open Costas daarna opnieuw.",
@@ -2733,5 +2738,6 @@
  "Calls this station again now, while it works the other station. Its replies to that station do not stop the call; a report to anyone else does.": "Roept dit station nu opnieuw, terwijl het met het andere station werkt. Antwoorden aan dat station stoppen de oproep niet; een rapport aan iemand anders wel.",
  "Pins this station at the top of the list and calls it in your next slot once its contact is over.": "Zet dit station bovenaan de lijst vast en roept het in je volgende slot zodra zijn verbinding voorbij is.",
  "Calling {0} when it is free · Pinned": "{0} wordt geroepen zodra vrij · Vastgezet",
- "Calling {0} when it is free": "{0} wordt geroepen zodra vrij"
+ "Calling {0} when it is free": "{0} wordt geroepen zodra vrij",
+ "Queue {0}": "{0} inplannen"
 }

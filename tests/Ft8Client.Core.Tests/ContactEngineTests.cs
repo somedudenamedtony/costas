@@ -687,6 +687,24 @@ public class ContactEngineTests
     }
 
     [Fact]
+    public void AnswerAfterThisContact_Cancelled_CallerNotAnswered()
+    {
+        var s = new Sim();
+        s.E.CallCq(SlotParity.Even, Sim.T0);
+        s.Step();
+        s.Step("W7LIT K1ABC FN42", "W7LIT VE7HLB CN89");
+        s.E.AnswerAfterThisContact("VE7HLB", s.Now);
+        s.E.AnswerAfterThisContact("VE7HLB", s.Now, on: false);
+        s.E.Waiting.Single(w => w.Call == "VE7HLB").AnswerAfter.Should().BeFalse();
+        s.Step();
+        s.Step("W7LIT K1ABC R-08");
+        s.Step().Should().Be("K1ABC W7LIT RR73");
+        s.Step();
+        s.Step().Should().NotBe("VE7HLB W7LIT -12");
+        s.E.DxCall.Should().NotBe("VE7HLB");
+    }
+
+    [Fact]
     public void AnswerAllInTurn_ContactLogged_AnswersLongestWaitingCallerThenTheNext()
     {
         var s = new Sim(new ContactSettings { AnswerAllInTurn = true });

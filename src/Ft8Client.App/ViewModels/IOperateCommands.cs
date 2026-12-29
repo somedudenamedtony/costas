@@ -33,6 +33,14 @@ public interface IOperateCommands
     }
 
     /// <summary>
+    /// Call next: during a contact, queues a station to be called (or a caller to be answered) once the contact is over,
+    /// leaving the contact alone; <paramref name="on"/> false takes it off the queue.
+    /// </summary>
+    void CallNext(string call, bool on)
+    {
+    }
+
+    /// <summary>
     /// Call anyway, from a contact card that stopped because the station was busy: calls it again as a tail-ender,
     /// whatever the busy-station setting says.
     /// </summary>
