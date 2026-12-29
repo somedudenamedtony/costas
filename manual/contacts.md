@@ -13,16 +13,31 @@ If you click **Call** after your slot has started, the call still goes out in th
 message already past, up to 3 seconds late (FT4: never more than 3 seconds). Change this with **Late start for a click**
 in [Settings › Contacts](settings.md#contacts). Later than that, it waits for your next slot.
 
+### Calling a station next
+
+During a contact (FT8 and FT4) the **Call** button on the other rows of Next in line and Repeats reads **Queue**
+(for a station calling you too). Click it to queue that station: your contact carries on untouched, and the queued
+station is called (or answered) as soon as the contact is over, in your very next slot. The button then reads
+**Queued**; click it again to take the station off the queue. Hover the button to see what it will do.
+
+- If the queued station is working someone else by the time your contact ends, it is called once it is free, as
+  [Call when free](operate.md#call-when-free) does (a queued station that moves to Watching shows **Cancel** there).
+- You can queue more than one station. The first one queued that can be called goes first.
+- A station calling you is answered after your contact, as **Answer after this contact** in
+  [Calling you](#the-calling-you-bar) does, and it goes before the stations you queued.
+- The queue is cleared by **Halt Tx**, a band or mode change, the station no longer being heard, or the Tx watchdog
+  time passing with no click or key from you, so nothing starts after you have walked away.
+
 ### Switching to another station
 
-Clicking **Call** on another station during a contact (FT8 and FT4) ends the contact you are in first: it is abandoned
-as with **Abandon** and nothing is logged, unless it was already logged. A message to the old station that is on the
+To leave a contact for another station, press ++esc++ (or click **Abandon**): once your transmission has stopped, the
+rows read **Call** again. Click **Call** on the new station and Costas switches at once: a contact already logged ends
+as logged, otherwise it is abandoned and nothing is logged. A message to the old station that is on the
 air is cut off, and the new station is called in this slot if there is still time, otherwise in your next slot.
 
 During a contact a double-click on a row does nothing, so a stray double-click cannot end your contact. To make a
-double-click switch stations as **Call** does, turn on **Double-click** in
-[Settings › Contacts](settings.md#contacts). It works in Next in line and Repeats. ++enter++ never switches.
-PSK and RTTY are unchanged.
+double-click switch stations at once, turn on **Double-click** in [Settings › Contacts](settings.md#contacts). It
+works in Next in line and Repeats. ++enter++ never switches. PSK and RTTY are unchanged: **Call** switches there.
 
 The top card becomes the contact panel, and the red **ON AIR** banner shows while you transmit:
 

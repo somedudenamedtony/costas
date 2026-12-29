@@ -189,7 +189,7 @@ A grid with a header row. One row per station that is needed (tiers 1 to 4), cal
 | Signal | Sparkline of their SNR over their last 6 own slots, oldest on the left, gaps where they were not decoded. The scale fits the station's readings but spans at least 12 dB. Tooltip and screen reader text give the values |
 | Chance | Good (bold), Fair, Long shot, followed in secondary text by what it is based on (owner request 2026-10-12, replacing a separate Hears you column): "hears you at -22" (direct report in the last 15 min), "heard in Japan at -17" (best report from the same entity, state or grid field), "no reports yet", or nothing without PSK Reporter. 230 px wide; a long reason is trimmed and shown whole in the tooltip |
 | Last worked | The most recent log contact with the call on any band or mode, as in Repeats ("2026-10-03 · 40 m"), or "Never"; tooltip as in Repeats |
-| Call | Button. Calls that station. A push-pin icon button sits just left of it (Pinned, below); 10 px apart; the column is 106 px for both |
+| Call | Button. Calls that station. A push-pin icon button sits just left of it (Pinned, below); 10 px apart; the column is 106 px for both. During a contact (FT8/FT4, not after the first Esc) it reads "Queue" and queues the station for when the contact is over, then "Queued" (click again to take it off), with a tooltip saying so (owner request 2026-12-29; rules in 04-domain-logic.md, "Call next"). Repeats rows do the same |
 
 Behaviour:
 

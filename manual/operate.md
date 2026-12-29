@@ -189,7 +189,7 @@ it is heard working someone else, and moves to Watching once the time is up.
 | **Signal** | A sparkline of their last 6 slots, gaps where they were not decoded. Hover for the values |
 | **Chance** | **Good**, Fair or Long shot, with what it is based on beside it: *hears you at -22* (they reported you on PSK Reporter), *heard in Japan at -17* (someone in their country or area did), or *no reports yet*. With no reports, a station at -18 dB or better is Fair and a weaker one is a Long shot |
 | **Last worked** | Your most recent contact with that call on any band or mode (*2026-10-03 · 40 m*), or *Never*. Hover for the details |
-| button | **Call**, or **Answer** when they are calling you |
+| button | **Call**, or **Answer** when they are calling you. During a contact it reads **Queue** and queues the station for when your contact is over, then **Queued** (click to take it off); see [Calling a station next](contacts.md#calling-a-station-next) |
 
 ### Auto-call
 
