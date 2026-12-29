@@ -83,8 +83,13 @@ public class DoubleClickSwitchTests
     [Fact]
     public void DoubleClickedRow_StationAlreadyInContact_DoesNothing()
     {
-        var (vm, commands) = Build(Mode.Ft8, InContactWith("N8WCR"), switches: true);
-        vm.DoubleClickedRow(Row(vm, "N8WCR"));
+        // The station in contact is not listed, but a row taken before the contact started (a double-click racing the
+        // first click's Call) must still not call it again.
+        var (vm, commands) = Build(Mode.Ft8, null, switches: true);
+        var stale = Row(vm, "N8WCR");
+        vm.Apply(new SessionSnapshot { Mode = Mode.Ft8, Rank = new RankResult([Cq("K1ABC"), Cq("N8WCR")], [], [Cq("W1AW")], []), Contact = InContactWith("N8WCR") }, [], 0);
+        vm.Line.Should().NotContain(r => r.Call == "N8WCR");
+        vm.DoubleClickedRow(stale);
         commands.Calls.Should().BeEmpty();
     }
 

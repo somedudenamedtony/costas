@@ -65,6 +65,25 @@ public class RemoteStateBuilderTests
         s.Watching.Should().ContainSingle().Which.Reason.Should().NotBeEmpty();
     }
 
+    private static Ft8Client.Core.Contacts.ContactView InContactWith(string call, Ft8Client.Core.Contacts.ContactOutcome outcome = Ft8Client.Core.Contacts.ContactOutcome.InProgress) =>
+        new(call, "CN89", Ft8Client.Core.Contacts.ContactFlow.AnswerCq, outcome, null, null,
+            [new Ft8Client.Core.Contacts.ContactStep(true, $"{call} W7LIT DN40", Ft8Client.Core.Contacts.StepState.Now, 0, null)], false, false, string.Empty);
+
+    [Fact]
+    public void Build_InContact_LeavesThatStationOutOfLineAndRepeats()
+    {
+        RemoteStateBuilder.Build(Snap() with { Contact = InContactWith("VE7XYZ") }, Now, Ctx, "you", null).Line.Should().BeEmpty();
+        RemoteStateBuilder.Build(Snap() with { Contact = InContactWith("W1AW") }, Now, Ctx, "you", null).Repeats.Select(r => r.Call).Should().Equal("N0XYZ");
+    }
+
+    [Fact]
+    public void Build_ContactLogged_StationStillListed()
+    {
+        var s = RemoteStateBuilder.Build(Snap() with { Contact = InContactWith("VE7XYZ", Ft8Client.Core.Contacts.ContactOutcome.Logged) }, Now, Ctx, "you", null);
+
+        s.Line.Select(r => r.Call).Should().Equal("VE7XYZ");
+    }
+
     [Fact]
     public void Build_ShowRepeatsOff_SendsNoRepeats()
     {

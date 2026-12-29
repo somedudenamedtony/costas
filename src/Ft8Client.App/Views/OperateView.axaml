@@ -761,11 +761,9 @@
                 </ListBox.Styles>
                 <ListBox.ItemTemplate>
                   <DataTemplate x:DataType="vm:StationRowViewModel">
-                    <!-- The tint and left bar mark the station in contact; the picked row (keyboard, click) only gets an outline. -->
-                    <Border Background="{Binding IsInContact, Converter={x:Static v:Converters.SelectedBackground}}"
-                            BorderBrush="{DynamicResource RowDividerBrush}" BorderThickness="0,1,0,0">
+                    <!-- The station in contact is not listed here (the contact card shows it); the picked row (keyboard, click) gets an outline. -->
+                    <Border Background="Transparent" BorderBrush="{DynamicResource RowDividerBrush}" BorderThickness="0,1,0,0">
                       <Panel>
-                        <Border Width="3" HorizontalAlignment="Left" Background="{Binding IsInContact, Converter={x:Static v:Converters.SelectedBar}}" />
                         <Border BorderThickness="1" CornerRadius="3" Margin="1" IsHitTestVisible="False"
                                 BorderBrush="{Binding IsSelected, Converter={x:Static v:Converters.CursorOutline}}" />
                         <StackPanel>
@@ -869,10 +867,8 @@
             <ItemsControl x:Name="RepeatList" ItemsSource="{Binding Repeats}" Background="Transparent">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:RepeatRowViewModel">
-                  <Border Background="{Binding IsInContact, Converter={x:Static v:Converters.SelectedBackground}}"
-                          BorderBrush="{DynamicResource RowDividerBrush}" BorderThickness="0,1,0,0">
+                  <Border Background="Transparent" BorderBrush="{DynamicResource RowDividerBrush}" BorderThickness="0,1,0,0">
                     <Panel>
-                      <Border Width="3" HorizontalAlignment="Left" Background="{Binding IsInContact, Converter={x:Static v:Converters.SelectedBar}}" />
                       <!-- The row with its details open gets the same outline as the picked row in Next in line. -->
                       <Border BorderThickness="1" CornerRadius="3" Margin="1" IsHitTestVisible="False"
                               BorderBrush="{Binding DetailsOpen, Converter={x:Static v:Converters.CursorOutline}}" />

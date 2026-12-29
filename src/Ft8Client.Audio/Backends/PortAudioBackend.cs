@@ -14,14 +14,16 @@ using static Ft8Client.Audio.Backends.PortAudioNative;
 namespace Ft8Client.Audio.Backends;
 
 /// <summary>
-/// Linux audio through PortAudio (ALSA, which also reaches PulseAudio and PipeWire through their "pulse" and
-/// "pipewire" devices). Devices are opened by id ("host API:device name"); the default device is never used
-/// implicitly. Each PulseAudio sink and source is offered too (<see cref="PulseDevices"/>), and opened through ALSA's
-/// "pulse" (or "pipewire") device pointed at it. Each open device has its own thread doing blocking reads or writes: capture mixes to mono and writes a
-/// lock-free ring buffer, playback keeps the stream open and plays silence between transmissions. Those threads do
-/// not allocate, lock or log.
+/// Linux and macOS audio through PortAudio. On macOS that is Core Audio, each device under its own name. On Linux it is
+/// ALSA, which also reaches PulseAudio and PipeWire through their "pulse" and "pipewire" devices; each PulseAudio sink
+/// and source is offered too (<see cref="PulseDevices"/>), and opened through ALSA's "pulse" (or "pipewire") device
+/// pointed at it. Devices are opened by id ("host API:device name"); the default device is never used implicitly.
+/// Each open device has its own thread doing blocking reads or writes: capture mixes to mono and writes a lock-free ring
+/// buffer, playback keeps the stream open and plays silence between transmissions. Those threads do not allocate, lock
+/// or log.
 /// </summary>
 [SupportedOSPlatform("linux")]
+[SupportedOSPlatform("macos")]
 public sealed class PortAudioBackend : IAudioBackend
 {
     private const int InputFrames = 1024;
@@ -35,20 +37,23 @@ public sealed class PortAudioBackend : IAudioBackend
     }
 
     /// <summary>
-    /// Starts PortAudio. Returns null and why when the library is missing (the <c>libportaudio2</c> package) or does
-    /// not start.
+    /// Starts PortAudio. Returns null and why when the library is missing (the <c>libportaudio2</c> package on Linux,
+    /// the copy Costas carries on macOS) or does not start.
     /// </summary>
     public static PortAudioBackend? TryCreate(out string? why)
     {
         why = null;
         try
         {
+            PortAudioLibrary.EnsureResolver();
             lock (Gate) EnsureInitialized();
             return new PortAudioBackend();
         }
         catch (DllNotFoundException)
         {
-            why = "PortAudio is not installed (install the libportaudio2 package).";
+            why = OperatingSystem.IsMacOS()
+                ? $"PortAudio ({PortAudioLibrary.MacFileName}) is missing from Costas. Download Costas again."
+                : "PortAudio is not installed (install the libportaudio2 package).";
         }
         catch (InvalidOperationException ex)
         {
@@ -127,7 +132,7 @@ public sealed class PortAudioBackend : IAudioBackend
         var name = Marshal.PtrToStringUTF8(info->Name) ?? $"Device {index}";
         var host = GetHostApiInfo(info->HostApi);
         var hostName = host is null ? "?" : Marshal.PtrToStringUTF8(host->Name) ?? "?";
-        return new AudioDevice($"{hostName}:{name}", hostName == "ALSA" ? name : $"{name} ({hostName})");
+        return new AudioDevice($"{hostName}:{name}", PortAudioDeviceName.Shown(name, hostName));
     }
 
     private static void EnsureInitialized()

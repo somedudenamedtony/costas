@@ -99,7 +99,7 @@ public static class RemoteStateBuilder
             CallWhenFreeArmed = s.CallWhenFree.Count > 0,
             CanAutoCall = slotted,
             Pinned = [.. s.Rank.Following.Select(f => Pinned(f, s, nowUtc, units, marked, inContact))],
-            Line = [.. s.Rank.Line.Take(MaxLine).Select(x => Row(new StationRowViewModel(x, 0, units, nowUtc, log?.LastContactWith(x.Station.Call), band: s.Band), s))],
+            Line = [.. OperateViewModel.WithoutContact(s.Rank.Line, inContact ? s.Contact!.DxCall : null).Take(MaxLine).Select(x => Row(new StationRowViewModel(x, 0, units, nowUtc, log?.LastContactWith(x.Station.Call), band: s.Band), s))],
             Band = s.Band,
             Mode = ModeInfo.Name(s.Mode),
             Bands = [.. ctx.Bands(s.Mode).Select(b => new RemoteBand(b, BandPlan.Display(b)))],
@@ -117,7 +117,7 @@ public static class RemoteStateBuilder
             Services = Services(s),
             Summary = summary is null ? null : new RemoteSummary(summary.Title, summary.StationsHeard, summary.Countries, summary.CallingCq, summary.YouNeed, summary.Caption),
             ShowRepeats = ctx.ShowRepeats,
-            Repeats = !ctx.ShowRepeats ? [] : [.. OperateViewModel.RepeatOrder(s.Rank.Worked).Take(MaxRows).Select(x => Repeat(new RepeatRowViewModel(x, log?.LastContactWith(x.Station.Call),
+            Repeats = !ctx.ShowRepeats ? [] : [.. OperateViewModel.WithoutContact(OperateViewModel.RepeatOrder(s.Rank.Worked), inContact ? s.Contact!.DxCall : null).Take(MaxRows).Select(x => Repeat(new RepeatRowViewModel(x, log?.LastContactWith(x.Station.Call),
                 log?.ContactsWith(x.Station.Call).Count ?? 0, units, nowUtc), s))],
             // A station marked Call when free stays listed past the row limit, so its mark can always be seen and cancelled.
             Watching = [.. s.Rank.Watching.Where((w, i) => i < MaxRows || marked.Contains(w.Station.Call))

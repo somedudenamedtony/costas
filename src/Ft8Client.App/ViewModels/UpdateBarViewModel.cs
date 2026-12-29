@@ -126,7 +126,9 @@ public sealed partial class UpdateBarViewModel : ObservableObject
         {
             if (_updates.Available is { PageUrl: { Length: > 0 } page }) Browser.Open(page);
             Track("update_started", "page");
-            Detail = AppContext.BaseDirectory.StartsWith("/opt/costas", StringComparison.Ordinal)
+            Detail = OperatingSystem.IsMacOS()
+                ? Loc.T("Download the Mac build from the release page, quit Costas and drag the new Costas into Applications over this one; your log and settings stay.")
+                : AppContext.BaseDirectory.StartsWith("/opt/costas", StringComparison.Ordinal)
                 ? Loc.T("Download the .deb from the release page and open it; it installs over this version and keeps your log and settings. The AppImage updates itself.")
                 : Loc.T("Download the Linux build from the release page and unpack it; it makes a new folder, so run Costas from there. The AppImage updates itself.");
             return;
