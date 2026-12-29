@@ -145,31 +145,35 @@ public sealed partial class RepeatRowViewModel : ObservableObject
     /// <summary>Tooltip for <see cref="LastWorked"/>: contact count, exact time, band, mode and confirmation.</summary>
     public string LastWorkedTip { get; }
 
+    /// <summary>"Answer" for a station calling me, otherwise "Call". It calls (or answers) at once, during a contact too.</summary>
+    public string CallText { get; }
+
     /// <summary>
-    /// "Answer" for a station calling me, otherwise "Call"; during a contact "Queue", and "Queued"
-    /// once queued (<see cref="CallNextButton"/>).
+    /// The Queue button beside Call (owner request 2026-12-29): shown while I am in a contact with another station (FT8
+    /// or FT4), it queues this station to be called when the contact is over (<see cref="CallNextButton"/>).
     /// </summary>
     [ObservableProperty]
-    public partial string CallText { get; private set; }
+    public partial bool ShowQueue { get; private set; }
 
-    /// <summary>The Call button's tooltip during a contact, or null.</summary>
+    /// <summary>"Queue", or "Queued" once queued.</summary>
     [ObservableProperty]
-    public partial string? CallTip { get; private set; }
+    public partial string QueueText { get; private set; } = string.Empty;
 
-    /// <summary>The Call button queues the station rather than calling it now: I am in a contact with another station.</summary>
-    public bool CallsNext { get; private set; }
+    /// <summary>The Queue button's tooltip.</summary>
+    [ObservableProperty]
+    public partial string? QueueTip { get; private set; }
 
     /// <summary>The station is queued to be called (or answered) when the contact is over.</summary>
     [ObservableProperty]
     public partial bool Queued { get; private set; }
 
-    /// <summary>Sets what the Call button does: <paramref name="inContact"/> while I am working another station (FT8 or FT4).</summary>
+    /// <summary>Shows the Queue button while <paramref name="inContact"/> (working another station in FT8 or FT4).</summary>
     public void SetCallNext(bool inContact, bool queued)
     {
-        CallsNext = inContact;
+        ShowQueue = inContact;
         Queued = inContact && queued;
-        CallText = CallNextButton.Text(Source.CallingMe, inContact, Queued);
-        CallTip = CallNextButton.Tip(Call, Source.CallingMe, inContact, Queued);
+        QueueText = CallNextButton.Text(Queued);
+        QueueTip = CallNextButton.Tip(Call, Source.CallingMe, Queued);
     }
 
     /// <summary>How long since the station was last decoded: "45 seconds ago".</summary>

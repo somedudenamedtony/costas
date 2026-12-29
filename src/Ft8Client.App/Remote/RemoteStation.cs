@@ -30,9 +30,9 @@ public sealed record RemoteStation(string Call, string Where, string Need, strin
     public bool Fox { get; init; }
 
     /// <summary>
-    /// Call next (desk parity): "next" while I am in a contact with another station, so the button queues the station
-    /// (the "callNext" command) rather than ending the contact; "queued" once it is queued (the button takes it off);
-    /// blank outside a contact, when the button calls at once.
+    /// The Queue button beside Call (desk parity): "next" while I am in a contact with another station, so Queue shows
+    /// and queues the station (the "callNext" command) for when the contact is over; "queued" once it is queued (Queued
+    /// takes it off); blank outside a contact, when there is no Queue button. Call itself still calls at once.
     /// </summary>
     public string Next { get; init; } = string.Empty;
 }

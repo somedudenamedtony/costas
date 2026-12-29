@@ -12,29 +12,23 @@ using Ft8Client.App.Localization;
 namespace Ft8Client.App.ViewModels;
 
 /// <summary>
-/// The Call button on a Next in line or Repeats row (owner request 2026-12-29): outside a contact it calls (or answers) at
-/// once; during a contact it reads Queue and queues the station to be called (or, calling me, answered) when the contact
-/// is over, leaving the contact alone. A queued row reads Queued, and clicking it again takes it off. The words are short
-/// so the button fits the Call column beside the pin; the tooltip says the rest.
+/// The Queue button beside Call on a Next in line or Repeats row (owner request 2026-12-29). Call still calls (or
+/// answers) at once, ending a contact in progress; during a contact Queue puts the station on the queue instead, to be
+/// called (or, calling me, answered) when the contact is over, leaving the contact alone. A queued row reads Queued,
+/// and clicking it again takes it off.
 /// </summary>
 public static class CallNextButton
 {
     /// <summary>The button's text.</summary>
-    /// <param name="callingMe">The station is calling me.</param>
-    /// <param name="inContact">I am in a contact with another station (FT8 or FT4).</param>
     /// <param name="queued">The station is queued to be called or answered after this contact.</param>
-    public static string Text(bool callingMe, bool inContact, bool queued) =>
-        !inContact ? (callingMe ? Loc.T("Answer") : Loc.T("Call"))
-        : queued ? Loc.T("Queued") : Loc.T("Queue");
+    public static string Text(bool queued) => queued ? Loc.T("Queued") : Loc.T("Queue");
 
-    /// <summary>The button's tooltip, or null outside a contact (the button says it all).</summary>
+    /// <summary>The button's tooltip.</summary>
     /// <param name="call">The station's call.</param>
     /// <param name="callingMe">The station is calling me.</param>
-    /// <param name="inContact">I am in a contact with another station (FT8 or FT4).</param>
     /// <param name="queued">The station is queued to be called or answered after this contact.</param>
-    public static string? Tip(string call, bool callingMe, bool inContact, bool queued) =>
-        !inContact ? null
-        : queued ? Loc.F("{0} will be called when this contact is over. Click to take it off the queue.", call)
+    public static string Tip(string call, bool callingMe, bool queued) =>
+        queued ? Loc.F("{0} will be called when this contact is over. Click to take it off the queue.", call)
         : callingMe ? Loc.F("Answer {0} when this contact is over. The contact you are in carries on.", call)
         : Loc.F("Call {0} when this contact is over. The contact you are in carries on. If {0} is busy by then, it is called once it is free.", call);
 }

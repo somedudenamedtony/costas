@@ -197,10 +197,9 @@ public static class RemoteStateBuilder
         x.UpdateCallers(s.Pileups.GetValueOrDefault(Callsign.Normalize(x.Call)));
         var next = NextOf(q, x.Call, q.Queued.Contains(Callsign.Normalize(x.Call)));
         x.SetCallNext(next.Length > 0, next == "queued");
-        // A station that cannot be called now has no button outside a contact; during one it can still be queued, and is
-        // called once it is free.
-        var button = x.CanCall || next.Length > 0 ? x.CallText : string.Empty;
-        return new(x.Call, x.Where, x.Why, x.DoingNow, x.Db, button, x.HearsYou, x.Chance, x.LastHeard, x.LastWorked,
+        // A station that cannot be called now has no Call button; during a contact it can still be queued, and is called
+        // once it is free.
+        return new(x.Call, x.Where, x.Why, x.DoingNow, x.Db, x.CanCall ? x.CallText : string.Empty, x.HearsYou, x.Chance, x.LastHeard, x.LastWorked,
             x.ChanceReason) { Calling = x.Callers, Fox = x.IsFox, Next = next };
     }
 

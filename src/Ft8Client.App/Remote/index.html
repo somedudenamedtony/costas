@@ -250,6 +250,7 @@ button.x{flex:none;min-width:36px;padding:6px 8px;background:transparent;border:
 .lr .lc .cn{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.lr .lc .cn .tag{margin:0}
 .lr .age{font-size:12px;color:var(--mut);white-space:nowrap}
 .lr button{padding:7px 0;font-size:13px}
+.lr .stack2{display:flex;flex-direction:column;gap:4px}
 .pile{display:inline-block;min-width:20px;text-align:center;font-size:11.5px;font-weight:700;padding:1px 5px;border-radius:5px;background:var(--warn-bg);color:var(--warn-tx);border:1px solid var(--warn-line)}
 button.sort{background:none;padding:0;font-size:11px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:var(--accent)}
 .logrow{display:flex;justify-content:space-between;align-items:center;gap:10px}.logrow b{color:var(--tx);font-size:15px;letter-spacing:0}
@@ -547,17 +548,34 @@ function callButton(call, text) {
   return b;
 }
 
-// A Next in line or Repeats row's Call button. During a contact it reads Call next and queues the station for when the
-// contact is over, leaving the contact alone; a queued row reads Queued and a second tap takes it off (desk parity).
+// A Next in line or Repeats row's Call button: calls at once, ending a contact in progress, as at the desk.
 function rowCallButton(r, cls, command) {
   if (!r.button) return null;
-  const queued = r.next === "queued";
-  const onClick = r.next ? () => cmd("callNext", { call: r.call, on: !queued }) : () => cmd(command || "call", { call: r.call });
-  const b = button(r.button, [cls, queued ? "marked" : ""].filter(Boolean).join(" "), onClick, !queued && !state.radioOk);
+  const b = button(r.button, cls, () => cmd(command || "call", { call: r.call }), !state.radioOk);
   b.setAttribute("aria-label", r.button + " " + r.call);
-  if (r.next) b.title = queued ? r.call + " will be called when this contact is over. Tap to take it off the queue."
+  return b;
+}
+
+// The Queue button beside Call, during a contact (desk parity): queues the station for when the contact is over and
+// leaves the contact alone; Queued takes it off again.
+function queueButton(r, cls) {
+  if (!r.next) return null;
+  const queued = r.next === "queued";
+  const b = button(queued ? "Queued" : "Queue", [cls, queued ? "marked" : ""].filter(Boolean).join(" "),
+    () => cmd("callNext", { call: r.call, on: !queued }), !queued && !state.radioOk);
+  b.setAttribute("aria-label", (queued ? "Take off the queue " : "Queue ") + r.call);
+  b.title = queued ? r.call + " will be called when this contact is over. Tap to take it off the queue."
     : "Call " + r.call + " when this contact is over. The contact you are in carries on.";
   return b;
+}
+
+// The tile's last cell: Call, with Queue under it during a contact (the cell is narrow).
+function rowButtons(r) {
+  const call = rowCallButton(r, "next"), queue = queueButton(r, "next");
+  if (!queue) return call || el("span");
+  const cell = el("span", "stack2");
+  cell.append(...[call, queue].filter(Boolean));
+  return cell;
 }
 
 // A row's buttons on the right: the pin, then Call (or the given button).
@@ -1113,7 +1131,7 @@ function stationRow(r, command) {
     if (r.chanceReason) chance.append(el("span", "s", " " + r.chanceReason));
     row.append(cl, el("span", "cell", r.where), el("span", "cell", r.doing), el("span", "cell one", r.db ? r.db + " dB" : ""),
       chance, age, el("span", "cell s", r.lastWorked));
-    row.append(acts(pinButton(r.call, false), rowCallButton(r, "", command)));
+    row.append(acts(pinButton(r.call, false), rowCallButton(r, "", command), queueButton(r, "")));
     return { item: row, age, bare: true };
   }
   const it = el("div", "it");
@@ -1129,7 +1147,7 @@ function stationRow(r, command) {
   line3.append(age);
   left.append(line3);
   left.onclick = () => openDetails(r.call);
-  it.append(left, acts(pinButton(r.call, false), rowCallButton(r, "", command)));
+  it.append(left, acts(pinButton(r.call, false), rowCallButton(r, "", command), queueButton(r, "")));
   return { item: it, age };
 }
 
@@ -2041,7 +2059,7 @@ function dashLine(s) {
     const n = parseInt(r.calling, 10);
     if (n > 0) { const p = el("span", "pile", String(n)); p.title = r.calling; pile.append(p); } else pile.append(el("span", "s", "–"));
     row.append(cl, el("span", "db", r.db), age, pile, pinButton(r.call, false),
-      rowCallButton(r, "next") || el("span"));
+      rowButtons(r));
     box.append(row);
   });
 }

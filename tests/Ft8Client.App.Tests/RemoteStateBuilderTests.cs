@@ -460,9 +460,10 @@ public class RemoteStateBuilderTests
 
         var s = RemoteStateBuilder.Build(snap, Now, Ctx, "you", null);
 
-        s.Line[0].Button.Should().Be("Queue");
+        s.Line[0].Button.Should().Be("Call", "Call still calls at once");
         s.Line[0].Next.Should().Be("next");
-        s.Repeats.Single(r => r.Call == "N0XYZ").Button.Should().Be("Queue", "a busy station can be queued and is called once free");
+        s.Repeats.Single(r => r.Call == "N0XYZ").Next.Should().Be("next", "a busy station can be queued and is called once free");
+        s.Repeats.Single(r => r.Call == "N0XYZ").Button.Should().BeEmpty();
     }
 
     [Fact]
@@ -476,7 +477,7 @@ public class RemoteStateBuilderTests
 
         var s = RemoteStateBuilder.Build(snap, Now, Ctx, "you", null);
 
-        s.Line[0].Button.Should().Be("Queued");
+        s.Line[0].Button.Should().Be("Call");
         s.Line[0].Next.Should().Be("queued");
     }
 

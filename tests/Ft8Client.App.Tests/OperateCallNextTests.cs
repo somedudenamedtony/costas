@@ -62,11 +62,38 @@ public class OperateCallNextTests
         };
 
     [Fact]
-    public void Apply_NotInContact_RowSaysCallAndCallsAtOnce()
+    public void Apply_NotInContact_NoQueueAndCallCallsAtOnce()
     {
         var (vm, commands) = Build(Snap(null, [Cq("JA1AAA")]));
+        vm.QueueShown.Should().BeFalse();
         vm.Line[0].CallText.Should().Be("Call");
-        vm.Line[0].CallTip.Should().BeNull();
+        vm.Line[0].ShowQueue.Should().BeFalse();
+
+        vm.CallRowCommand.Execute(vm.Line[0]);
+        vm.QueueRowCommand.Execute(vm.Line[0]);
+        commands.Calls.Should().Equal("JA1AAA");
+        commands.Next.Should().BeEmpty("Queue does nothing while it is hidden");
+    }
+
+    [Fact]
+    public void QueueRow_InContact_QueuesWithoutCalling()
+    {
+        var (vm, commands) = Build(Snap(Working("K1ABC"), [Cq("JA1AAA")]));
+        vm.QueueShown.Should().BeTrue();
+        vm.Line[0].ShowQueue.Should().BeTrue();
+        vm.Line[0].QueueText.Should().Be("Queue");
+        vm.Line[0].QueueTip.Should().Contain("JA1AAA").And.Contain("carries on");
+
+        vm.QueueRowCommand.Execute(vm.Line[0]);
+        commands.Next.Should().Equal(("JA1AAA", true));
+        commands.Calls.Should().BeEmpty("the contact in progress is left alone");
+    }
+
+    [Fact]
+    public void CallRow_InContact_StillCallsAtOnce()
+    {
+        var (vm, commands) = Build(Snap(Working("K1ABC"), [Cq("JA1AAA")]));
+        vm.Line[0].CallText.Should().Be("Call");
 
         vm.CallRowCommand.Execute(vm.Line[0]);
         commands.Calls.Should().Equal("JA1AAA");
@@ -74,25 +101,14 @@ public class OperateCallNextTests
     }
 
     [Fact]
-    public void CallRow_InContact_QueuesWithoutCalling()
-    {
-        var (vm, commands) = Build(Snap(Working("K1ABC"), [Cq("JA1AAA")]));
-        vm.Line[0].CallText.Should().Be("Queue");
-        vm.Line[0].CallTip.Should().Contain("JA1AAA").And.Contain("carries on");
-
-        vm.CallRowCommand.Execute(vm.Line[0]);
-        commands.Next.Should().Equal(("JA1AAA", true));
-        commands.Calls.Should().BeEmpty("the contact in progress is left alone");
-    }
-
-    [Fact]
-    public void CallRow_Queued_TakesItOffTheQueue()
+    public void QueueRow_Queued_TakesItOffTheQueue()
     {
         var (vm, commands) = Build(Snap(Working("K1ABC"), [Cq("JA1AAA")], marked: ["JA1AAA"]));
-        vm.Line[0].CallText.Should().Be("Queued");
+        vm.Line[0].QueueText.Should().Be("Queued");
         vm.Line[0].Queued.Should().BeTrue();
+        vm.Line[0].QueueTip.Should().Contain("take it off");
 
-        vm.CallRowCommand.Execute(vm.Line[0]);
+        vm.QueueRowCommand.Execute(vm.Line[0]);
         commands.Next.Should().Equal(("JA1AAA", false));
         commands.Calls.Should().BeEmpty();
     }
@@ -101,10 +117,11 @@ public class OperateCallNextTests
     public void Apply_InContact_StationCallingMeQueuesWithAnswerTip()
     {
         var (vm, commands) = Build(Snap(Working("K1ABC"), [Cq("JA1AAA", StationState.CallingMe)]));
-        vm.Line[0].CallText.Should().Be("Queue");
-        vm.Line[0].CallTip.Should().StartWith("Answer JA1AAA when this contact is over");
+        vm.Line[0].CallText.Should().Be("Answer");
+        vm.Line[0].QueueText.Should().Be("Queue");
+        vm.Line[0].QueueTip.Should().StartWith("Answer JA1AAA when this contact is over");
 
-        vm.CallRowCommand.Execute(vm.Line[0]);
+        vm.QueueRowCommand.Execute(vm.Line[0]);
         commands.Next.Should().Equal(("JA1AAA", true));
     }
 
@@ -113,71 +130,67 @@ public class OperateCallNextTests
     {
         var waiting = new WaitingCaller("JA1AAA", "PM95", -9, MessageKind.GridReply, null, SlotParity.Even, 1200, Slot, Slot, AnswerAfter: true);
         var (vm, _) = Build(Snap(Working("K1ABC"), [Cq("JA1AAA", StationState.CallingMe)], waiting: [waiting]));
-        vm.Line[0].CallText.Should().Be("Queued");
+        vm.Line[0].QueueText.Should().Be("Queued");
     }
 
     [Fact]
-    public void Apply_StationInContactListed_HiddenAndOthersQueue()
+    public void Apply_StationInContactListed_HiddenAndOthersOfferQueue()
     {
         var (vm, _) = Build(Snap(Working("JA1AAA"), [Cq("JA1AAA"), Cq("VK3XYZ")]));
         vm.Line.Select(r => r.Call).Should().Equal("VK3XYZ");
-        vm.Line[0].CallText.Should().Be("Queue");
+        vm.Line[0].ShowQueue.Should().BeTrue();
     }
 
     [Fact]
-    public void Apply_ContactFinished_RowsGoBackToCall()
+    public void Apply_ContactFinished_QueueButtonsGo()
     {
         var (vm, _) = Build(Snap(Working("K1ABC"), [Cq("JA1AAA")], marked: ["JA1AAA"]));
-        vm.Line[0].CallText.Should().Be("Queued");
+        vm.Line[0].QueueText.Should().Be("Queued");
 
         vm.Apply(Snap(Working("K1ABC", ContactOutcome.Logged), [Cq("JA1AAA")], marked: ["JA1AAA"]), [], 0);
-        vm.Line[0].CallText.Should().Be("Call");
+        vm.QueueShown.Should().BeFalse();
+        vm.Line[0].ShowQueue.Should().BeFalse();
         vm.Line[0].Queued.Should().BeFalse("Queued shows only during a contact");
     }
 
     [Fact]
-    public void Apply_ContactHeldAfterFirstEsc_CallSwitchesAtOnce()
+    public void Apply_ContactHeldAfterFirstEsc_NoQueue()
     {
-        var (vm, commands) = Build(Snap(Working("K1ABC", held: true), [Cq("JA1AAA")]));
-        vm.Line[0].CallText.Should().Be("Call");
-
-        vm.CallRowCommand.Execute(vm.Line[0]);
-        commands.Calls.Should().Equal("JA1AAA");
-        commands.Next.Should().BeEmpty();
+        var (vm, _) = Build(Snap(Working("K1ABC", held: true), [Cq("JA1AAA")]));
+        vm.QueueShown.Should().BeFalse();
+        vm.Line[0].ShowQueue.Should().BeFalse();
     }
 
     [Fact]
-    public void Apply_KeyboardMode_CallUnchangedInContact()
+    public void Apply_KeyboardMode_NoQueueInContact()
     {
-        var (vm, commands) = Build(Snap(Working("K1ABC"), [Cq("JA1AAA")], mode: Mode.Psk31));
-        vm.Line[0].CallText.Should().Be("Call");
-
-        vm.CallRowCommand.Execute(vm.Line[0]);
-        commands.Calls.Should().Equal("JA1AAA");
+        var (vm, _) = Build(Snap(Working("K1ABC"), [Cq("JA1AAA")], mode: Mode.Psk31));
+        vm.QueueShown.Should().BeFalse();
+        vm.Line[0].ShowQueue.Should().BeFalse();
     }
 
     [Fact]
-    public void CallRepeat_InContact_QueuesAndQueuedTakesOff()
+    public void QueueRepeat_InContact_QueuesAndQueuedTakesOff()
     {
         var (vm, commands) = Build(Snap(Working("K1ABC"), [], worked: [Cq("JA1AAA")]));
-        vm.Repeats[0].CallText.Should().Be("Queue");
-        vm.CallRepeatCommand.Execute(vm.Repeats[0]);
+        vm.Repeats[0].CallText.Should().Be("Call");
+        vm.Repeats[0].QueueText.Should().Be("Queue");
+        vm.QueueRepeatCommand.Execute(vm.Repeats[0]);
         commands.Next.Should().Equal(("JA1AAA", true));
 
         vm.Apply(Snap(Working("K1ABC"), [], worked: [Cq("JA1AAA")], marked: ["JA1AAA"]), [], 0);
-        vm.Repeats[0].CallText.Should().Be("Queued");
-        vm.CallRepeatCommand.Execute(vm.Repeats[0]);
+        vm.Repeats[0].QueueText.Should().Be("Queued");
+        vm.QueueRepeatCommand.Execute(vm.Repeats[0]);
         commands.Next.Should().Equal(("JA1AAA", true), ("JA1AAA", false));
         commands.Calls.Should().BeEmpty();
+
+        vm.CallRepeatCommand.Execute(vm.Repeats[0]);
+        commands.Calls.Should().Equal(["JA1AAA"], "Call on a repeat still calls at once");
     }
 
     [Theory]
-    [InlineData(false, false, false, "Call")]
-    [InlineData(true, false, false, "Answer")]
-    [InlineData(false, true, false, "Queue")]
-    [InlineData(true, true, false, "Queue")]
-    [InlineData(false, true, true, "Queued")]
-    [InlineData(true, true, true, "Queued")]
-    public void Text_States_ReadsAsExpected(bool callingMe, bool inContact, bool queued, string expected) =>
-        CallNextButton.Text(callingMe, inContact, queued).Should().Be(expected);
+    [InlineData(false, "Queue")]
+    [InlineData(true, "Queued")]
+    public void Text_States_ReadsAsExpected(bool queued, string expected) =>
+        CallNextButton.Text(queued).Should().Be(expected);
 }

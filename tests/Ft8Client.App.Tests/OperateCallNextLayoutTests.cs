@@ -25,7 +25,7 @@ using Ft8Client.Core.Stations;
 
 namespace Ft8Client.App.Tests;
 
-/// <summary>Call next (owner request 2026-12-29): the Queue and Queued buttons fit the Call column.</summary>
+/// <summary>Call next (owner request 2026-12-29): Queue beside Call fits the Call column.</summary>
 public class OperateCallNextLayoutTests
 {
     private static readonly DateTime Slot = new(2026, 12, 29, 19, 16, 0, DateTimeKind.Utc);
@@ -44,7 +44,7 @@ public class OperateCallNextLayoutTests
     [InlineData(1280)]
     [InlineData(1366)]
     [InlineData(1920)]
-    public async Task OperateView_InContact_CallNextButtonsFitTheCallColumn(int width)
+    public async Task OperateView_InContact_QueueBesideCallFitsTheCallColumn(int width)
     {
         var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(OperateCallNextLayoutTests).Assembly);
         await session.Dispatch(() =>
@@ -68,26 +68,41 @@ public class OperateCallNextLayoutTests
                     Dispatcher.UIThread.RunJobs();
                 }
                 var list = window.GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Name == "LeftScroll");
-                var buttons = list.GetVisualDescendants().OfType<Button>()
-                    .Where(b => AutomationProperties.GetName(b) is { } n && n.StartsWith("Call or answer", StringComparison.Ordinal)).ToList();
-                buttons.Select(b => b.Content).Should().Equal("Queue", "Queue", "Queued", "Queue");
-                var pins = list.GetVisualDescendants().OfType<Button>()
-                    .Where(b => AutomationProperties.GetName(b) is { } n && n.StartsWith("Pin ", StringComparison.Ordinal)).ToList();
+                var named = list.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible).ToList();
+                List<Button> Named(string prefix) => [.. named.Where(b => AutomationProperties.GetName(b) is { } n && n.StartsWith(prefix, StringComparison.Ordinal))];
+                var calls = Named("Call or answer");
+                var queues = Named("Queue ");
+                var pins = Named("Pin ");
+                calls.Select(b => b.Content).Should().Equal("Call", "Answer", "Call", "Call");
+                queues.Select(b => b.Content).Should().Equal("Queue", "Queue", "Queued", "Queue");
                 pins.Should().HaveCount(4);
-                for (var i = 0; i < buttons.Count; i++)
+                for (var i = 0; i < calls.Count; i++)
                 {
-                    var b = buttons[i];
-                    var right = b.TranslatePoint(new Point(b.Bounds.Width, 0), list)!.Value.X;
-                    right.Should().BeLessThanOrEqualTo(list.Viewport.Width + 0.5, $"{b.Content} is not cut off at {width} px");
-                    var pinRight = pins[i].TranslatePoint(new Point(pins[i].Bounds.Width, 0), list)!.Value.X;
-                    var callLeft = b.TranslatePoint(new Point(0, 0), list)!.Value.X;
-                    pinRight.Should().BeLessThanOrEqualTo(callLeft - 10 + 0.5, $"the pin sits clear of {b.Content} at {width} px");
+                    double Left(Control c) => c.TranslatePoint(new Point(0, 0), list)!.Value.X;
+                    double Right(Control c) => c.TranslatePoint(new Point(c.Bounds.Width, 0), list)!.Value.X;
+                    Right(queues[i]).Should().BeLessThanOrEqualTo(list.Viewport.Width + 0.5, $"{queues[i].Content} is not cut off at {width} px");
+                    Right(calls[i]).Should().BeLessThanOrEqualTo(Left(queues[i]) - 10 + 0.5, $"Queue sits right of {calls[i].Content} with a gap at {width} px");
+                    Right(pins[i]).Should().BeLessThanOrEqualTo(Left(calls[i]) - 10 + 0.5, $"the pin sits clear of {calls[i].Content} at {width} px");
                     var cell = pins[i].FindAncestorOfType<StackPanel>()!;
                     var row = (Grid)cell.Parent!;
                     var columnLeft = row.TranslatePoint(new Point(row.ColumnDefinitions.Take(11).Sum(c => c.ActualWidth), 0), list)!.Value.X;
-                    cell.TranslatePoint(new Point(0, 0), list)!.Value.X.Should().BeGreaterThanOrEqualTo(columnLeft - 0.5,
-                        $"pin and {b.Content} stay inside the Call column at {width} px");
+                    Left(cell).Should().BeGreaterThanOrEqualTo(columnLeft - 0.5, $"pin, {calls[i].Content} and Queue stay inside the Call column at {width} px");
                 }
+
+                // The header's Call column widens with the rows, so the columns still line up.
+                var header = list.GetVisualDescendants().OfType<Grid>().First(g => ResizableColumns.GetLayout(g) == "Calls" && ResizableColumns.GetIsHeader(g));
+                header.ColumnDefinitions[11].Width.Value.Should().Be(((Grid)pins[0].FindAncestorOfType<StackPanel>()!.Parent!).ColumnDefinitions[11].Width.Value).And.Be(106 + OperateView.QueueWidth);
+
+                // Once the contact is over the Queue buttons go and the column is as before.
+                vm.Apply(new SessionSnapshot { Mode = Mode.Ft8, LastDecodedSlot = Slot, Rank = new RankResult([Cq("VK3XYZ")], [], [], []) }, [], 0);
+                for (var i = 0; i < 3; i++)
+                {
+                    window.UpdateLayout();
+                    Dispatcher.UIThread.RunJobs();
+                }
+                header.ColumnDefinitions[11].Width.Value.Should().Be(106);
+                list.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible).Select(b => AutomationProperties.GetName(b) ?? string.Empty)
+                    .Should().NotContain(n => n.StartsWith("Queue ", StringComparison.Ordinal));
             }
             finally
             {

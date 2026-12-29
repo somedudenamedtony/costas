@@ -151,6 +151,21 @@ public sealed class ColumnLayout
         Changed?.Invoke();
     }
 
+    private int _extraColumn = -1;
+    private double _extra;
+
+    /// <summary>
+    /// Shows one column <paramref name="extra"/> wider than its width, until called again (0 takes it off): the Call
+    /// column while Queue shows beside Call. Not saved, not draggable, and other columns give way for it as usual.
+    /// </summary>
+    public void SetExtra(int column, double extra)
+    {
+        if (column == _extraColumn && extra == _extra) return;
+        _extraColumn = column;
+        _extra = Math.Max(0, extra);
+        Changed?.Invoke();
+    }
+
     private (int Column, double Min)[] _shrink = [];
     private int[] _drop = [];
 
@@ -175,6 +190,7 @@ public sealed class ColumnLayout
     public double[] Fit(double tableWidth)
     {
         double[] w = [.. _widths];
+        if (IsFixed(_extraColumn)) w[_extraColumn] += _extra;
         foreach (var column in _hidden)
             if (IsFixed(column)) w[column] = 0;
         if (tableWidth <= 0) return w;

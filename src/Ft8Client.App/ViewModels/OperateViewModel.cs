@@ -1058,8 +1058,16 @@ public sealed partial class OperateViewModel : ObservableObject
     private void CallRow(StationRowViewModel row)
     {
         _line.Clicked();
-        if (row.CallsNext) _commands.CallNext(row.Call, !row.Queued);
-        else _commands.Call(row.Call);
+        _commands.Call(row.Call);
+    }
+
+    /// <summary>Queues a Next in line row to be called when the contact is over, or takes it off the queue.</summary>
+    [RelayCommand]
+    private void QueueRow(StationRowViewModel? row)
+    {
+        if (row is not { ShowQueue: true }) return;
+        _line.Clicked();
+        _commands.CallNext(row.Call, !row.Queued);
     }
 
     /// <summary>Calls a Watching station now, although it is busy or quiet (issue #342).</summary>
@@ -1118,8 +1126,16 @@ public sealed partial class OperateViewModel : ObservableObject
     private void CallRepeat(RepeatRowViewModel row)
     {
         _repeats.Clicked();
-        if (row.CallsNext) _commands.CallNext(row.Call, !row.Queued);
-        else _commands.Call(row.Call);
+        _commands.Call(row.Call);
+    }
+
+    /// <summary>Queues a Repeats row to be called when the contact is over, or takes it off the queue.</summary>
+    [RelayCommand]
+    private void QueueRepeat(RepeatRowViewModel? row)
+    {
+        if (row is not { ShowQueue: true }) return;
+        _repeats.Clicked();
+        _commands.CallNext(row.Call, !row.Queued);
     }
 
     /// <summary>Resend.</summary>
@@ -1213,12 +1229,20 @@ public sealed partial class OperateViewModel : ObservableObject
     public static IReadOnlyList<RankedStation> WithoutContact(IReadOnlyList<RankedStation> list, string? inContact) =>
         inContact is null ? list : [.. list.Where(r => !Callsign.EqualsCall(r.Station.Call, inContact))];
 
-    // While I am in a contact (FT8 or FT4), the Call buttons of Next in line and Repeats read Queue and queue the station
-    // rather than ending the contact; after the first Esc (the contact kept, nothing sent) Call switches stations at once,
-    // as before. The station in contact is not listed (WithoutContact).
+    /// <summary>
+    /// Next in line and Repeats rows show a Queue button beside Call: I am in a contact (FT8 or FT4, not kept after the
+    /// first Esc). The view widens the Call column for it.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool QueueShown { get; private set; }
+
+    // While I am in a contact (FT8 or FT4), Next in line and Repeats rows get a Queue button beside Call that queues the
+    // station rather than ending the contact (Call still switches at once); not after the first Esc, when nothing is
+    // being sent. The station in contact is not listed (WithoutContact).
     private void MarkCallNext()
     {
         var callsNext = _inContact is not null && !_contactHeld && _snap is not null && ModeInfo.IsSlotted(_snap.Mode);
+        QueueShown = callsNext;
         foreach (var r in Line) r.SetCallNext(callsNext && !Callsign.EqualsCall(r.Call, _inContact!), _queued.Contains(Callsign.Normalize(r.Call)));
         foreach (var r in Repeats) r.SetCallNext(callsNext && !Callsign.EqualsCall(r.Call, _inContact!), _queued.Contains(Callsign.Normalize(r.Call)));
     }
