@@ -70,6 +70,7 @@ public static class RemoteStateBuilder
         var into = slotted ? nowUtc - SlotMath.SlotStart(nowUtc, s.Mode) : TimeSpan.Zero;
         var (meter, meterTip, meterKind) = TxMeterText.Warning(s.TxMeters);
         var marked = s.CallWhenFree.ToHashSet(StringComparer.Ordinal);
+        var queue = CallNextQueue(s);
         var summary = s.Summary is null ? null : new SummaryViewModel(s.Summary, s.LogIsEmpty, ModeInfo.IsKeyboard(s.Mode) ? s.Activity : null);
 
         return new RemoteState
@@ -99,7 +100,7 @@ public static class RemoteStateBuilder
             CallWhenFreeArmed = s.CallWhenFree.Count > 0,
             CanAutoCall = slotted,
             Pinned = [.. s.Rank.Following.Select(f => Pinned(f, s, nowUtc, units, marked, inContact))],
-            Line = [.. s.Rank.Line.Take(MaxLine).Select(x => Row(new StationRowViewModel(x, 0, units, nowUtc, log?.LastContactWith(x.Station.Call), band: s.Band), s))],
+            Line = [.. s.Rank.Line.Take(MaxLine).Select(x => Row(new StationRowViewModel(x, 0, units, nowUtc, log?.LastContactWith(x.Station.Call), band: s.Band), s, queue))],
             Band = s.Band,
             Mode = ModeInfo.Name(s.Mode),
             Bands = [.. ctx.Bands(s.Mode).Select(b => new RemoteBand(b, BandPlan.Display(b)))],
@@ -118,7 +119,7 @@ public static class RemoteStateBuilder
             Summary = summary is null ? null : new RemoteSummary(summary.Title, summary.StationsHeard, summary.Countries, summary.CallingCq, summary.YouNeed, summary.Caption),
             ShowRepeats = ctx.ShowRepeats,
             Repeats = !ctx.ShowRepeats ? [] : [.. OperateViewModel.RepeatOrder(s.Rank.Worked).Take(MaxRows).Select(x => Repeat(new RepeatRowViewModel(x, log?.LastContactWith(x.Station.Call),
-                log?.ContactsWith(x.Station.Call).Count ?? 0, units, nowUtc), s))],
+                log?.ContactsWith(x.Station.Call).Count ?? 0, units, nowUtc), s, queue))],
             // A station marked Call when free stays listed past the row limit, so its mark can always be seen and cancelled.
             Watching = [.. s.Rank.Watching.Where((w, i) => i < MaxRows || marked.Contains(w.Station.Call))
                 .Select(x => new WatchRowViewModel(x, nowUtc, units, marked.Contains(x.Station.Call), s.Band, s.CallBusyStations))
@@ -169,19 +170,38 @@ public static class RemoteStateBuilder
             x.CanMarkFree, x.CallWhenFree) { Calling = x.Callers, InContact = x.IsInContact };
     }
 
+    // What Call next needs for the rows, as the Operate view works it out: the station in contact (FT8 or FT4 only, and not
+    // after the first Esc, when Call switches at once), and
+    // the stations queued (Call when free marks and callers to answer after this contact).
+    private sealed record CallNextState(string? InContact, HashSet<string> Queued);
+
+    private static CallNextState CallNextQueue(SessionSnapshot s) => new(
+        s.Contact is { Outcome: ContactOutcome.InProgress, Held: false } c && ModeInfo.IsSlotted(s.Mode) ? c.DxCall : null,
+        [.. s.CallWhenFree.Select(Callsign.Normalize), .. s.Waiting.Where(w => w.AnswerAfter).Select(w => Callsign.Normalize(w.Call))]);
+
+    private static string NextOf(CallNextState q, string call, bool queued) =>
+        q.InContact is null || Callsign.EqualsCall(q.InContact, call) ? string.Empty : queued ? "queued" : "next";
+
     // Rows carry the pileup on each station ("3 calling"), as the desk's call-list rows do.
-    private static RemoteStation Row(StationRowViewModel x, SessionSnapshot s)
+    private static RemoteStation Row(StationRowViewModel x, SessionSnapshot s, CallNextState q)
     {
         x.UpdateCallers(s.Pileups.GetValueOrDefault(Callsign.Normalize(x.Call)));
+        var next = NextOf(q, x.Call, q.Queued.Contains(Callsign.Normalize(x.Call)));
+        x.SetCallNext(next.Length > 0, next == "queued");
         return new(x.Call, x.Where, x.Why, x.DoingNow, x.Db, x.CallText, x.HearsYou, x.Chance, x.LastHeard, x.LastWorked, x.ChanceReason)
-            { Calling = x.Callers, Fox = x.IsFox };
+            { Calling = x.Callers, Fox = x.IsFox, Next = next };
     }
 
-    private static RemoteStation Repeat(RepeatRowViewModel x, SessionSnapshot s)
+    private static RemoteStation Repeat(RepeatRowViewModel x, SessionSnapshot s, CallNextState q)
     {
         x.UpdateCallers(s.Pileups.GetValueOrDefault(Callsign.Normalize(x.Call)));
-        return new(x.Call, x.Where, x.Why, x.DoingNow, x.Db, x.CanCall ? x.CallText : string.Empty, x.HearsYou, x.Chance, x.LastHeard, x.LastWorked,
-            x.ChanceReason) { Calling = x.Callers, Fox = x.IsFox };
+        var next = NextOf(q, x.Call, q.Queued.Contains(Callsign.Normalize(x.Call)));
+        x.SetCallNext(next.Length > 0, next == "queued");
+        // A station that cannot be called now has no button outside a contact; during one it can still be queued, and is
+        // called once it is free.
+        var button = x.CanCall || next.Length > 0 ? x.CallText : string.Empty;
+        return new(x.Call, x.Where, x.Why, x.DoingNow, x.Db, button, x.HearsYou, x.Chance, x.LastHeard, x.LastWorked,
+            x.ChanceReason) { Calling = x.Callers, Fox = x.IsFox, Next = next };
     }
 
     // The modes the desk's mode menu offers that have frequencies in the table, and always the one in use.

@@ -547,6 +547,19 @@ function callButton(call, text) {
   return b;
 }
 
+// A Next in line or Repeats row's Call button. During a contact it reads Call next and queues the station for when the
+// contact is over, leaving the contact alone; a queued row reads Queued and a second tap takes it off (desk parity).
+function rowCallButton(r, cls, command) {
+  if (!r.button) return null;
+  const queued = r.next === "queued";
+  const onClick = r.next ? () => cmd("callNext", { call: r.call, on: !queued }) : () => cmd(command || "call", { call: r.call });
+  const b = button(r.button, [cls, queued ? "marked" : ""].filter(Boolean).join(" "), onClick, !queued && !state.radioOk);
+  b.setAttribute("aria-label", r.button + " " + r.call);
+  if (r.next) b.title = queued ? r.call + " will be called when this contact is over. Tap to take it off the queue."
+    : "Call " + r.call + " when this contact is over. The contact you are in carries on.";
+  return b;
+}
+
 // A row's buttons on the right: the pin, then Call (or the given button).
 function acts(...items) {
   const a = el("span", "acts2");
@@ -1100,7 +1113,7 @@ function stationRow(r, command) {
     if (r.chanceReason) chance.append(el("span", "s", " " + r.chanceReason));
     row.append(cl, el("span", "cell", r.where), el("span", "cell", r.doing), el("span", "cell one", r.db ? r.db + " dB" : ""),
       chance, age, el("span", "cell s", r.lastWorked));
-    row.append(acts(pinButton(r.call, false), r.button ? button(r.button, "", () => cmd(command || "call", { call: r.call }), !state.radioOk) : null));
+    row.append(acts(pinButton(r.call, false), rowCallButton(r, "", command)));
     return { item: row, age, bare: true };
   }
   const it = el("div", "it");
@@ -1116,7 +1129,7 @@ function stationRow(r, command) {
   line3.append(age);
   left.append(line3);
   left.onclick = () => openDetails(r.call);
-  it.append(left, acts(pinButton(r.call, false), r.button ? button(r.button, "", () => cmd(command || "call", { call: r.call }), !state.radioOk) : null));
+  it.append(left, acts(pinButton(r.call, false), rowCallButton(r, "", command)));
   return { item: it, age };
 }
 
@@ -2028,7 +2041,7 @@ function dashLine(s) {
     const n = parseInt(r.calling, 10);
     if (n > 0) { const p = el("span", "pile", String(n)); p.title = r.calling; pile.append(p); } else pile.append(el("span", "s", "–"));
     row.append(cl, el("span", "db", r.db), age, pile, pinButton(r.call, false),
-      r.button ? button(r.button, "next", () => cmd("call", { call: r.call }), !state.radioOk) : el("span"));
+      rowCallButton(r, "next") || el("span"));
     box.append(row);
   });
 }

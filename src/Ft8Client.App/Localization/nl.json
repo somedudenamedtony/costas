@@ -2629,5 +2629,10 @@
  "This Hamlib does not know the chosen radio model. Open Station setup and choose the radio again.": "Deze Hamlib kent het gekozen radiomodel niet. Open de stationsinstelling en kies de radio opnieuw.",
  "{0} Details: {1}": "{0} Details: {1}",
  "New setting": "Nieuwe instelling",
- "New settings to look at": "Nieuwe instellingen om te bekijken"
+ "New settings to look at": "Nieuwe instellingen om te bekijken",
+ "Queued": "Gepland",
+ "{0} will be called when this contact is over. Click to take it off the queue.": "{0} wordt geroepen zodra dit QSO voorbij is. Klik om het uit de wachtrij te halen.",
+ "Answer {0} when this contact is over. The contact you are in carries on.": "{0} antwoorden zodra dit QSO voorbij is. Het lopende QSO gaat door.",
+ "Call {0} when this contact is over. The contact you are in carries on. If {0} is busy by then, it is called once it is free.": "{0} roepen zodra dit QSO voorbij is. Het lopende QSO gaat door. Is {0} dan bezig, dan wordt het geroepen zodra het vrij is.",
+ "Queue": "Inplannen"
 }

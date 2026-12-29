@@ -2629,5 +2629,10 @@
  "This Hamlib does not know the chosen radio model. Open Station setup and choose the radio again.": "Esta versión de Hamlib no conoce el modelo de radio elegido. Abre la configuración de la estación y vuelve a elegir la radio.",
  "{0} Details: {1}": "{0} Detalles: {1}",
  "New setting": "Ajuste nuevo",
- "New settings to look at": "Ajustes nuevos por ver"
+ "New settings to look at": "Ajustes nuevos por ver",
+ "Queued": "En cola",
+ "{0} will be called when this contact is over. Click to take it off the queue.": "{0} será llamado cuando termine este contacto. Haga clic para quitarlo de la cola.",
+ "Answer {0} when this contact is over. The contact you are in carries on.": "Responder a {0} cuando termine este contacto. El contacto en curso continúa.",
+ "Call {0} when this contact is over. The contact you are in carries on. If {0} is busy by then, it is called once it is free.": "Llamar a {0} cuando termine este contacto. El contacto en curso continúa. Si {0} está ocupado entonces, se le llama en cuanto quede libre.",
+ "Queue": "Encolar"
 }

@@ -99,6 +99,17 @@ public class RemoteControlTests
     }
 
     [Theory]
+    [InlineData(true, "next VE7XYZ")]
+    [InlineData(false, "notNext VE7XYZ")]
+    public async Task HandleAsync_CallNext_QueuesOrTakesOff(bool on, string expected)
+    {
+        var note = await Make().HandleAsync("phone", new RemoteCommand("callNext", "ve7xyz", On: on));
+
+        note.Should().BeNull();
+        _target.Calls.Should().Equal(expected);
+    }
+
+    [Theory]
     [InlineData(true, "free VE7XYZ")]
     [InlineData(false, "notFree VE7XYZ")]
     public async Task HandleAsync_CallWhenFree_MarksOrCancels(bool on, string expected)
@@ -173,6 +184,7 @@ public class RemoteControlTests
     [InlineData("call")] // No callsign.
     [InlineData("pin")] // No callsign, no on or off.
     [InlineData("callWhenFree")]
+    [InlineData("callNext")] // No callsign, no on or off.
     [InlineData("autoCall")] // No on or off.
     public async Task HandleAsync_NotUnderstood_DoesNotTakeControlOrResetWatchdog(string type)
     {

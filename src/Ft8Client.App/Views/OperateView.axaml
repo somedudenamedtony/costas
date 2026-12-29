@@ -813,7 +813,7 @@
                             <Button Classes="pin" Command="{Binding $parent[UserControl].((vm:OperateViewModel)DataContext).PinCommand}" CommandParameter="{Binding Call}"
                                     ToolTip.Tip="{Binding Call, StringFormat={l:Tr 'Pin {0} at the top of the list, so it stays in one place while it is busy or quiet. Pinning never transmits.'}}"
                                     AutomationProperties.Name="{Binding Call, StringFormat={l:Tr 'Pin {0}'}}"><Path /></Button>
-                            <Button Content="{Binding CallText}" VerticalAlignment="Center"
+                            <Button Content="{Binding CallText}" VerticalAlignment="Center" ToolTip.Tip="{Binding CallTip}"
                                     Command="{Binding $parent[UserControl].((vm:OperateViewModel)DataContext).CallRowCommand}" CommandParameter="{Binding}"
                                     AutomationProperties.Name="{Binding Call, StringFormat={l:Tr 'Call or answer {0}'}}" />
                           </StackPanel>
@@ -903,7 +903,7 @@
                           <Button Classes="pin" Command="{Binding $parent[UserControl].((vm:OperateViewModel)DataContext).PinCommand}" CommandParameter="{Binding Call}"
                                     ToolTip.Tip="{Binding Call, StringFormat={l:Tr 'Pin {0} at the top of the list, so it stays in one place while it is busy or quiet. Pinning never transmits.'}}"
                                     AutomationProperties.Name="{Binding Call, StringFormat={l:Tr 'Pin {0}'}}"><Path /></Button>
-                          <Button Content="{Binding CallText}" VerticalAlignment="Center"
+                          <Button Content="{Binding CallText}" VerticalAlignment="Center" ToolTip.Tip="{Binding CallTip}"
                                   Command="{Binding $parent[UserControl].((vm:OperateViewModel)DataContext).CallRepeatCommand}" CommandParameter="{Binding}"
                                   AutomationProperties.Name="{Binding Call, StringFormat={l:Tr 'Call or answer {0} again'}}" />
                         </StackPanel>

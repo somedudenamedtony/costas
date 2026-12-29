@@ -53,6 +53,10 @@ public sealed partial class OperateViewModel : ObservableObject
     private HashSet<string>? _lastFollowed;
     private SessionSnapshot? _snap;
     private string? _inContact;
+    // Stations queued with Call next (Call when free marks, and callers to answer after this contact), for the Call buttons.
+    private HashSet<string> _queued = new(StringComparer.Ordinal);
+    // A contact kept after the first Esc: transmitting has stopped, so Call switches stations at once again.
+    private bool _contactHeld;
 
     /// <summary>Creates the view model.</summary>
     public OperateViewModel(IOperateCommands commands, Func<DateTime> now)
@@ -587,6 +591,8 @@ public sealed partial class OperateViewModel : ObservableObject
     {
         _snap = s;
         _inContact = s.Contact is { Outcome: ContactOutcome.InProgress } c ? c.DxCall : null;
+        _contactHeld = s.Contact is { Held: true };
+        _queued = [.. s.CallWhenFree.Select(Callsign.Normalize), .. s.Waiting.Where(w => w.AnswerAfter).Select(w => Callsign.Normalize(w.Call))];
         var now = _now();
         CqText = s.CallingCq ? Loc.T("Stop CQ") : Loc.T("Call CQ");
         AbandonStopsCq = s.CallingCq && _inContact is null;
@@ -1044,7 +1050,8 @@ public sealed partial class OperateViewModel : ObservableObject
     private void CallRow(StationRowViewModel row)
     {
         _line.Clicked();
-        _commands.Call(row.Call);
+        if (row.CallsNext) _commands.CallNext(row.Call, !row.Queued);
+        else _commands.Call(row.Call);
     }
 
     /// <summary>Calls a Watching station now, although it is busy or quiet (issue #342).</summary>
@@ -1103,7 +1110,8 @@ public sealed partial class OperateViewModel : ObservableObject
     private void CallRepeat(RepeatRowViewModel row)
     {
         _repeats.Clicked();
-        _commands.Call(row.Call);
+        if (row.CallsNext) _commands.CallNext(row.Call, !row.Queued);
+        else _commands.Call(row.Call);
     }
 
     /// <summary>Resend.</summary>
@@ -1189,11 +1197,22 @@ public sealed partial class OperateViewModel : ObservableObject
         foreach (var r in Repeats) r.UpdateCallers(_snap.Pileups.GetValueOrDefault(Callsign.Normalize(r.Call)));
     }
 
-    // Highlights the station in contact in Next in line and Repeats.
+    // Highlights the station in contact in Next in line and Repeats. While I am in a contact (FT8 or FT4), the other rows'
+    // Call buttons read Call next and queue the station rather than ending the contact; after the first Esc (the contact
+    // kept, nothing sent) Call switches stations at once, as before.
     private void MarkInContact()
     {
-        foreach (var r in Line) r.IsInContact = _inContact is not null && Callsign.EqualsCall(r.Call, _inContact);
-        foreach (var r in Repeats) r.IsInContact = _inContact is not null && Callsign.EqualsCall(r.Call, _inContact);
+        var callsNext = _inContact is not null && !_contactHeld && _snap is not null && ModeInfo.IsSlotted(_snap.Mode);
+        foreach (var r in Line)
+        {
+            r.IsInContact = _inContact is not null && Callsign.EqualsCall(r.Call, _inContact);
+            r.SetCallNext(callsNext && !r.IsInContact, _queued.Contains(Callsign.Normalize(r.Call)));
+        }
+        foreach (var r in Repeats)
+        {
+            r.IsInContact = _inContact is not null && Callsign.EqualsCall(r.Call, _inContact);
+            r.SetCallNext(callsNext && !r.IsInContact, _queued.Contains(Callsign.Normalize(r.Call)));
+        }
     }
 
     private void ApplyRepeats(IReadOnlyList<RankedStation> list)

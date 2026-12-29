@@ -243,6 +243,9 @@ public sealed class RemoteControl
             case "callWhenFree" when call.Length > 0 && cmd.On is { } free:
                 _target.SetCallWhenFree(call, free);
                 return null;
+            case "callNext" when call.Length > 0 && cmd.On is { } next:
+                _target.CallNext(call, next);
+                return null;
             case "autoCall" when cmd.On is { } auto:
                 return AutoCall(auto);
             case "cq":
@@ -312,7 +315,7 @@ public sealed class RemoteControl
     // mark off: those never start a transmission.
     private static bool OperatesAs(RemoteCommand cmd) =>
         cmd.Type is "cq" or "call" or "answer" or "answerAfter" or "resend" or "macro" or "jump" or "logNow" or "houndRestart" or "wsprStart" or "wsprHere"
-        || cmd.Type is "callWhenFree" or "autoCall" && cmd.On == true;
+        || cmd.Type is "callWhenFree" or "callNext" or "autoCall" && cmd.On == true;
 
     // The pin on a call-list row, as on the desk. Unpinning a station that is not pinned is not an error: a second tap
     // can arrive after the first one has already unpinned it.
@@ -382,7 +385,7 @@ public sealed class RemoteControl
         "halt" or "abandon" or "cq" or "cqStop" or "switchProfile" or "resend" or "logNow" or "houndRestart" or "band" or "offsetAuto" or "goTo" => true,
         "wsprStart" or "wsprStop" or "wsprHere" => true,
         "call" or "answer" or "answerAfter" or "dismiss" => call.Length > 0,
-        "pin" or "callWhenFree" => call.Length > 0 && cmd.On is not null,
+        "pin" or "callWhenFree" or "callNext" => call.Length > 0 && cmd.On is not null,
         "autoCall" => cmd.On is not null,
         "jump" => cmd.Step is not null,
         "offset" => cmd.Hz is not null,

@@ -28,4 +28,11 @@ public sealed record RemoteStation(string Call, string Where, string Need, strin
 
     /// <summary>True for a Fox (Fox/Hound DXpedition): the row carries the Fox tag, and Call works it the Hound way.</summary>
     public bool Fox { get; init; }
+
+    /// <summary>
+    /// Call next (desk parity): "next" while I am in a contact with another station, so the button queues the station
+    /// (the "callNext" command) rather than ending the contact; "queued" once it is queued (the button takes it off);
+    /// blank outside a contact, when the button calls at once.
+    /// </summary>
+    public string Next { get; init; } = string.Empty;
 }

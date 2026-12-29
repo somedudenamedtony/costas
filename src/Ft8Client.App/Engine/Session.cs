@@ -1126,6 +1126,39 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
     }
 
     /// <summary>
+    /// Call next (owner request 2026-12-29): during a contact, queues a Next in line or Repeats station to be called once
+    /// the contact is over, without touching the contact. A station calling me is answered after this contact instead,
+    /// as Calling you does. The queue is the Call when free list, so a queued station that starts working someone else
+    /// waits until it is free, and the mark lapses as those do (Halt, the Tx watchdog, a band or mode change, the station
+    /// no longer heard). <paramref name="on"/> false takes it off the queue. Outside a contact a queued station that can be
+    /// called is called at once, as the click would have done a moment earlier. FT8 and FT4 only.
+    /// </summary>
+    public void CallNext(string call, bool on)
+    {
+        ArgumentNullException.ThrowIfNull(call);
+        if (ModeInfo.IsKeyboard(Config.Mode) || RefuseWspr()) return;
+        call = Callsign.Normalize(call);
+        bool callNow;
+        lock (_gate)
+        {
+            var now = _clock.UtcNow;
+            _callWhenFree.RemoveAll(c => Callsign.EqualsCall(c, call));
+            // The contact ended between the row showing Call next and the click: an ordinary call, as the row now shows.
+            callNow = on && !_engine.InContact;
+            if (!callNow)
+            {
+                _engine.OperatorActivity(now);
+                // A caller waiting in Calling you is answered by the engine when this contact ends, as "Answer after this
+                // contact" does; anyone else goes on the Call when free list. The station I am working is never queued.
+                if (_engine.Waiting.Any(w => Callsign.EqualsCall(w.Call, call))) _engine.AnswerAfterThisContact(call, now, on);
+                else if (on && _tracker.Find(call) is not null && !Callsign.EqualsCall(_engine.DxCall ?? string.Empty, call)) _callWhenFree.Add(call);
+            }
+        }
+        if (callNow) CallStation(call, afterHalt: false, ContactAttemptSource.Manual);
+        else Publish();
+    }
+
+    /// <summary>
     /// Pins a station, or unpins it (issue #259): a pinned station stays at the top of the call list in the order
     /// pinned and stays listed while it is quiet, until unpinned, a contact with it is logged, it is blocked, or the
     /// band or mode changes. Pinning transmits nothing. False when it cannot be followed: not heard on this band, an unresolved
@@ -1160,6 +1193,8 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
     private void CallWhenFreeNow(DateTime now)
     {
         _callWhenFree.RemoveAll(c => _tracker.Find(c) is null || _tracker.KeptPastRemoval(c));
+        // A marked station I am now working (it called me and was answered, say) is not called again when it ends.
+        if (_engine.InContact) _callWhenFree.RemoveAll(c => Callsign.EqualsCall(c, _engine.DxCall!));
         if (_callWhenFree.Count == 0 || _engine.InContact) return;
         if (_engine.WatchdogExpired(now))
         {

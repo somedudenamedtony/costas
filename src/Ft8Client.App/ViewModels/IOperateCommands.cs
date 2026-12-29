@@ -32,6 +32,14 @@ public interface IOperateCommands
     {
     }
 
+    /// <summary>
+    /// Call next: during a contact, queues a station to be called (or a caller to be answered) once the contact is over,
+    /// leaving the contact alone; <paramref name="on"/> false takes it off the queue.
+    /// </summary>
+    void CallNext(string call, bool on)
+    {
+    }
+
     /// <summary>Pins a station at the top of the call list, or unpins it. Transmits nothing.</summary>
     void Follow(string call, bool on)
     {

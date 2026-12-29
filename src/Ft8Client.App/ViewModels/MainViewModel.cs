@@ -996,6 +996,14 @@ public sealed partial class MainViewModel : ObservableObject, IOperateCommands, 
     }
 
     /// <inheritdoc />
+    public void CallNext(string call, bool on)
+    {
+        Activity();
+        if (on) _host.Usage.Count("call_next", Prop("mode", SelectedMode));
+        _host.Session.CallNext(call, on);
+    }
+
+    /// <inheritdoc />
     public void Follow(string call, bool on)
     {
         Activity();

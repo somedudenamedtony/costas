@@ -2629,5 +2629,10 @@
  "This Hamlib does not know the chosen radio model. Open Station setup and choose the radio again.": "Diese Hamlib-Version kennt das gewählte Funkgerätemodell nicht. Öffnen Sie die Stationseinrichtung und wählen Sie das Funkgerät erneut.",
  "{0} Details: {1}": "{0} Details: {1}",
  "New setting": "Neue Einstellung",
- "New settings to look at": "Neue Einstellungen ansehen"
+ "New settings to look at": "Neue Einstellungen ansehen",
+ "Queued": "Vorgemerkt",
+ "{0} will be called when this contact is over. Click to take it off the queue.": "{0} wird gerufen, sobald dieses QSO vorbei ist. Klicken, um es aus der Warteschlange zu nehmen.",
+ "Answer {0} when this contact is over. The contact you are in carries on.": "{0} antworten, sobald dieses QSO vorbei ist. Das laufende QSO geht weiter.",
+ "Call {0} when this contact is over. The contact you are in carries on. If {0} is busy by then, it is called once it is free.": "{0} rufen, sobald dieses QSO vorbei ist. Das laufende QSO geht weiter. Ist {0} dann beschäftigt, wird es gerufen, sobald es frei ist.",
+ "Queue": "Vormerken"
 }

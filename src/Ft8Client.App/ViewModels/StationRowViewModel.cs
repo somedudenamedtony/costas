@@ -102,8 +102,32 @@ public sealed partial class StationRowViewModel : ObservableObject
             : Loc.F("{0} contacts in your log. Last: {1} UTC on {2} {3}", contacts, last.DateUtc.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture), BandPlan.Display(last.Band), last.ModeKey)) +
         (last.Confirmed ? Loc.T(", confirmed") : string.Empty);
 
-    /// <summary>"Answer" for a station calling me (the button answers it from Waiting for you), otherwise "Call".</summary>
-    public string CallText { get; }
+    /// <summary>
+    /// "Answer" for a station calling me, otherwise "Call"; during a contact "Queue", and "Queued"
+    /// once queued (<see cref="CallNextButton"/>).
+    /// </summary>
+    [ObservableProperty]
+    public partial string CallText { get; private set; }
+
+    /// <summary>The Call button's tooltip during a contact, or null.</summary>
+    [ObservableProperty]
+    public partial string? CallTip { get; private set; }
+
+    /// <summary>The Call button queues the station rather than calling it now: I am in a contact with another station.</summary>
+    public bool CallsNext { get; private set; }
+
+    /// <summary>The station is queued to be called (or answered) when the contact is over.</summary>
+    [ObservableProperty]
+    public partial bool Queued { get; private set; }
+
+    /// <summary>Sets what the Call button does: <paramref name="inContact"/> while I am working another station (FT8 or FT4).</summary>
+    public void SetCallNext(bool inContact, bool queued)
+    {
+        CallsNext = inContact;
+        Queued = inContact && queued;
+        CallText = CallNextButton.Text(Source.CallingMe, inContact, Queued);
+        CallTip = CallNextButton.Tip(Call, Source.CallingMe, inContact, Queued);
+    }
 
     /// <summary>The ranked station.</summary>
     public RankedStation Source { get; }

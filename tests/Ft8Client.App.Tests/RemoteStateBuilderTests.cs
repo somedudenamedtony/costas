@@ -14,6 +14,7 @@ using Ft8Client.Core.Logbook;
 using Ft8Client.Core.Messages;
 using Ft8Client.Core.Neighbours;
 using Ft8Client.Core.Pileups;
+using Ft8Client.Core.Contacts;
 using Ft8Client.Core.Ranking;
 using Ft8Client.Core.Stations;
 using Ft8Client.Core.Time;
@@ -420,6 +421,83 @@ public class RemoteStateBuilderTests
         snap = snap with { Pileups = new Dictionary<string, Pileup> { ["K1PIN"] = pile } };
 
         RemoteStateBuilder.Build(snap, Now, Ctx, "you", null).Pinned[0].Calling.Should().NotBeEmpty();
+    }
+
+    [Fact]
+    public void Build_NotInContact_RowsCallAtOnce()
+    {
+        var s = RemoteStateBuilder.Build(Snap(), Now, Ctx, "you", null);
+
+        s.Line[0].Button.Should().Be("Call");
+        s.Line[0].Next.Should().BeEmpty();
+        s.Repeats.Should().OnlyContain(r => r.Next.Length == 0);
+        s.Repeats.Single(r => r.Call == "N0XYZ").Button.Should().BeEmpty("a busy repeat cannot be called now");
+    }
+
+    [Fact]
+    public void Build_InContact_RowsOfferCallNext()
+    {
+        var snap = Snap() with { Contact = new ContactView("K1ABC", "FN42", ContactFlow.CalledCq, ContactOutcome.InProgress, null, null, [], false, false, string.Empty) };
+
+        var s = RemoteStateBuilder.Build(snap, Now, Ctx, "you", null);
+
+        s.Line[0].Button.Should().Be("Queue");
+        s.Line[0].Next.Should().Be("next");
+        s.Repeats.Single(r => r.Call == "N0XYZ").Button.Should().Be("Queue", "a busy station can be queued and is called once free");
+    }
+
+    [Fact]
+    public void Build_InContactWithQueuedStation_RowReadsQueued()
+    {
+        var snap = Snap() with
+        {
+            Contact = new ContactView("K1ABC", "FN42", ContactFlow.CalledCq, ContactOutcome.InProgress, null, null, [], false, false, string.Empty),
+            CallWhenFree = ["VE7XYZ"],
+        };
+
+        var s = RemoteStateBuilder.Build(snap, Now, Ctx, "you", null);
+
+        s.Line[0].Button.Should().Be("Queued");
+        s.Line[0].Next.Should().Be("queued");
+    }
+
+    [Fact]
+    public void Build_InContactWithThatStation_RowKeepsPlainCall()
+    {
+        var snap = Snap() with { Contact = new ContactView("VE7XYZ", "CN89", ContactFlow.CalledCq, ContactOutcome.InProgress, null, null, [], false, false, string.Empty) };
+
+        var s = RemoteStateBuilder.Build(snap, Now, Ctx, "you", null);
+
+        s.Line[0].Button.Should().Be("Call");
+        s.Line[0].Next.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Build_ContactHeldAfterFirstEsc_RowsCallAtOnce()
+    {
+        var snap = Snap() with
+        {
+            Contact = new ContactView("K1ABC", "FN42", ContactFlow.CalledCq, ContactOutcome.InProgress, null, null, [], false, false, string.Empty) { Held = true },
+        };
+
+        var s = RemoteStateBuilder.Build(snap, Now, Ctx, "you", null);
+
+        s.Line[0].Button.Should().Be("Call");
+        s.Line[0].Next.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(Mode.Psk31)]
+    [InlineData(Mode.Rtty)]
+    public void Build_KeyboardModeInContact_NoCallNext(Mode mode)
+    {
+        var snap = Snap() with
+        {
+            Mode = mode,
+            Contact = new ContactView("K1ABC", "FN42", ContactFlow.CalledCq, ContactOutcome.InProgress, null, null, [], false, false, string.Empty),
+        };
+
+        RemoteStateBuilder.Build(snap, Now, Ctx, "you", null).Line.Should().OnlyContain(r => r.Next.Length == 0);
     }
 
     [Fact]
