@@ -20,6 +20,12 @@ namespace Ft8Client.Core.Awards;
 public sealed record AwardProgress(string Title, string? Band, int Worked, int Confirmed, int Goal, int? Total,
                                    IReadOnlyList<AwardItem> Missing, IReadOnlyList<AwardItem> Unconfirmed)
 {
+    /// <summary>
+    /// Items confirmed, in the same order as <see cref="Missing"/> and <see cref="Unconfirmed"/>. For an award counted
+    /// without a fixed list (grids, counties, stations, days) <see cref="Unconfirmed"/> and this hold what the log has.
+    /// </summary>
+    public IReadOnlyList<AwardItem> ConfirmedItems { get; init; } = [];
+
     /// <summary>True when enough items are confirmed for the basic award.</summary>
     public bool Reached => Confirmed >= Goal;
 }

@@ -34,7 +34,8 @@ public class QrzAwardBuilderTests
         s.GridSquared.Goal.Should().Be(100);
         s.UnitedStates.Missing.Should().HaveCount(50);
         s.Continents.Missing.Select(i => i.Key).Should().Equal("AF", "AS", "EU", "NA", "SA", "OC");
-        s.Counties.Should().Be(new CountyProgress(0, 0, 100, 0));
+        (s.Counties.Worked, s.Counties.Confirmed, s.Counties.Goal, s.Counties.UsContactsWithoutCounty).Should().Be((0, 0, 100, 0));
+        s.Counties.Unconfirmed.Should().BeEmpty();
         s.MasterOfRadio.Select(r => (r.Continent, r.Goal)).Should().Equal(("AF", 76), ("AS", 54), ("EU", 66), ("NA", 49), ("SA", 30), ("OC", 60));
         s.UnHq.Should().Be(AwardItemStatus.NotWorked);
         s.ItuHq.Should().Be(AwardItemStatus.NotWorked);
@@ -178,7 +179,9 @@ public class QrzAwardBuilderTests
 
         var s = Build(contacts);
 
-        s.MasterOfRadio.Single(r => r.Continent == "SA").Should().Be(new MrcRegion("SA", 30, 30, 30));
+        var region = s.MasterOfRadio.Single(r => r.Continent == "SA");
+        (region.Worked, region.Confirmed, region.Goal).Should().Be((30, 30, 30));
+        region.Credits.Should().HaveCount(30).And.OnlyContain(c => c.Confirmed);
         s.MasterOfRadio.Single(r => r.Continent == "SA").Reached.Should().BeTrue();
     }
 
@@ -333,4 +336,46 @@ public class QrzAwardBuilderTests
     [InlineData("VE", "DC", null)]
     public void StateOf_Entities_AsQrzCountsThem(string entity, string? region, string? expected) =>
         QrzAwardBuilder.StateOf(entity, region).Should().Be(expected);
+
+    [Fact]
+    public void Build_ItemLists_HoldWhatTheLogHasForEachAward()
+    {
+        var winter = new DateTime(2026, 12, 3, 10, 0, 0, DateTimeKind.Utc);
+        var s = BuildAt(new DateTime(2026, 12, 29, 0, 0, 0, DateTimeKind.Utc),
+            C("K1ABC", "K", qrz: true, grid: "FN42", county: "ma, Middlesex", region: "MA", on: winter),
+            C("K2ABC", "K", grid: "FN31", county: "NY,Kings", region: "NY", on: winter.AddDays(1)),
+            C("K3ABC", "K", lotw: true, grid: "fn20", region: "PA", on: winter.AddDays(1)));
+
+        s.GridSquared.ConfirmedItems.Select(i => i.Name).Should().Equal("FN20", "FN42");
+        s.GridSquared.Unconfirmed.Select(i => i.Name).Should().Equal("FN31");
+        s.Counties.ConfirmedItems.Select(i => i.Name).Should().Equal("MA, Middlesex");
+        s.Counties.Unconfirmed.Select(i => i.Name).Should().Equal("NY, Kings");
+        s.UnitedStates.ConfirmedItems.Select(i => i.Key).Should().Equal("MA", "PA");
+        s.UnitedStates.Unconfirmed.Select(i => i.Key).Should().Equal("NY");
+        s.TwelveDays.ConfirmedItems.Select(i => i.Key).Should().Equal("2026-12-03", "2026-12-04");
+        s.TwelveDays.Unconfirmed.Should().BeEmpty("4 Dec has a confirmed contact as well");
+        s.Usa250!.Unconfirmed.Select(i => i.Name).Should().Equal("K2ABC · 20 m");
+        s.ThirtyYears.ConfirmedItems.Should().ContainSingle().Which.Name.Should().StartWith("K1ABC · 20 m · 3 Dec 2026");
+        s.ThirtyYears.Unconfirmed.Select(i => i.Name).Should().Equal("K2ABC · 20 m · 4 Dec 2026", "K3ABC · 20 m · 4 Dec 2026");
+    }
+
+    [Fact]
+    public void Build_ThirtyYearsItems_NewestFirst()
+    {
+        var s = Build(C("JA1AAA", "JA", on: D.AddDays(-2)), C("JA2BBB", "JA", on: D), C("JA3CCC", "JA", on: D.AddDays(-1)));
+
+        s.ThirtyYears.Unconfirmed.Select(i => i.Name[..6]).Should().Equal("JA2BBB", "JA3CCC", "JA1AAA");
+    }
+
+    [Fact]
+    public void Build_MasterOfRadio_CreditsAndCountriesNotWorked()
+    {
+        var s = Build(C("JA1AAA", "JA", "40m"), C("JA1AAA", "JA", "20m", lotw: true), C("JA2BBB", "JA", "40m", qrz: true), C("JT1AA", "JT", "20m"));
+
+        var asia = s.MasterOfRadio.Single(r => r.Continent == "AS");
+        asia.Credits.Select(c => (c.EntityKey, c.Band, c.Confirmed)).Should().Equal(("JA", "40m", true), ("JA", "20m", true), ("JT", "20m", false));
+        asia.NotWorked.Should().NotContain(i => i.Key == "JA" || i.Key == "JT");
+        asia.NotWorked.Should().Contain(i => i.Key == "BY");
+        s.MasterOfRadio.Single(r => r.Continent == "EU").Credits.Should().BeEmpty();
+    }
 }

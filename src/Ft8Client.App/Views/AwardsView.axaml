@@ -5,6 +5,23 @@
              xmlns:v="using:Ft8Client.App.Views"
              x:Class="Ft8Client.App.Views.AwardsView"
              x:DataType="vm:AwardsViewModel">
+  <UserControl.Styles>
+    <Style Selector="Button.award-card">
+      <Setter Property="Padding" Value="0" />
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="HorizontalAlignment" Value="Stretch" />
+      <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+    <Style Selector="Button.award-card:pointerover /template/ ContentPresenter#PART_ContentPresenter, Button.award-card:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.award-card Border.card.selected">
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+      <Setter Property="BorderThickness" Value="2" />
+    </Style>
+  </UserControl.Styles>
   <!-- Award progress on the left; the countries still needed, with when you hear them, on the right. -->
   <Grid ColumnDefinitions="440,*" Margin="16,0,16,12">
     <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" Margin="0,0,12,0">
@@ -35,7 +52,10 @@
           </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:AwardCardViewModel">
-              <Border Classes="card" Padding="14,10">
+              <!-- A click shows the award's details on the right; the selected card has an accent edge. -->
+              <Button Classes="award-card" Command="{Binding $parent[UserControl].((vm:AwardsViewModel)DataContext).SelectCardCommand}" CommandParameter="{Binding}"
+                      AutomationProperties.Name="{Binding Title}" ToolTip.Tip="{l:Tr 'Show this award\'s details on the right'}">
+              <Border Classes="card" Classes.selected="{Binding IsSelected}" Padding="14,10">
                 <StackPanel Spacing="4">
                   <DockPanel>
                     <TextBlock DockPanel.Dock="Right" Text="{Binding Headline}" Classes="num" VerticalAlignment="Center" />
@@ -55,6 +75,7 @@
                   <TextBlock Text="{Binding Unconfirmed}" Classes="secondary" IsVisible="{Binding HasUnconfirmed}" TextWrapping="Wrap" />
                 </StackPanel>
               </Border>
+              </Button>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
@@ -153,14 +174,20 @@
 
     <Border Grid.Column="1" Classes="card" Padding="14,10">
       <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
-        <TextBlock Text="{l:Tr 'Countries still needed'}" Classes="title" />
-        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
-          <TextBlock Text="{l:Tr 'Not worked on'}" VerticalAlignment="Center" />
-          <ComboBox Classes="tr" ItemsSource="{Binding Scopes}" SelectedItem="{Binding SelectedScope}" MinWidth="110" AutomationProperties.Name="{l:Tr 'Band'}" />
+        <TextBlock Text="{Binding DetailTitle}" Classes="title" />
+        <!-- Countries (DXCC, DX World): band and unconfirmed choices. Other awards: which of their items to list. -->
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0" IsVisible="{Binding IsCountryDetail}">
+          <TextBlock Text="{l:Tr 'Not worked on'}" VerticalAlignment="Center" IsVisible="{Binding ShowScope}" />
+          <ComboBox Classes="tr" ItemsSource="{Binding Scopes}" SelectedItem="{Binding SelectedScope}" MinWidth="110" AutomationProperties.Name="{l:Tr 'Band'}"
+                    IsVisible="{Binding ShowScope}" />
           <CheckBox Content="{l:Tr 'Include worked but not confirmed'}" IsChecked="{Binding IncludeUnconfirmed}" Margin="8,0,0,0" />
         </StackPanel>
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0" IsVisible="{Binding !IsCountryDetail}">
+          <TextBlock Text="{l:Tr 'Show'}" VerticalAlignment="Center" />
+          <ComboBox Classes="tr" ItemsSource="{Binding DetailFilters}" SelectedItem="{Binding SelectedDetailFilter}" MinWidth="160" AutomationProperties.Name="{l:Tr 'Show'}" />
+        </StackPanel>
         <TextBlock Grid.Row="2" Text="{Binding NeededText}" Classes="secondary" Margin="0,8,0,4" />
-        <ListBox Grid.Row="3" ItemsSource="{Binding Needed}" Background="Transparent" AutomationProperties.Name="{l:Tr 'Countries still needed'}">
+        <ListBox Grid.Row="3" ItemsSource="{Binding Needed}" Background="Transparent" AutomationProperties.Name="{Binding DetailTitle}">
           <ListBox.Styles><Style Selector="ListBoxItem"><Setter Property="Padding" Value="0,3" /></Style></ListBox.Styles>
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="vm:NeededCountryViewModel">
@@ -175,7 +202,7 @@
             </DataTemplate>
           </ListBox.ItemTemplate>
         </ListBox>
-        <TextBlock Grid.Row="4" Text="{Binding HistoryText}" Classes="secondary" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0" />
+        <TextBlock Grid.Row="4" Text="{Binding HistoryText}" Classes="secondary" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0" IsVisible="{Binding ShowHistory}" />
       </Grid>
     </Border>
   </Grid>

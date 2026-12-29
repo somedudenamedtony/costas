@@ -316,4 +316,252 @@ public sealed class AwardsViewModelTests : IDisposable
         vm.Cards.Should().OnlyContain(c => c.Confirmed == 0 && c.Worked == 0);
         vm.QrzNote.Should().StartWith("Your log has no QRZ Logbook confirmations yet.");
     }
+
+    private async Task<AwardsViewModel> Arrl(params LogContact[] contacts)
+    {
+        var history = History();
+        await history.Refresh();
+        var log = LogIndex.Build(contacts);
+        var vm = new AwardsViewModel(() => log, ReferenceData.LoadCountries(), history, () => Now, a => a()) { SelectedMode = ModeGroups.AllModes };
+        vm.Refresh();
+        return vm;
+    }
+
+    [Fact]
+    public async Task Refresh_Default_DxccSelectedWithCountriesStillNeeded()
+    {
+        var vm = await Arrl(new LogContact("JA1AAA", "20m", "FT8", "PM95", "JA", null, true, Now));
+
+        vm.SelectedCardKey.Should().Be(AwardsViewModel.DxccKey);
+        vm.Cards.Where(c => c.IsSelected).Select(c => c.Title).Should().Equal("DXCC");
+        vm.IsCountryDetail.Should().BeTrue();
+        vm.ShowScope.Should().BeTrue();
+        vm.DetailTitle.Should().Be("Countries still needed");
+    }
+
+    [Fact]
+    public async Task SelectCard_Was_ShowsThatAwardsStatesWithAFilter()
+    {
+        var vm = await Arrl(new LogContact("K1ABC", "20m", "FT8", "FN42", "K", "MA", true, Now),
+            new LogContact("K6ABC", "20m", "FT8", "CM87", "K", "CA", false, Now));
+        var was = vm.Cards.Single(c => c.Title == "WAS");
+
+        vm.SelectCardCommand.Execute(was);
+
+        was.IsSelected.Should().BeTrue();
+        vm.Cards.Count(c => c.IsSelected).Should().Be(1);
+        vm.IsCountryDetail.Should().BeFalse();
+        vm.ShowScope.Should().BeFalse();
+        vm.ShowHistory.Should().BeFalse();
+        vm.DetailTitle.Should().Be("WAS");
+        vm.DetailFilters.Should().Equal(AwardsViewModel.ShowNeeded, AwardsViewModel.ShowUnconfirmed, AwardsViewModel.ShowConfirmed, AwardsViewModel.ShowEverything);
+        vm.SelectedDetailFilter.Should().Be(AwardsViewModel.ShowNeeded);
+        vm.Needed.Should().HaveCount(48).And.NotContain(n => n.Name == "Massachusetts" || n.Name == "California");
+        vm.NeededText.Should().Be("48 still needed · 1 worked, not confirmed · 1 confirmed");
+
+        vm.SelectedDetailFilter = AwardsViewModel.ShowUnconfirmed;
+        vm.Needed.Should().ContainSingle().Which.Should().Be(new NeededCountryViewModel("California", "worked, not confirmed", string.Empty, true));
+
+        vm.SelectedDetailFilter = AwardsViewModel.ShowConfirmed;
+        vm.Needed.Select(n => n.Name).Should().Equal("Massachusetts");
+
+        vm.SelectedDetailFilter = AwardsViewModel.ShowEverything;
+        vm.Needed.Should().HaveCount(50);
+        vm.Needed[^1].Name.Should().Be("Massachusetts", "confirmed items come last");
+    }
+
+    [Fact]
+    public async Task SelectCard_Vucc_HasNoStillNeededFilterAndOpensOnWhatItLists()
+    {
+        var vm = await Arrl(new LogContact("K1ABC", "6m", "FT8", "FN42", "K", "MA", true, Now));
+
+        vm.SelectCardCommand.Execute(vm.Cards.Single(c => c.Title == "VUCC"));
+
+        vm.DetailFilters.Should().Equal(AwardsViewModel.ShowUnconfirmed, AwardsViewModel.ShowConfirmed, AwardsViewModel.ShowEverything);
+        vm.SelectedDetailFilter.Should().Be(AwardsViewModel.ShowConfirmed, "nothing waits on a confirmation, so it opens on what does");
+        vm.Needed.Select(n => n.Name).Should().Equal("FN42");
+
+        vm.SelectedDetailFilter = AwardsViewModel.ShowUnconfirmed;
+        vm.Needed.Should().BeEmpty();
+        vm.NeededText.Should().Be("0 worked, not confirmed · 1 confirmed · nothing to list here");
+    }
+
+    [Fact]
+    public async Task SelectCard_Null_KeepsTheSelection()
+    {
+        var vm = await Arrl();
+        vm.SelectCardCommand.Execute(vm.Cards[1]);
+
+        vm.SelectCardCommand.Execute(null);
+
+        vm.SelectedCardKey.Should().Be(vm.Cards[1].Key);
+    }
+
+    [Fact]
+    public async Task Refresh_SelectedCardKept_AndFilterKept()
+    {
+        var vm = await Arrl(new LogContact("K1ABC", "20m", "FT8", "FN42", "K", "MA", true, Now));
+        vm.SelectCardCommand.Execute(vm.Cards.Single(c => c.Title == "WAZ"));
+        vm.SelectedDetailFilter = AwardsViewModel.ShowConfirmed;
+
+        vm.Refresh();
+
+        vm.DetailTitle.Should().Be("WAZ");
+        vm.SelectedDetailFilter.Should().Be(AwardsViewModel.ShowConfirmed);
+        vm.Cards.Single(c => c.IsSelected).Title.Should().Be("WAZ");
+    }
+
+    [Fact]
+    public async Task SelectedProgram_Switch_SelectsTheFirstCardOfTheProgram()
+    {
+        var vm = await Arrl();
+        vm.SelectCardCommand.Execute(vm.Cards.Single(c => c.Title == "WAS"));
+
+        vm.SelectedProgram = AwardsViewModel.QrzProgram;
+
+        vm.SelectedCardKey.Should().Be(AwardsViewModel.DxWorldKey);
+        vm.Cards[0].IsSelected.Should().BeTrue();
+        vm.IsCountryDetail.Should().BeTrue();
+        vm.ShowScope.Should().BeFalse("DX World counts any band");
+        vm.ShowHistory.Should().BeTrue();
+        vm.DetailTitle.Should().Be("DX World Award: countries still needed");
+
+        vm.SelectedProgram = AwardsViewModel.ArrlProgram;
+
+        vm.SelectedCardKey.Should().Be(AwardsViewModel.DxccKey);
+        vm.DetailTitle.Should().Be("Countries still needed");
+    }
+
+    [Fact]
+    public async Task SelectCard_DxWorld_ListsTheQrzCountriesStillNeeded()
+    {
+        // LoTW-confirmed JA counts on QRZ; an eQSL-only confirmation does not, and DX World ignores the DXCC band choice.
+        var vm = await Qrz(Now, new LogContact("JA1AAA", "20m", "FT8", "PM95", "JA", null, true, Now, LotwConfirmed: true),
+            new LogContact("VK2AA", "20m", "FT8", "QF56", "VK", null, true, Now));
+        vm.SelectedScope = vm.Scopes.Last();
+        vm.IncludeUnconfirmed = true;
+
+        vm.Needed.Should().NotContain(n => n.Name == "Japan");
+        vm.Needed.Should().Contain(n => n.Name == "Australia" && n.Detail.EndsWith("worked, not confirmed"));
+        vm.NeededText.Should().EndWith("on any band · 1 worked, not confirmed");
+    }
+
+    [Fact]
+    public async Task SelectCard_ThirtyYears_ListsContactsWaitingOnQrz()
+    {
+        var vm = await Qrz(Now, new LogContact("JA1AAA", "20m", "FT8", null, "JA", null, true, Now, LotwConfirmed: true),
+            new LogContact("VK2AA", "40m", "FT8", null, "VK", null, true, Now.AddDays(-1), QrzConfirmed: true));
+
+        vm.SelectCardCommand.Execute(vm.Cards.Single(c => c.Title == "30 Years of QRZ"));
+
+        vm.DetailFilters.Should().NotContain(AwardsViewModel.ShowNeeded);
+        vm.Needed.Should().ContainSingle().Which.Should().Be(new NeededCountryViewModel("JA1AAA · 20 m · 12 Oct 2026", "not confirmed on QRZ", string.Empty, true));
+        vm.NeededText.Should().Be("1 worked, not confirmed · 1 confirmed");
+
+        vm.SelectedDetailFilter = AwardsViewModel.ShowEverything;
+        vm.Needed.Select(n => n.Name).Should().Equal("JA1AAA · 20 m · 12 Oct 2026", "VK2AA · 40 m · 11 Oct 2026");
+    }
+
+    [Fact]
+    public async Task SelectCard_Counties_ListsCountiesByName()
+    {
+        var vm = await Qrz(Now, new LogContact("K1ABC", "20m", "FT8", "FN42", "K", "MA", true, Now, QrzConfirmed: true, County: "MA,Middlesex"),
+            new LogContact("K2ABC", "20m", "FT8", "FN31", "K", "NY", false, Now, County: "NY,Kings"));
+
+        vm.SelectCardCommand.Execute(vm.Cards.Single(c => c.Title == "United States Counties Award"));
+        vm.SelectedDetailFilter = AwardsViewModel.ShowEverything;
+
+        vm.Needed.Select(n => (n.Name, n.Detail)).Should().Equal(("NY, Kings", "worked, not confirmed"), ("MA, Middlesex", "confirmed"));
+    }
+
+    [Fact]
+    public async Task SelectCard_MasterOfRadio_NotWorkedWithWhenToLook_WorkedWithBands()
+    {
+        var vm = await Qrz(Now, new LogContact("JA1AAA", "20m", "FT8", null, "JA", null, true, Now, QrzConfirmed: true),
+            new LogContact("JA1AAA", "40m", "FT8", null, "JA", null, false, Now));
+
+        vm.SelectCardCommand.Execute(vm.Cards.Single(c => c.Title == "Master of Radio Communications"));
+
+        vm.ShowHistory.Should().BeTrue();
+        vm.Needed.Should().NotContain(n => n.Name == "Japan");
+        vm.Needed.Should().Contain(n => n.Name == "Mongolia" && n.Detail == "Asia · not worked" && n.When == "Not heard in your decodes yet.");
+
+        vm.SelectedDetailFilter = AwardsViewModel.ShowUnconfirmed;
+        vm.Needed.Should().ContainSingle().Which.Should().Be(new NeededCountryViewModel("Japan", "Asia · 2 credits", "Confirmed on 20 m · Worked, not confirmed on 40 m", true));
+
+        vm.SelectedDetailFilter = AwardsViewModel.ShowConfirmed;
+        vm.Needed.Select(n => n.Name).Should().Equal("Japan");
+
+        vm.SelectedDetailFilter = AwardsViewModel.ShowEverything;
+        vm.Needed.Count(n => n.Name == "Japan").Should().Be(1, "a country with both kinds of credit is listed once");
+        vm.NeededText.Should().Contain("1 worked, not confirmed · 1 confirmed");
+    }
+
+    [Fact]
+    public async Task SelectCard_LongList_ListsTheFirst500AndSaysSo()
+    {
+        var contacts = Enumerable.Range(0, AwardsViewModel.MaxDetailRows + 20)
+            .Select(i => new LogContact("K1ABC", "20m", "FT8", null, "K", null, false, Now, County: "TX,C" + i)).ToArray();
+        var vm = await Qrz(Now, contacts);
+
+        vm.SelectCardCommand.Execute(vm.Cards.Single(c => c.Title == "United States Counties Award"));
+
+        vm.Needed.Should().HaveCount(AwardsViewModel.MaxDetailRows);
+        vm.NeededText.Should().Be("520 worked, not confirmed · 0 confirmed · the first 500 are listed");
+    }
+
+    [Fact]
+    public async Task SelectedDetailFilter_ClearedByTheComboBox_FallsBackToTheFirstChoice()
+    {
+        var vm = await Arrl();
+        vm.SelectCardCommand.Execute(vm.Cards.Single(c => c.Title == "WAS"));
+        vm.SelectedDetailFilter = AwardsViewModel.ShowConfirmed;
+
+        vm.SelectedDetailFilter = null!;
+
+        vm.SelectedDetailFilter.Should().Be(AwardsViewModel.ShowNeeded);
+        vm.Needed.Should().HaveCount(50);
+    }
+
+    [Fact]
+    public async Task SelectCard_OtherCard_RaisesTheFilterEvenWhenItIsTheSame()
+    {
+        var vm = await Arrl();
+        vm.SelectCardCommand.Execute(vm.Cards.Single(c => c.Title == "WAS"));
+        var raised = new List<string?>();
+        vm.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+
+        vm.SelectCardCommand.Execute(vm.Cards.Single(c => c.Title == "WAZ"));
+
+        raised.Should().Contain(nameof(AwardsViewModel.SelectedDetailFilter), "the combo box must show its choice again");
+        raised.Should().NotContain(nameof(AwardsViewModel.DetailFilters), "WAS and WAZ offer the same choices");
+        vm.DetailTitle.Should().Be("WAZ");
+    }
+
+    [Fact]
+    public async Task SelectCard_MasterOfRadioContinentReached_ItsCountriesAreNotStillNeeded()
+    {
+        var countries = ReferenceData.LoadCountries();
+        var bands = new[] { "160m", "80m", "40m", "30m", "20m", "17m", "15m", "12m", "10m", "6m" };
+        var contacts = countries.Entities.Where(e => e.Continent == "SA")
+            .SelectMany(e => bands.Select(b => new LogContact("X1X", b, "FT8", null, e.Key, null, true, Now, QrzConfirmed: true)))
+            .Take(30).ToArray();
+        var vm = await Qrz(Now, contacts);
+
+        vm.SelectCardCommand.Execute(vm.Cards.Single(c => c.Title == "Master of Radio Communications"));
+
+        vm.Needed.Should().NotContain(n => n.Detail.StartsWith("South America", StringComparison.Ordinal));
+        vm.Needed.Should().Contain(n => n.Detail == "Asia · not worked");
+    }
+
+    [Fact]
+    public async Task SelectCard_EmptyLog_OpensOnTheFirstChoice()
+    {
+        var vm = await Arrl();
+
+        vm.SelectCardCommand.Execute(vm.Cards.Single(c => c.Title == "VUCC"));
+
+        vm.SelectedDetailFilter.Should().Be(AwardsViewModel.ShowUnconfirmed);
+        vm.NeededText.Should().EndWith("nothing to list here");
+    }
 }

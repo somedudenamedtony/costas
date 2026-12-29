@@ -37,6 +37,27 @@ public sealed partial class AwardsViewModel : ObservableObject
     /// <summary>The award program choice for QRZ.com's operating awards.</summary>
     public const string QrzProgram = "QRZ.com";
 
+    /// <summary>The DXCC card's key, selected at first.</summary>
+    public const string DxccKey = "dxcc";
+
+    /// <summary>The QRZ DX World Award card's key.</summary>
+    public const string DxWorldKey = "qrz-dx";
+
+    /// <summary>Detail filter: what the award still needs (not worked at all).</summary>
+    public const string ShowNeeded = "Still needed";
+
+    /// <summary>Detail filter: worked, not confirmed.</summary>
+    public const string ShowUnconfirmed = "Worked, not confirmed";
+
+    /// <summary>Detail filter: confirmed.</summary>
+    public const string ShowConfirmed = "Confirmed";
+
+    /// <summary>Detail filter: everything.</summary>
+    public const string ShowEverything = "Everything";
+
+    /// <summary>Most rows the details list shows at once.</summary>
+    public const int MaxDetailRows = 500;
+
     private readonly Func<LogIndex> _log;
     private readonly CountryFile _countries;
     private readonly HeardHistoryService _history;
@@ -237,6 +258,89 @@ public sealed partial class AwardsViewModel : ObservableObject
     /// <summary>DXCC, WAS, WAZ and VUCC cards, or the QRZ.com award cards.</summary>
     public ObservableCollection<AwardCardViewModel> Cards { get; } = [];
 
+    /// <summary>The key of the card whose details the right side shows.</summary>
+    [ObservableProperty]
+    public partial string SelectedCardKey { get; set; } = DxccKey;
+
+    partial void OnSelectedCardKeyChanged(string value)
+    {
+        foreach (var c in Cards) c.IsSelected = c.Key == value;
+        if (_filling) return;
+        _filling = true;
+        // A combo box drops its choice when its items change, and a binding does not pass on the same value twice, so
+        // the choice goes through empty to the first one: the combo box shows it rather than nothing.
+        var filters = FiltersFor(value).ToList();
+        if (!DetailFilters.SequenceEqual(filters)) DetailFilters = filters;
+        SelectedDetailFilter = null!;
+        SelectedDetailFilter = FirstWithRows(value, filters);
+        _filling = false;
+        FillNeeded();
+    }
+
+    /// <summary>Shows a card's details on the right (a click on the card).</summary>
+    [RelayCommand]
+    private void SelectCard(AwardCardViewModel? card)
+    {
+        if (card is not null) SelectedCardKey = card.Key;
+    }
+
+    /// <summary>The right side lists countries with when to look (DXCC, DX World), rather than an award's items.</summary>
+    public bool IsCountryDetail => SelectedCardKey is DxccKey or DxWorldKey;
+
+    /// <summary>The band choice is shown: DXCC only (DX World is any band).</summary>
+    public bool ShowScope => SelectedCardKey == DxccKey;
+
+    /// <summary>The line on where "when to look" comes from is shown: for lists of countries.</summary>
+    public bool ShowHistory => IsCountryDetail || SelectedCardKey == "qrz-mrc";
+
+    /// <summary>The title of the right side: "Countries still needed", "WAS", "Master of Radio Communications".</summary>
+    [ObservableProperty]
+    public partial string DetailTitle { get; set; } = Loc.T("Countries still needed");
+
+    /// <summary>What the details list can show for the selected award: still needed, worked not confirmed, confirmed, everything.</summary>
+    [ObservableProperty]
+    public partial IReadOnlyList<string> DetailFilters { get; set; } = [];
+
+    /// <summary>The chosen detail filter.</summary>
+    [ObservableProperty]
+    public partial string SelectedDetailFilter { get; set; } = ShowNeeded;
+
+    partial void OnSelectedDetailFilterChanged(string value)
+    {
+        if (_filling) return;
+        // The combo box clears its choice when its items change; keep a real one.
+        if (!DetailFilters.Contains(value))
+        {
+            SelectedDetailFilter = DetailFilters.Count > 0 ? DetailFilters[0] : ShowEverything;
+            return;
+        }
+        FillNeeded();
+    }
+
+    // The first choice that lists something (WAS with every state worked opens on the ones still waiting for a
+    // confirmation), or the first choice when none does.
+    private string FirstWithRows(string key, List<string> filters)
+    {
+        if (_summary is null || key is DxccKey or DxWorldKey) return filters[0];
+        var kinds = DetailRows(key).Select(r => r.Kind).ToHashSet();
+        return filters.FirstOrDefault(f => f switch
+        {
+            ShowNeeded => kinds.Contains(KindNeeded),
+            ShowUnconfirmed => kinds.Contains(KindUnconfirmed),
+            ShowConfirmed => kinds.Contains(KindConfirmed),
+            _ => kinds.Count > 0,
+        }) ?? filters[0];
+    }
+
+    private List<ItemRow> DetailRows(string key) => key == "qrz-mrc" && QrzSummary is not null ? MrcRows(QrzSummary) : ItemRows(key);
+
+    // Awards with a fixed list (states, zones, continents, countries) have things still needed; the others only list
+    // what the log has.
+    private static IEnumerable<string> FiltersFor(string key) =>
+        key is "was" or "waz" or "qrz-us" or "qrz-wca" or "qrz-mrc"
+            ? [ShowNeeded, ShowUnconfirmed, ShowConfirmed, ShowEverything]
+            : [ShowUnconfirmed, ShowConfirmed, ShowEverything];
+
     /// <summary>DXCC per band.</summary>
     public ObservableCollection<AwardBandRowViewModel> Bands { get; } = [];
 
@@ -292,11 +396,13 @@ public sealed partial class AwardsViewModel : ObservableObject
         else
         {
             QrzSummary = null;
-            Cards.Add(Card(s.Dxcc, Loc.T("Countries, any band"), "countries", listMissing: false));
-            Cards.Add(Card(s.Was, Loc.T("Worked All States: the 50 US states"), "states", listMissing: true));
-            Cards.Add(Card(s.Waz, Loc.T("Worked All Zones: the 40 CQ zones, from each call's prefix"), "zones", listMissing: true));
-            if (s.Vucc is { } v) Cards.Add(Card(v, Loc.T("Grid squares on 6 m"), "grids", listMissing: false));
+            Cards.Add(Keyed(DxccKey, Card(s.Dxcc, Loc.T("Countries, any band"), "countries", listMissing: false)));
+            Cards.Add(Keyed("was", Card(s.Was, Loc.T("Worked All States: the 50 US states"), "states", listMissing: true)));
+            Cards.Add(Keyed("waz", Card(s.Waz, Loc.T("Worked All Zones: the 40 CQ zones, from each call's prefix"), "zones", listMissing: true)));
+            if (s.Vucc is { } v) Cards.Add(Keyed("vucc", Card(v, Loc.T("Grid squares on 6 m"), "grids", listMissing: false)));
         }
+        if (Cards.All(c => c.Key != SelectedCardKey)) SelectedCardKey = Cards[0].Key;
+        foreach (var c in Cards) c.IsSelected = c.Key == SelectedCardKey;
 
         Bands.Clear();
         foreach (var b in s.DxccByBand)
@@ -328,13 +434,26 @@ public sealed partial class AwardsViewModel : ObservableObject
 
     partial void OnIncludeUnconfirmedChanged(bool value) => FillNeeded();
 
-    /// <summary>Fills the needed list for the scope, the countries heard most often first. UI thread.</summary>
+    /// <summary>
+    /// Fills the right side for the selected card: for DXCC and DX World the countries still needed for the scope, the
+    /// countries heard most often first; for the other awards that award's items. UI thread.
+    /// </summary>
     public void FillNeeded()
     {
+        OnPropertyChanged(nameof(IsCountryDetail));
+        OnPropertyChanged(nameof(ShowScope));
+        OnPropertyChanged(nameof(ShowHistory));
         HistoryText = HistoryLine();
         if (_summary is null) return;
-        var scope = SelectedScope == AnyBand ? null : SelectedScope.Replace(" ", string.Empty, StringComparison.Ordinal);
-        var p = scope is null ? _summary.Dxcc : _summary.DxccByBand.FirstOrDefault(b => b.Band == scope) ?? _summary.Dxcc;
+        if (!IsCountryDetail)
+        {
+            FillItems();
+            return;
+        }
+        var dxWorld = SelectedCardKey == DxWorldKey && QrzSummary is not null;
+        DetailTitle = dxWorld ? Loc.T("DX World Award: countries still needed") : Loc.T("Countries still needed");
+        var scope = dxWorld || SelectedScope == AnyBand ? null : SelectedScope.Replace(" ", string.Empty, StringComparison.Ordinal);
+        var p = dxWorld ? QrzSummary!.DxWorld : scope is null ? _summary.Dxcc : _summary.DxccByBand.FirstOrDefault(b => b.Band == scope) ?? _summary.Dxcc;
         var where = scope is null ? Loc.T("on any band") : Loc.F("on {0}", BandPlan.Display(scope));
         NeededText = (p.Missing.Count == 1 ? Loc.F("1 country not worked {0}", where) : Loc.F("{0} countries not worked {1}", p.Missing.Count, where))
             + (p.Unconfirmed.Count > 0 ? Loc.F(" · {0} worked, not confirmed", p.Unconfirmed.Count) : string.Empty);
@@ -353,6 +472,99 @@ public sealed partial class AwardsViewModel : ObservableObject
             .Select(r => r.Row);
         Needed.Clear();
         foreach (var r in rows) Needed.Add(r);
+    }
+
+    // One row of an award's items: its name, its status (and more), and a longer note on the right.
+    private sealed record ItemRow(string Name, string Detail, string When, bool Strong, int Kind);
+
+    private const int KindNeeded = 0, KindUnconfirmed = 1, KindConfirmed = 2;
+
+    /// <summary>Fills the right side with the selected award's items, filtered. UI thread.</summary>
+    private void FillItems()
+    {
+        var card = Cards.FirstOrDefault(c => c.Key == SelectedCardKey);
+        DetailTitle = card?.Title ?? string.Empty;
+        var rows = DetailRows(SelectedCardKey);
+        int needed = rows.Count(r => r.Kind == KindNeeded), unconfirmed = rows.Count(r => r.Kind == KindUnconfirmed), confirmed = rows.Count(r => r.Kind == KindConfirmed);
+        var shown = SelectedDetailFilter switch
+        {
+            ShowNeeded => rows.Where(r => r.Kind == KindNeeded),
+            ShowUnconfirmed => rows.Where(r => r.Kind == KindUnconfirmed),
+            ShowConfirmed => rows.Where(r => r.Kind == KindConfirmed),
+            // A Master of Radio Communications country confirmed on one band and waiting on another is listed once.
+            _ => SelectedCardKey == "qrz-mrc" ? rows.DistinctBy(r => r.Name) : rows,
+        };
+        var list = shown.ToList();
+        var counts = new List<string>();
+        if (DetailFilters.Contains(ShowNeeded)) counts.Add(Loc.F("{0} still needed", N(needed)));
+        counts.Add(Loc.F("{0} worked, not confirmed", N(unconfirmed)));
+        counts.Add(Loc.F("{0} confirmed", N(confirmed)));
+        NeededText = string.Join(" · ", counts)
+            + (list.Count > MaxDetailRows ? Loc.F(" · the first {0} are listed", MaxDetailRows) : string.Empty)
+            + (list.Count == 0 ? Loc.T(" · nothing to list here") : string.Empty);
+        Needed.Clear();
+        foreach (var r in list.Take(MaxDetailRows)) Needed.Add(new NeededCountryViewModel(r.Name, r.Detail, r.When, r.Strong));
+    }
+
+    private List<ItemRow> ItemRows(string key)
+    {
+        var s = _summary!;
+        var q = QrzSummary;
+        var (missing, unconfirmed, confirmed) = key switch
+        {
+            "was" => Lists(s.Was),
+            "waz" => Lists(s.Waz),
+            "vucc" when s.Vucc is { } v => Lists(v),
+            "qrz-grid" when q is not null => Lists(q.GridSquared),
+            "qrz-us" when q is not null => Lists(q.UnitedStates),
+            "qrz-county" when q is not null => ([], q.Counties.Unconfirmed, q.Counties.ConfirmedItems),
+            "qrz-wca" when q is not null => Lists(q.Continents),
+            "qrz-30" when q is not null => Lists(q.ThirtyYears),
+            "qrz-friend" when q is not null => Lists(q.Friendship),
+            "qrz-12" when q is not null => ([], q.TwelveDays.Unconfirmed, q.TwelveDays.ConfirmedItems),
+            "qrz-250" when q is not null && q.Usa250 is { } u => Lists(u),
+            _ => ([], [], []),
+        };
+        // The two QRZ-only awards wait on a QRZ Logbook confirmation, not on any confirmation.
+        var waiting = key is "qrz-30" or "qrz-friend" ? Loc.T("not confirmed on QRZ") : Loc.T("worked, not confirmed");
+        // Everything lists what is still needed first, then what waits for a confirmation, then what is done.
+        return missing.Select(i => new ItemRow(i.Name, Loc.T("not worked"), string.Empty, true, KindNeeded))
+            .Concat(unconfirmed.Select(i => new ItemRow(i.Name, waiting, string.Empty, true, KindUnconfirmed)))
+            .Concat(confirmed.Select(i => new ItemRow(i.Name, Loc.T("confirmed"), string.Empty, false, KindConfirmed)))
+            .ToList();
+    }
+
+    private static (IReadOnlyList<AwardItem> Missing, IReadOnlyList<AwardItem> Unconfirmed, IReadOnlyList<AwardItem> Confirmed) Lists(AwardProgress p) =>
+        (p.Total is null ? [] : p.Missing, p.Unconfirmed, p.ConfirmedItems);
+
+    // Master of Radio Communications: one row per country of the six continents. Not worked: with when to look. Worked:
+    // the bands it is confirmed and still unconfirmed on. A country with both is listed under each of those filters.
+    private List<ItemRow> MrcRows(QrzAwardSummary q)
+    {
+        var rows = new List<ItemRow>();
+        foreach (var region in q.MasterOfRadio)
+        {
+            var continent = NeighbourText.Continent(region.Continent);
+            // A continent already reached needs nothing more, so its unworked countries are not "still needed".
+            foreach (var e in region.Reached ? [] : region.NotWorked)
+            {
+                var when = _history.Describe(e.Key) ?? Loc.T("Not heard in your decodes yet.");
+                rows.Add(new ItemRow(e.Name, continent + " · " + Loc.T("not worked"), when, _history.Current?.For(e.Key) is not null, KindNeeded));
+            }
+            foreach (var g in region.Credits.GroupBy(c => c.EntityKey))
+            {
+                var name = g.First().EntityName;
+                var yes = g.Where(c => c.Confirmed).Select(c => BandPlan.Display(c.Band)).ToList();
+                var no = g.Where(c => !c.Confirmed).Select(c => BandPlan.Display(c.Band)).ToList();
+                var when = (yes.Count > 0 ? Loc.F("Confirmed on {0}", string.Join(", ", yes)) : string.Empty)
+                    + (yes.Count > 0 && no.Count > 0 ? " · " : string.Empty)
+                    + (no.Count > 0 ? Loc.F("Worked, not confirmed on {0}", string.Join(", ", no)) : string.Empty);
+                var credits = g.Count() == 1 ? Loc.T("1 credit") : Loc.F("{0} credits", g.Count());
+                if (no.Count > 0) rows.Add(new ItemRow(name, continent + " · " + credits, when, true, KindUnconfirmed));
+                if (yes.Count > 0) rows.Add(new ItemRow(name, continent + " · " + credits, when, false, KindConfirmed));
+            }
+        }
+        return rows;
     }
 
     // The session adds a just-logged contact to the index from its own thread; copy again if that happens mid-copy.
@@ -401,23 +613,29 @@ public sealed partial class AwardsViewModel : ObservableObject
 
     private static IEnumerable<AwardCardViewModel> QrzCards(QrzAwardSummary q)
     {
-        yield return Card(q.DxWorld, Loc.T("100 DXCC countries, any band. Deleted countries are not in the country file, so they are not counted."), "countries", listMissing: false);
-        yield return Card(q.GridSquared, Loc.T("100 grid squares (four characters), any band"), "grids", listMissing: false);
-        yield return Card(q.UnitedStates, Loc.T("The 50 US states; a contact with the District of Columbia counts as Maryland"), "states", listMissing: true);
-        yield return CountyCard(q.Counties);
-        yield return Card(q.Continents, Loc.T("A confirmed contact on each of the six continents"), "continents", listMissing: true);
-        yield return MrcCard(q);
-        yield return QrzCountCard(q.ThirtyYears, Loc.T("30 contacts confirmed in both stations' QRZ Logbooks. LoTW confirmations do not count for this one."));
-        yield return QrzCountCard(q.Friendship, Loc.T("25 contacts confirmed in both stations' QRZ Logbooks. LoTW confirmations do not count for this one."));
-        yield return TwelveDaysCard(q.TwelveDays);
+        yield return Keyed(DxWorldKey, Card(q.DxWorld, Loc.T("100 DXCC countries, any band. Deleted countries are not in the country file, so they are not counted."), "countries", listMissing: false));
+        yield return Keyed("qrz-grid", Card(q.GridSquared, Loc.T("100 grid squares (four characters), any band"), "grids", listMissing: false));
+        yield return Keyed("qrz-us", Card(q.UnitedStates, Loc.T("The 50 US states; a contact with the District of Columbia counts as Maryland"), "states", listMissing: true));
+        yield return Keyed("qrz-county", CountyCard(q.Counties));
+        yield return Keyed("qrz-wca", Card(q.Continents, Loc.T("A confirmed contact on each of the six continents"), "continents", listMissing: true));
+        yield return Keyed("qrz-mrc", MrcCard(q));
+        yield return Keyed("qrz-30", QrzCountCard(q.ThirtyYears, Loc.T("30 contacts confirmed in both stations' QRZ Logbooks. LoTW confirmations do not count for this one.")));
+        yield return Keyed("qrz-friend", QrzCountCard(q.Friendship, Loc.T("25 contacts confirmed in both stations' QRZ Logbooks. LoTW confirmations do not count for this one.")));
+        yield return Keyed("qrz-12", TwelveDaysCard(q.TwelveDays));
         if (q.Usa250 is { } u)
         {
-            yield return new AwardCardViewModel(u.Title,
+            yield return Keyed("qrz-250", new AwardCardViewModel(u.Title,
                 Loc.F("{0} stations in the US, Alaska, Hawaii, Puerto Rico, the US Virgin Islands, Guam or American Samoa, worked in {1}. Each station counts once per band.", u.Goal, QrzAwardBuilder.Usa250Year),
                 Loc.F("{0} worked · {1} confirmed", N(u.Worked), N(u.Confirmed)),
                 Loc.F("{0} confirmed for the award", u.Goal) + (u.Reached ? Loc.T(" · reached") : string.Empty),
-                Share(u.Confirmed, u.Goal), Share(u.Worked, u.Goal), string.Empty, string.Empty, string.Empty);
+                Share(u.Confirmed, u.Goal), Share(u.Worked, u.Goal), string.Empty, string.Empty, string.Empty));
         }
+    }
+
+    private static AwardCardViewModel Keyed(string key, AwardCardViewModel card)
+    {
+        card.Key = key;
+        return card;
     }
 
     private static AwardCardViewModel CountyCard(CountyProgress p)

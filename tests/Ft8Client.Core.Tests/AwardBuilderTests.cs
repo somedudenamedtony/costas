@@ -96,6 +96,7 @@ public class AwardBuilderTests
         s.Was.Confirmed.Should().Be(2);
         s.Was.Missing.Should().NotContain(i => i.Key == "AK" || i.Key == "HI" || i.Key == "CA" || i.Key == "MA");
         s.Was.Unconfirmed.Select(i => i.Name).Should().Equal("Alaska", "California");
+        s.Was.ConfirmedItems.Select(i => i.Key).Should().BeEquivalentTo("HI", "MA");
     }
 
     [Fact]
@@ -121,6 +122,8 @@ public class AwardBuilderTests
         s.Vucc!.Worked.Should().Be(2);
         s.Vucc.Confirmed.Should().Be(1);
         s.Vucc.Goal.Should().Be(100);
+        s.Vucc.ConfirmedItems.Select(i => i.Name).Should().Equal("FN42");
+        s.Vucc.Unconfirmed.Select(i => i.Name).Should().Equal("FN31");
     }
 
     [Fact]

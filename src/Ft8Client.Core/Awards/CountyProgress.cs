@@ -17,4 +17,10 @@ public sealed record CountyProgress(int Worked, int Confirmed, int Goal, int UsC
 {
     /// <summary>True when the basic award (100 counties) is confirmed.</summary>
     public bool Reached => Confirmed >= QrzAwardBuilder.CountyGoals[0];
+
+    /// <summary>Each county worked but not confirmed, in order.</summary>
+    public IReadOnlyList<AwardItem> Unconfirmed { get; init; } = [];
+
+    /// <summary>Each county confirmed, in order.</summary>
+    public IReadOnlyList<AwardItem> ConfirmedItems { get; init; } = [];
 }
