@@ -188,6 +188,98 @@ public class OperateCallNextTests
         commands.Calls.Should().Equal(["JA1AAA"], "Call on a repeat still calls at once");
     }
 
+    private static SessionSnapshot Pinned(ContactView? contact, IReadOnlyList<RankedStation> following, IReadOnlyList<string>? marked = null,
+                                          IReadOnlyList<WaitingCaller>? waiting = null, Mode mode = Mode.Ft8) =>
+        new()
+        {
+            Mode = mode, Contact = contact, Rank = new RankResult([], [], [], []) { Following = following }, CallWhenFree = marked ?? [],
+            Waiting = waiting ?? [], Followed = [.. following.Select(f => f.Station.Call)],
+        };
+
+    private static RankedStation Busy(string call) =>
+        new(new Station { Call = call, LastHeardUtc = Slot.AddSeconds(-15), State = StationState.InContact, LastSnr = -8 },
+            new NeedResult(NeedTag.NewCall, 4), new HearsYou(HearsYouKind.None), Chance.Good, false, new WatchReason(WatchReasonKind.InContact, "EA5HVK"));
+
+    [Fact]
+    public void QueueFollowed_InContact_QueuesAndQueuedTakesOff()
+    {
+        var (vm, commands) = Build(Pinned(Working("K1ABC"), [Cq("JA1AAA")]));
+        var row = vm.Following.Single();
+        row.ShowCall.Should().BeTrue("Call still switches at once");
+        row.ShowQueue.Should().BeTrue();
+        row.QueueText.Should().Be("Queue");
+        vm.QueueFollowedCommand.Execute(row);
+        commands.Next.Should().Equal(("JA1AAA", true));
+
+        vm.Apply(Pinned(Working("K1ABC"), [Cq("JA1AAA")], marked: ["JA1AAA"]), [], 0);
+        row = vm.Following.Single();
+        row.QueueText.Should().Be("Queued");
+        row.Queued.Should().BeTrue();
+        row.QueueTip.Should().Contain("take it off");
+        vm.QueueFollowedCommand.Execute(row);
+        commands.Next.Should().Equal(("JA1AAA", true), ("JA1AAA", false));
+        commands.Calls.Should().BeEmpty("the contact in progress is left alone");
+    }
+
+    [Fact]
+    public void Apply_PinnedNotInContact_NoQueue()
+    {
+        var (vm, commands) = Build(Pinned(null, [Cq("JA1AAA")], marked: ["JA1AAA"]));
+        var row = vm.Following.Single();
+        row.ShowQueue.Should().BeFalse();
+        row.Queued.Should().BeFalse();
+        vm.QueueFollowedCommand.Execute(row);
+        commands.Next.Should().BeEmpty("Queue does nothing while it is hidden");
+    }
+
+    [Fact]
+    public void Apply_PinnedStationInContact_NoQueueOnItsRow()
+    {
+        var (vm, _) = Build(Pinned(Working("JA1AAA"), [Cq("JA1AAA"), Cq("VK3XYZ")]));
+        vm.Following.Single(r => r.Call == "JA1AAA").ShowQueue.Should().BeFalse("the station being worked is not queued");
+        vm.Following.Single(r => r.Call == "VK3XYZ").ShowQueue.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Apply_PinnedBusyInContact_CallWhenFreeInsteadOfQueue()
+    {
+        var (vm, _) = Build(Pinned(Working("K1ABC"), [Busy("JA1AAA")]));
+        var row = vm.Following.Single();
+        row.ShowQueue.Should().BeFalse("a busy station has Call when free for the same thing");
+        row.CanMarkFree.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Apply_PinnedAfterFirstEsc_NoQueue()
+    {
+        var (vm, _) = Build(Pinned(Working("K1ABC", held: true), [Cq("JA1AAA")]));
+        vm.Following.Single().ShowQueue.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Apply_PinnedInKeyboardMode_NoQueue()
+    {
+        var (vm, _) = Build(Pinned(Working("K1ABC"), [Cq("JA1AAA")], mode: Mode.Psk31));
+        vm.Following.Single().ShowQueue.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Apply_PinnedCallerAnswerAfter_ReadsQueuedWithAnswerText()
+    {
+        var waiting = new WaitingCaller("JA1AAA", "PM95", -9, MessageKind.GridReply, null, SlotParity.Even, 1200, Slot, Slot, AnswerAfter: true);
+        var (vm, _) = Build(Pinned(Working("K1ABC"), [Cq("JA1AAA", StationState.CallingMe)], waiting: [waiting]));
+        var row = vm.Following.Single();
+        row.CallText.Should().Be("Answer");
+        row.QueueText.Should().Be("Queued");
+    }
+
+    [Fact]
+    public void Apply_PinnedCallerNotQueued_AnswerTip()
+    {
+        var (vm, _) = Build(Pinned(Working("K1ABC"), [Cq("JA1AAA", StationState.CallingMe)]));
+        vm.Following.Single().QueueTip.Should().StartWith("Answer JA1AAA when this contact is over");
+    }
+
     [Theory]
     [InlineData(false, "Queue")]
     [InlineData(true, "Queued")]
