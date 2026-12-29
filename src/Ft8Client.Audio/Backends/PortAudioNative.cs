@@ -13,9 +13,11 @@ namespace Ft8Client.Audio.Backends;
 
 /// <summary>
 /// The parts of PortAudio v19 (<c>portaudio.h</c>) the backend uses: blocking streams of 32-bit float samples. The
-/// library is the distribution's <c>libportaudio2</c> package.
+/// library is the distribution's <c>libportaudio2</c> package on Linux, and the copy Costas carries on macOS
+/// (<see cref="PortAudioLibrary"/>).
 /// </summary>
 [SupportedOSPlatform("linux")]
+[SupportedOSPlatform("macos")]
 internal static unsafe partial class PortAudioNative
 {
     public const string Library = "libportaudio.so.2";

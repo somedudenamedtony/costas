@@ -37,6 +37,8 @@ with open(log, "a") as f:
     if "auto_power_on" in conf:
         f.write("auto_power_on=%s\n" % conf["auto_power_on"])
 
+# opendelay: seconds before listening, as rigctld does while its driver opens the radio.
+time.sleep(float(conf.get("opendelay", "0")))
 srv = socket.socket()
 srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
 srv.bind(("127.0.0.1", port))

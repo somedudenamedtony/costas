@@ -244,8 +244,8 @@ them (the same options as [Settings › Who to call](settings.md#who-to-call)).
 The list never reshuffles under your mouse. If it needs to re-rank while you are pointing at it, a **List updated**
 pill appears; it applies when you click it or move the pointer away.
 
-The station you are in a contact with is tinted, with a bar down its left edge, the same in Repeats. That tint
-only ever marks the station you are working.
+The station you are in a contact with leaves Next in line (and Repeats) while the contact runs, since the contact card
+already shows it. If the contact ends without being logged, it comes back in its place.
 
 Selecting a row (click, or ++up++ / ++down++) outlines it. To see the station's details, click its **call** in the
 row or press ++i++: a details strip opens under the row (in Repeats too). It shows the station's name (from callsign lookups),

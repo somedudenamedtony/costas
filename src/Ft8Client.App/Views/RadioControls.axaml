@@ -106,9 +106,12 @@
     </Button>
     <Button x:Name="TuneButton" Content="{Binding TuneText}" Command="{Binding TuneCommand}" IsEnabled="{Binding CanTune}" MinWidth="70"
             ToolTip.Tip="{l:Tr 'Starts the radio\'s own antenna tuner. A radio without one gets a steady tone at your transmit offset for up to 10 seconds instead. Click again to stop.'}" />
-    <!-- The transmit offset and Auto-select stay together when the row wraps. -->
-    <StackPanel Orientation="Horizontal" Spacing="8">
-    <TextBlock Text="Tx" Classes="secondary" VerticalAlignment="Center" Margin="8,0,0,0" />
+    <!-- The transmit offset and Auto-select stay together when the row wraps. A thin upright line sets them apart from
+         the radio's own settings (owner request 2026-12-29); it fades when the pair wraps to the start of a line. -->
+    <StackPanel x:Name="TxGroup" Orientation="Horizontal" Spacing="8">
+    <Border x:Name="TxDivider" Width="1" Height="22" Margin="4,0" VerticalAlignment="Center" Opacity="0.45"
+            Background="{DynamicResource TextSecondaryBrush}" />
+    <TextBlock Text="Tx" Classes="secondary" VerticalAlignment="Center" />
     <Button x:Name="OffsetButton" AutomationProperties.Name="{l:Tr 'Transmit offset'}" VerticalAlignment="Center"
             ToolTip.Tip="{Binding TxOffsetText, StringFormat={l:Tr '{}{0}. Where in the passband you transmit: click to set it, or click the waterfall.'}}">
       <StackPanel Orientation="Horizontal" Spacing="6">

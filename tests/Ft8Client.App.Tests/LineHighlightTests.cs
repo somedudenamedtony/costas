@@ -38,7 +38,7 @@ public class LineHighlightTests
     }
 
     [Fact]
-    public void Apply_InContact_MarksOnlyThatStationInLineAndRepeats()
+    public void Apply_InContact_LeavesThatStationOutOfLineAndRepeats()
     {
         var s = new SessionSnapshot
         {
@@ -50,21 +50,114 @@ public class LineHighlightTests
 
         var operate = Build(s);
 
-        operate.Line.Where(r => r.IsInContact).Select(r => r.Call).Should().Equal("W9TJP");
-        operate.Repeats.Where(r => r.IsInContact).Select(r => r.Call).Should().Equal("W9TJP");
+        operate.Line.Select(r => r.Call).Should().Equal("WD8DFW");
+        operate.Line[0].Rank.Should().Be(1, "the rows are numbered without the station in contact");
+        operate.Repeats.Select(r => r.Call).Should().Equal("K5UZI");
+        operate.Repeats[0].Rank.Should().Be(1);
     }
 
     [Fact]
-    public void Apply_ContactOver_MarksNobody()
+    public void Apply_InContactDifferentCase_StillLeftOut()
     {
         var s = new SessionSnapshot
         {
             Mode = Mode.Ft8,
-            Contact = Calling("W9TJP", ContactOutcome.Logged),
-            Rank = new RankResult([Ranked("W9TJP", NeedTag.NewCall)], [], [], []),
+            Contact = Calling("w9tjp"),
+            Rank = new RankResult([Ranked("W9TJP", NeedTag.NewCall), Ranked("WD8DFW", NeedTag.NewCall)], [], [], []),
         };
 
-        Build(s).Line.Should().OnlyContain(r => !r.IsInContact);
+        Build(s).Line.Select(r => r.Call).Should().Equal("WD8DFW");
+    }
+
+    [Theory]
+    [InlineData(ContactOutcome.Logged)]
+    [InlineData(ContactOutcome.Abandoned)]
+    public void Apply_ContactOver_StationListed(ContactOutcome outcome)
+    {
+        var s = new SessionSnapshot
+        {
+            Mode = Mode.Ft8,
+            Contact = Calling("W9TJP", outcome),
+            Rank = new RankResult([Ranked("W9TJP", NeedTag.NewCall)], [], [Ranked("K5UZI", NeedTag.Worked)], []),
+        };
+
+        var operate = Build(s);
+
+        operate.Line.Select(r => r.Call).Should().Equal("W9TJP");
+        operate.Repeats.Select(r => r.Call).Should().Equal("K5UZI");
+    }
+
+    [Fact]
+    public void Apply_OnlyStationIsInContact_LineEmpty()
+    {
+        var s = new SessionSnapshot { Mode = Mode.Ft8, Contact = Calling("W9TJP"), Rank = new RankResult([Ranked("W9TJP", NeedTag.NewCall)], [], [], []) };
+
+        var operate = Build(s);
+
+        operate.Line.Should().BeEmpty();
+        operate.LineEmpty.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Apply_InContactPastRowLimit_MoreCountsWithoutIt()
+    {
+        var line = Enumerable.Range(0, OperateViewModel.MaxLine + 2).Select(i => Ranked($"K{i}AA", NeedTag.NewCall)).ToList();
+        var s = new SessionSnapshot { Mode = Mode.Ft8, Contact = Calling("K0AA"), Rank = new RankResult(line, [], [], []) };
+
+        var operate = Build(s);
+
+        operate.Line.Should().HaveCount(OperateViewModel.MaxLine);
+        operate.Line.Should().NotContain(r => r.Call == "K0AA");
+        operate.MoreText.Should().Be("and 1 more");
+    }
+
+    [Fact]
+    public void Apply_ContactStartsAndEndsWithPointerOverList_RowLeavesAndComesBackAtOnce()
+    {
+        var rank = new RankResult([Ranked("W9TJP", NeedTag.NewCall), Ranked("WD8DFW", NeedTag.NewCall)], [], [Ranked("K5UZI", NeedTag.Worked)], []);
+        var idle = new SessionSnapshot { Mode = Mode.Ft8, Rank = rank };
+        var operate = Build(idle);
+        operate.PointerEnteredLine();
+        operate.PointerEnteredRepeats();
+
+        operate.Apply(idle with { Contact = Calling("W9TJP") }, [], 0);
+        operate.Line.Select(r => r.Call).Should().Equal("WD8DFW");
+
+        operate.Apply(idle with { Contact = Calling("WD8DFW") }, [], 0);
+        operate.Line.Select(r => r.Call).Should().Equal("W9TJP");
+
+        operate.Apply(idle with { Contact = Calling("K5UZI") }, [], 0);
+        operate.Line.Select(r => r.Call).Should().Equal("W9TJP", "WD8DFW");
+        operate.Repeats.Should().BeEmpty();
+
+        operate.Apply(idle with { Contact = Calling("K5UZI", ContactOutcome.Abandoned) }, [], 0);
+        operate.Line.Select(r => r.Call).Should().Equal("W9TJP", "WD8DFW");
+        operate.Repeats.Select(r => r.Call).Should().Equal("K5UZI");
+        operate.ListUpdated.Should().BeFalse("nothing re-ranked; only the contact changed");
+    }
+
+    [Fact]
+    public void Apply_SelectedStationGoesIntoContact_SelectionAndDetailsClose()
+    {
+        var rank = new RankResult([Ranked("W9TJP", NeedTag.NewCall), Ranked("WD8DFW", NeedTag.NewCall)], [], [], []);
+        var idle = new SessionSnapshot { Mode = Mode.Ft8, Rank = rank };
+        var operate = Build(idle);
+        operate.RowClicked(operate.Line[0], showDetails: true);
+        operate.CompleteClick();
+        operate.Details!.Call.Should().Be("W9TJP");
+
+        operate.Apply(idle with { Contact = Calling("W9TJP") }, [], 0);
+
+        operate.Selected.Should().BeNull();
+        operate.Details.Should().BeNull();
+    }
+
+    [Fact]
+    public void WithoutContact_NoContact_ReturnsSameList()
+    {
+        IReadOnlyList<RankedStation> list = [Ranked("W9TJP", NeedTag.NewCall)];
+
+        OperateViewModel.WithoutContact(list, null).Should().BeSameAs(list);
     }
 
     [Fact]
@@ -79,7 +172,7 @@ public class LineHighlightTests
     }
 
     [Fact]
-    public void RowClicked_InContact_SelectionStaysApartFromContact()
+    public void RowClicked_InContact_SelectsAnotherStation()
     {
         var s = new SessionSnapshot
         {
@@ -89,11 +182,10 @@ public class LineHighlightTests
         };
         var operate = Build(s);
 
-        operate.RowClicked(operate.Line[1]);
+        operate.RowClicked(operate.Line[0]);
 
-        operate.Line[1].IsSelected.Should().BeTrue();
-        operate.Line[1].IsInContact.Should().BeFalse();
-        operate.Line[0].IsInContact.Should().BeTrue();
+        operate.Line.Select(r => r.Call).Should().Equal("WD8DFW");
+        operate.Line[0].IsSelected.Should().BeTrue();
     }
 
     [Fact]

@@ -11,10 +11,14 @@ namespace Ft8Client.Data.Secrets;
 /// <summary>Picks the credential store for this platform.</summary>
 public static class SecretStoreFactory
 {
-    /// <summary>Windows Credential Manager on Windows, Secret Service on Linux when available, else memory only.</summary>
+    /// <summary>
+    /// Windows Credential Manager on Windows, the login keychain on macOS, Secret Service on Linux when available, else
+    /// memory only.
+    /// </summary>
     public static ISecretStore Create()
     {
         if (OperatingSystem.IsWindows()) return new WindowsCredentialStore();
+        if (OperatingSystem.IsMacOS()) return new MacKeychainStore();
         if (OperatingSystem.IsLinux() && SecretToolStore.IsAvailable()) return new SecretToolStore();
         return new InMemorySecretStore();
     }
