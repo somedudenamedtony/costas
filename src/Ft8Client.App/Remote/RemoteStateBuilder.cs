@@ -320,13 +320,17 @@ public static class RemoteStateBuilder
         };
     }
 
-    private static RemoteContact Contact(ContactPanelViewModel c) => new(c.Caption, c.Call, c.Need, c.Subline, c.Sent, c.Received, c.Active, c.CanLogNow,
+    // Once Call when free is set from the busy card, the phone says so under the reason, where the desk shows it beside the buttons.
+    private static RemoteContact Contact(ContactPanelViewModel c) => new(c.Caption, c.Call, c.Need,
+        c.WhenFreeSet ? $"{c.Subline} {c.WhenFreeText}." : c.Subline, c.Sent, c.Received, c.Active, c.CanLogNow,
         [.. c.Steps.Select(x => new RemoteStep(x.Index, x.Mine, x.Who, x.Time, x.Message, x.Status, Look(x.Look), x.CanJump))])
     {
         Hound = c.HoundMode,
         HoundLine = c.HoundLine,
         HoundNote = c.HoundNote,
         CanRestartHound = c.CanRestartHoundCall,
+        BusyChoices = c.ShowBusyChoices,
+        WhenFreeSet = c.WhenFreeSet,
     };
 
     /// <summary>

@@ -9,14 +9,25 @@
   <Grid ColumnDefinitions="440,*" Margin="16,0,16,12">
     <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" Margin="0,0,12,0">
       <StackPanel Spacing="12">
-        <StackPanel Orientation="Horizontal" Spacing="8">
-          <TextBlock Text="{l:Tr 'Count'}" Classes="secondary" VerticalAlignment="Center" />
-          <ComboBox Classes="tr" ItemsSource="{Binding ModeChoices}" SelectedItem="{Binding SelectedMode}" MinWidth="120" AutomationProperties.Name="{l:Tr 'Mode'}"
-                    ToolTip.Tip="{l:Tr 'All digital counts FT8, FT4, PSK, RTTY and other data modes, as ARRL\'s DXCC Digital award does. All modes adds phone and CW.'}" />
-        </StackPanel>
+        <!-- Wraps to two lines when the column is too narrow for both choices. -->
+        <WrapPanel ItemSpacing="16" LineSpacing="6">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="{l:Tr 'Awards'}" Classes="secondary" VerticalAlignment="Center" />
+            <ComboBox Classes="tr" ItemsSource="{Binding ProgramChoices}" SelectedItem="{Binding SelectedProgram}" MinWidth="120" AutomationProperties.Name="{l:Tr 'Award program'}"
+                      ToolTip.Tip="{l:Tr 'ARRL and CQ: DXCC, WAS, WAZ and VUCC. QRZ.com: every QRZ operating award, counted from QRZ Logbook and LoTW confirmations.'}" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="{l:Tr 'Count'}" Classes="secondary" VerticalAlignment="Center" />
+            <ComboBox Classes="tr" ItemsSource="{Binding ModeChoices}" SelectedItem="{Binding SelectedMode}" MinWidth="120" AutomationProperties.Name="{l:Tr 'Mode'}"
+                      ToolTip.Tip="{l:Tr 'All digital counts FT8, FT4, PSK, RTTY and other data modes, as ARRL\'s DXCC Digital award does. All modes adds phone and CW.'}" />
+          </StackPanel>
+        </WrapPanel>
         <Border Classes="card" Padding="14,10" IsVisible="{Binding LogEmpty}">
           <TextBlock Classes="secondary" TextWrapping="Wrap"
                      Text="{l:Tr 'Your log is empty. Sync with QRZ or import an ADIF file on the Log view, and your award progress appears here.'}" />
+        </Border>
+        <Border Classes="card" Padding="14,10" IsVisible="{Binding IsQrz}">
+          <TextBlock Classes="secondary" TextWrapping="Wrap" Text="{Binding QrzNote}" />
         </Border>
         <ItemsControl ItemsSource="{Binding Cards}">
           <ItemsControl.ItemsPanel>
@@ -28,7 +39,8 @@
                 <StackPanel Spacing="4">
                   <DockPanel>
                     <TextBlock DockPanel.Dock="Right" Text="{Binding Headline}" Classes="num" VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding Title}" Classes="title" />
+                    <!-- Long QRZ award names wrap rather than run under the counts. -->
+                    <TextBlock Text="{Binding Title}" Classes="title" TextWrapping="Wrap" Margin="0,0,10,0" />
                   </DockPanel>
                   <TextBlock Text="{Binding About}" Classes="secondary" TextWrapping="Wrap" />
                   <!-- Worked shows faintly behind confirmed. -->
@@ -113,7 +125,7 @@
           </StackPanel>
         </Border>
 
-        <Border Classes="card" Padding="14,10">
+        <Border Classes="card" Padding="14,10" IsVisible="{Binding IsArrl}">
           <StackPanel Spacing="6">
             <TextBlock Text="{l:Tr 'DXCC by band'}" Classes="title" />
             <TextBlock Text="{Binding FiveBandText}" Classes="secondary" TextWrapping="Wrap" />

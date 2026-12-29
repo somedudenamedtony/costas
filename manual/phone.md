@@ -204,7 +204,9 @@ The phone's **Operate** tab is a set of tiles built for a small screen rather th
   send it next. With no contact it shows **Call CQ** or **Stop CQ**, and in FT8 and FT4 **Auto-call**, which calls
   down Next in line one station after another exactly as the desk's [Auto-call](operate.md#auto-call) does. While a run
   is on the button is filled and reads **Stop auto-call**, and it stays on the tile during each contact. In PSK and RTTY
-  **Stop CQ** shows only while the CQ is going out, as on the desk.
+  **Stop CQ** shows only while the CQ is going out, as on the desk. When a call stopped because the station picked
+  someone else, the tile also has **Call anyway** and **Call when free** (which pins it), as on the desk
+  ([Calling a busy station](contacts.md#calling-a-busy-station)).
 - **Calling you**: who is answering you, with **Answer** or **Answer next**, and **✕** to leave a caller unanswered
   (as on the desk: nothing is sent, and it comes back only if it calls again after 2 minutes quiet). It turns amber
   when someone is calling.
@@ -215,8 +217,8 @@ The phone's **Operate** tab is a set of tiles built for a small screen rather th
   row has **Call**, or **Call when free** while the station is busy (tap again to cancel) with **Call** beside it to call
   it straight away ([Calling a busy station](contacts.md#calling-a-busy-station)), and the filled pin that unpins it. The tile shows only while something is pinned.
 - **Next in line**: a compact table with each station's signal, why you need it, how many others are calling it, a pin,
-  and **Call**. During a contact **Call** reads **Queue** and queues the station for when your contact is over, as
-  at the desk ([Calling a station next](contacts.md#calling-a-station-next)); tap **Queued** to take it off. Tap the pin to move the station into Pinned; pinning never transmits. Tap **Best first** to sort by
+  and **Call**. During a contact a **Queue** button sits under **Call**: it queues the station for when your contact is
+  over, as at the desk ([Calling a station next](contacts.md#calling-a-station-next)); tap **Queued** to take it off. Tap the pin to move the station into Pinned; pinning never transmits. Tap **Best first** to sort by
   signal or by call instead; the phone remembers your choice.
 - **Logged this session**: the count and the last few calls. Tap it for the Log tab.
 

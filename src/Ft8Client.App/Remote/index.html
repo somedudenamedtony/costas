@@ -893,8 +893,11 @@ function contactButtons(s) {
     ? s.macros.map(m => [m.caption, m.next ? "next" : "", "macro", false, m.key])
         .concat(!idle && c.active ? (c.canLogNow ? [["Log now", "", "logNow", false]] : []).concat([["Abandon", "red", "abandon", false]]) : [])
     : idle || !c.active
+    // Stopped because the station was busy: call it anyway, or call it once it is free (which also pins it), as on the desk.
+    ? (c && c.busyChoices ? [["Call anyway", "", "callAnyway", false, 0, { call: c.call }]]
+        .concat(c.whenFreeSet ? [] : [["Call when free", "", "callWhenFreePin", false, 0, { call: c.call }]]) : [])
     // Stop CQ is its own command, so a tap that lands just after CQ ended cannot start it again.
-    ? [s.callingCq ? ["Stop CQ", "red", "cqStop", false] : ["Call CQ", "", "cq", cqOff]].concat(auto)
+      .concat([s.callingCq ? ["Stop CQ", "red", "cqStop", false] : ["Call CQ", "", "cq", cqOff]], auto)
     // A Hound still calling its Fox: another 2 minutes from now, before the calling limit runs out.
     : [["Resend", "", "resend", false]].concat(c.canRestartHound ? [["Keep calling", "", "houndRestart", false]] : [],
         c.canLogNow ? [["Log now", "", "logNow", false]] : [], auto, [["Abandon", "red", "abandon", false]]);

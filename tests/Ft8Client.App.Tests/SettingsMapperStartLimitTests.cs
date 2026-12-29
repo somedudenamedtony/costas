@@ -14,8 +14,8 @@ namespace Ft8Client.App.Tests;
 public class SettingsMapperStartLimitTests
 {
     [Fact]
-    public void ToConfig_DefaultSettings_ClickStartLimitThreeSeconds() =>
-        SettingsMapper.ToConfig(new AppSettings()).CommandStartLimit.Should().Be(TimeSpan.FromSeconds(3));
+    public void ToConfig_DefaultSettings_ClickStartLimitFiveSeconds() =>
+        SettingsMapper.ToConfig(new AppSettings()).CommandStartLimit.Should().Be(TimeSpan.FromSeconds(5));
 
     [Theory]
     [InlineData(0, 0)]

@@ -375,7 +375,8 @@ public class LateDecodeTests
     {
         var r = new Rig();
         r.Decoder.Script(CqSlot, TimeSpan.FromSeconds(3.4), "CQ N8WCR EN81");
-        await r.RunUntilAsync(MyFirstSlot.AddSeconds(4));
+        // Past the default 5 s click limit (0.5 s Tx start + 5 s).
+        await r.RunUntilAsync(MyFirstSlot.AddSeconds(5.6));
 
         r.Session.CallStation("N8WCR").Should().BeTrue();
         await r.RunUntilAsync(MySecondSlot.AddSeconds(1));
@@ -386,21 +387,58 @@ public class LateDecodeTests
         started.Should().BeCloseTo(MySecondSlot.AddSeconds(0.5), TimeSpan.FromMilliseconds(2));
     }
 
-    [Fact]
-    public async Task Call_ClickStartLimitRaised_ClickedAt4sStartsNowLeavingOutThePartAlreadyPast()
+    // Owner request 2026-12-29: by default a click goes out in this slot up to 5 s after the Tx start, the latest start
+    // that still decodes (ft8sim and jt9: 4.5 s missing decodes down to -15 dB, 5 s missing down to -5 dB, 6 s never).
+    [Theory]
+    [InlineData(4.0)]
+    [InlineData(5.4)] // 4.9 s after the 0.5 s Tx start: still inside the 5 s limit
+    public async Task Call_DefaultClickLimit_ClickedLateStartsNowLeavingOutThePartAlreadyPast(double clickAt)
     {
-        var r = new Rig(TimeSpan.FromSeconds(4.5));
+        var r = new Rig();
         r.Decoder.Script(CqSlot, TimeSpan.FromSeconds(3.4), "CQ N8WCR EN81");
-        await r.RunUntilAsync(MyFirstSlot.AddSeconds(4));
+        await r.RunUntilAsync(MyFirstSlot.AddSeconds(clickAt));
 
         r.Session.CallStation("N8WCR").Should().BeTrue();
         await r.RunUntilAsync(MyFirstSlot.AddSeconds(15));
 
         var (message, started) = r.Sent.Should().ContainSingle().Subject;
         message.Should().Be("N8WCR W7LIT DN40");
-        started.Should().BeCloseTo(MyFirstSlot.AddSeconds(4.2), TimeSpan.FromMilliseconds(2));
+        started.Should().BeCloseTo(MyFirstSlot.AddSeconds(clickAt + 0.2), TimeSpan.FromMilliseconds(2));
+        // It keeps its place in the slot: what was due before the audio starts is left out, the end is on time.
         var played = r.Output.Played.Single().Samples.Length / (double)r.Output.SampleRate;
-        played.Should().BeApproximately(12.64 - 3.7, 0.002);
+        played.Should().BeApproximately(12.64 - (clickAt + 0.2 - 0.5), 0.002);
+        r.Radio.PttLog.Last().On.Should().BeFalse();
+        r.Radio.PttLog.Last().TimeUtc.Should().BeCloseTo(MyFirstSlot.AddSeconds(0.5 + 12.64 + 0.1), TimeSpan.FromMilliseconds(3));
+    }
+
+    [Fact]
+    public async Task Call_ClickStartLimitLoweredTo4_5s_ClickedAt5_2sGoesOutInMyNextSlot()
+    {
+        var r = new Rig(TimeSpan.FromSeconds(4.5));
+        r.Decoder.Script(CqSlot, TimeSpan.FromSeconds(3.4), "CQ N8WCR EN81");
+        await r.RunUntilAsync(MyFirstSlot.AddSeconds(5.2));
+
+        r.Session.CallStation("N8WCR").Should().BeTrue();
+        await r.RunUntilAsync(MySecondSlot.AddSeconds(1));
+
+        r.Radio.PttLog.Should().NotContain(p => p.TimeUtc < MySecondSlot, "the click was past the operator's limit");
+        var (message, started) = r.Sent.Should().ContainSingle().Subject;
+        message.Should().Be("N8WCR W7LIT DN40");
+        started.Should().BeCloseTo(MySecondSlot.AddSeconds(0.5), TimeSpan.FromMilliseconds(2));
+    }
+
+    [Fact]
+    public async Task Cq_ClickedLateInMySlotWithDefaultLimit_StartsNow()
+    {
+        var r = new Rig(configure: c => c with { CqParity = SlotParity.Odd });
+        await r.RunUntilAsync(MyFirstSlot.AddSeconds(4.5));
+
+        r.Session.ToggleCq();
+        await r.RunUntilAsync(MyFirstSlot.AddSeconds(15));
+
+        var (message, started) = r.Sent.Should().ContainSingle().Subject;
+        message.Should().Be("CQ W7LIT DN40");
+        started.Should().BeCloseTo(MyFirstSlot.AddSeconds(4.7), TimeSpan.FromMilliseconds(2));
     }
 
     [Fact]
@@ -452,7 +490,7 @@ public class LateDecodeTests
     public async Task CallStationAsync_SwitchPastClickLimit_CutsOffOldMessageAndCallsInMyNextSlot()
     {
         var r = await CallingN8wcrWithK1abcAlsoOnAsync();
-        await r.RunUntilAsync(MyFirstSlot.AddSeconds(4));
+        await r.RunUntilAsync(MyFirstSlot.AddSeconds(5.6));
 
         (await r.Session.CallStationAsync("K1ABC")).Should().BeTrue();
         await r.RunUntilAsync(MySecondSlot.AddSeconds(1));
@@ -460,7 +498,7 @@ public class LateDecodeTests
         r.Tx.CurrentMessage.Should().Be("K1ABC W7LIT DN40");
         r.Sent.Select(s => s.Message).Should().Equal("N8WCR W7LIT DN40", "K1ABC W7LIT DN40");
         r.Sent[1].StartedUtc.Should().BeCloseTo(MySecondSlot.AddSeconds(0.5), TimeSpan.FromMilliseconds(2));
-        r.Radio.PttLog.Should().ContainSingle(p => !p.On && p.TimeUtc > MyFirstSlot && p.TimeUtc < MyFirstSlot.AddSeconds(4.1),
+        r.Radio.PttLog.Should().ContainSingle(p => !p.On && p.TimeUtc > MyFirstSlot && p.TimeUtc < MyFirstSlot.AddSeconds(5.7),
             "the message to N8WCR is cut off at the click");
         r.Radio.PttLog.Should().NotContain(p => p.On && p.TimeUtc > MyFirstSlot.AddSeconds(1) && p.TimeUtc < MySecondSlot);
     }
@@ -633,14 +671,152 @@ public class LateDecodeTests
     }
 
     [Fact]
+    public async Task BusyCard_StationAnsweredAnother_OffersCallAnywayAndCallWhenFree()
+    {
+        var r = new Rig();
+        await r.CallN8wcrAsync();
+        var calling = r.Session.Snapshot;
+        ContactPanelViewModel.From(calling.Contact!, calling, r.Clock.UtcNow, DistanceUnit.Miles, null).ShowBusyChoices.Should().BeFalse();
+        r.Decoder.Script(ReportSlot, TimeSpan.FromSeconds(0.5), TimeSpan.FromSeconds(0.3), "K1ABC N8WCR -10");
+
+        await r.RunUntilAsync(MySecondSlot.AddSeconds(5));
+
+        var snap = r.Session.Snapshot;
+        snap.Contact!.OtherCall.Should().Be("K1ABC");
+        var card = ContactPanelViewModel.From(snap.Contact, snap, r.Clock.UtcNow, DistanceUnit.Miles, null);
+        card.ShowBusyChoices.Should().BeTrue();
+        card.WhenFreeSet.Should().BeFalse();
+        card.WhenFreeText.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task BusyCard_StationAnsweredAnother_StaysForTwoMinutesThenGoes()
+    {
+        var r = new Rig();
+        await r.CallN8wcrAsync();
+        r.Decoder.Script(ReportSlot, TimeSpan.FromSeconds(0.5), TimeSpan.FromSeconds(0.3), "K1ABC N8WCR -10");
+        await r.RunUntilAsync(MySecondSlot.AddSeconds(5));
+        r.Session.Snapshot.Contact!.Outcome.Should().Be(ContactOutcome.AnsweredOther);
+
+        // Well past the one slot other ended contacts stay: the buttons are still there to click.
+        await r.RunUntilAsync(MySecondSlot.AddSeconds(5) + Session.BusyCardHold - TimeSpan.FromSeconds(30));
+        r.Session.Snapshot.Contact.Should().NotBeNull();
+        r.Session.Snapshot.Contact!.Outcome.Should().Be(ContactOutcome.AnsweredOther);
+
+        await r.RunUntilAsync(MySecondSlot.AddSeconds(5) + Session.BusyCardHold + TimeSpan.FromSeconds(31));
+        r.Session.Snapshot.Contact.Should().BeNull();
+        r.Sent.Should().ContainSingle("the card staying sends nothing");
+    }
+
+    [Fact]
+    public async Task CallAnyway_StationAnsweredAnother_CallsAgainAndItsRepliesToThePartnerDoNotStopIt()
+    {
+        // Owner request 2026-12-29: a manual override on the card that stopped.
+        var r = new Rig();
+        await r.CallN8wcrAsync();
+        r.Decoder.Script(ReportSlot, TimeSpan.FromSeconds(0.5), TimeSpan.FromSeconds(0.3), "K1ABC N8WCR -10");
+        await r.RunUntilAsync(MySecondSlot.AddSeconds(5));
+        r.Session.Snapshot.Contact!.Outcome.Should().Be(ContactOutcome.AnsweredOther);
+
+        r.Sent.Should().ContainSingle("nothing went in the slot the stop came in");
+
+        (await r.Session.CallAnywayAsync("N8WCR")).Should().BeTrue();
+        // It goes on working K1ABC in the next slot: that does not stop my call.
+        r.Decoder.Script(MySecondSlot.AddSeconds(15), TimeSpan.FromSeconds(0.5), TimeSpan.FromSeconds(0.3), "K1ABC N8WCR -10");
+        await r.RunUntilAsync(MySecondSlot.AddSeconds(32));
+
+        // The click may still start in this slot (the click late-start limit) and goes again in the next one either way.
+        r.Sent.Should().OnlyContain(x => x.Message == "N8WCR W7LIT DN40");
+        r.Sent.Count.Should().BeGreaterThanOrEqualTo(2);
+        r.Sent[^1].StartedUtc.Should().BeOnOrAfter(MySecondSlot.AddSeconds(30), "its report to K1ABC in between did not stop the call");
+        var snap = r.Session.Snapshot;
+        snap.Contact!.Outcome.Should().Be(ContactOutcome.InProgress);
+        ContactPanelViewModel.From(snap.Contact, snap, r.Clock.UtcNow, DistanceUnit.Miles, null).ShowBusyChoices.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task CallAnyway_BusySettingOff_CallsTheStationInAContact()
+    {
+        var r = new Rig(configure: c => c with { Contact = c.Contact with { CallBusyStations = false } });
+        r.Decoder.Script(CqSlot, TimeSpan.FromSeconds(0.5), "K1ABC N8WCR -10");
+        await r.RunUntilAsync(CqSlot.AddSeconds(14.5));
+        r.Session.CallStation("N8WCR").Should().BeTrue();
+        var snap = r.Session.Snapshot;
+        snap.Contact!.Outcome.Should().Be(ContactOutcome.AnsweredOther);
+        ContactPanelViewModel.From(snap.Contact, snap, r.Clock.UtcNow, DistanceUnit.Miles, null).ShowBusyChoices.Should().BeTrue();
+
+        (await r.Session.CallAnywayAsync("N8WCR")).Should().BeTrue();
+        await r.RunUntilAsync(MyFirstSlot.AddSeconds(2));
+
+        r.Sent.Should().ContainSingle().Which.Message.Should().Be("N8WCR W7LIT DN40");
+        r.Session.Snapshot.Contact!.Outcome.Should().Be(ContactOutcome.InProgress);
+    }
+
+    [Fact]
+    public async Task CallAnyway_StationNotHeard_ReturnsFalseAndSendsNothing()
+    {
+        var r = new Rig();
+        await r.RunUntilAsync(CqSlot.AddSeconds(14));
+
+        (await r.Session.CallAnywayAsync("N8WCR")).Should().BeFalse();
+        await r.RunUntilAsync(MyFirstSlot.AddSeconds(2));
+
+        r.Sent.Should().BeEmpty();
+        r.Radio.PttLog.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task CallWhenFreeAndPin_StationAnsweredAnother_PinsWaitsThenCallsOnceItSignsOff()
+    {
+        var r = new Rig();
+        await r.CallN8wcrAsync();
+        r.Decoder.Script(ReportSlot, TimeSpan.FromSeconds(0.5), TimeSpan.FromSeconds(0.3), "K1ABC N8WCR -10");
+        await r.RunUntilAsync(MySecondSlot.AddSeconds(5));
+
+        r.Session.CallWhenFreeAndPin("N8WCR").Should().BeTrue();
+
+        var snap = r.Session.Snapshot;
+        snap.Followed.Should().Contain("N8WCR");
+        snap.CallWhenFree.Should().Contain("N8WCR");
+        var card = ContactPanelViewModel.From(snap.Contact!, snap, r.Clock.UtcNow, DistanceUnit.Miles, null);
+        card.ShowBusyChoices.Should().BeTrue("Call anyway stays on offer");
+        card.WhenFreeSet.Should().BeTrue();
+        card.WhenFreeText.Should().Be("Calling N8WCR when it is free · Pinned");
+
+        // Nothing goes out while it is still working K1ABC.
+        r.Decoder.Script(MySecondSlot.AddSeconds(15), TimeSpan.FromSeconds(0.5), TimeSpan.FromSeconds(0.3), "K1ABC N8WCR RR73");
+        await r.RunUntilAsync(MySecondSlot.AddSeconds(14));
+        r.Sent.Should().ContainSingle();
+
+        // It signs off with K1ABC: called in my next slot.
+        await r.RunUntilAsync(MySecondSlot.AddSeconds(32));
+        r.Sent.Should().HaveCount(2);
+        r.Sent[1].Message.Should().Be("N8WCR W7LIT DN40");
+        r.Sent[1].StartedUtc.Should().BeOnOrAfter(MySecondSlot.AddSeconds(30));
+        r.Session.Snapshot.CallWhenFree.Should().NotContain("N8WCR", "the mark is one-shot");
+    }
+
+    [Fact]
+    public async Task CallWhenFreeAndPin_StationNotHeard_PinsNothing()
+    {
+        var r = new Rig();
+        await r.RunUntilAsync(CqSlot.AddSeconds(14));
+
+        r.Session.CallWhenFreeAndPin("N8WCR").Should().BeFalse();
+
+        r.Session.Snapshot.Followed.Should().BeEmpty();
+        r.Session.Snapshot.CallWhenFree.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Call_ClickedTooLateInMySlot_CardSaysWhenItWillSend()
     {
         var r = new Rig();
         r.Decoder.Script(CqSlot, TimeSpan.FromSeconds(0.5), "CQ N8WCR EN81");
-        await r.RunUntilAsync(MyFirstSlot.AddSeconds(4));
+        await r.RunUntilAsync(MyFirstSlot.AddSeconds(5.6));
 
         r.Session.CallStation("N8WCR").Should().BeTrue();
-        await r.RunUntilAsync(MyFirstSlot.AddSeconds(4.2));
+        await r.RunUntilAsync(MyFirstSlot.AddSeconds(5.8));
 
         var snap = r.Session.Snapshot;
         var card = ContactPanelViewModel.From(snap.Contact!, snap, r.Clock.UtcNow, DistanceUnit.Miles, null);

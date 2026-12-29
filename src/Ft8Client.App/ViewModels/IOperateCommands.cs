@@ -40,6 +40,22 @@ public interface IOperateCommands
     {
     }
 
+    /// <summary>
+    /// Call anyway, from a contact card that stopped because the station was busy: calls it again as a tail-ender,
+    /// whatever the busy-station setting says.
+    /// </summary>
+    void CallAnyway(string call) => Call(call);
+
+    /// <summary>
+    /// Call when free, from a contact card that stopped because the station was busy: pins the station and marks it to be
+    /// called once its contact is over.
+    /// </summary>
+    void CallWhenFreeAndPin(string call)
+    {
+        Follow(call, true);
+        CallWhenFree(call, true);
+    }
+
     /// <summary>Pins a station at the top of the call list, or unpins it. Transmits nothing.</summary>
     void Follow(string call, bool on)
     {

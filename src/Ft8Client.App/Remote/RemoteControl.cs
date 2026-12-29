@@ -240,6 +240,13 @@ public sealed class RemoteControl
                 return null;
             case "pin" when call.Length > 0 && cmd.On is { } pin:
                 return Pin(call, pin);
+            case "callAnyway" when call.Length > 0:
+                return await _target.CallAnywayAsync(call).ConfigureAwait(false) ? null : $"{call} is not in the station list.";
+            case "callWhenFreePin" when call.Length > 0:
+                // The busy card's Call when free, as on the desk: pin the station, then mark it.
+                var pinRefused = Pin(call, true);
+                _target.SetCallWhenFree(call, true);
+                return pinRefused;
             case "callWhenFree" when call.Length > 0 && cmd.On is { } free:
                 _target.SetCallWhenFree(call, free);
                 return null;
@@ -314,7 +321,7 @@ public sealed class RemoteControl
     // profile. Tune is not one: its carrier carries no callsign. Nor is pinning, or turning Auto-call or a Call when free
     // mark off: those never start a transmission.
     private static bool OperatesAs(RemoteCommand cmd) =>
-        cmd.Type is "cq" or "call" or "answer" or "answerAfter" or "resend" or "macro" or "jump" or "logNow" or "houndRestart" or "wsprStart" or "wsprHere"
+        cmd.Type is "cq" or "call" or "callAnyway" or "callWhenFreePin" or "answer" or "answerAfter" or "resend" or "macro" or "jump" or "logNow" or "houndRestart" or "wsprStart" or "wsprHere"
         || cmd.Type is "callWhenFree" or "callNext" or "autoCall" && cmd.On == true;
 
     // The pin on a call-list row, as on the desk. Unpinning a station that is not pinned is not an error: a second tap
@@ -384,7 +391,7 @@ public sealed class RemoteControl
     {
         "halt" or "abandon" or "cq" or "cqStop" or "switchProfile" or "resend" or "logNow" or "houndRestart" or "band" or "offsetAuto" or "goTo" => true,
         "wsprStart" or "wsprStop" or "wsprHere" => true,
-        "call" or "answer" or "answerAfter" or "dismiss" => call.Length > 0,
+        "call" or "answer" or "answerAfter" or "dismiss" or "callAnyway" or "callWhenFreePin" => call.Length > 0,
         "pin" or "callWhenFree" or "callNext" => call.Length > 0 && cmd.On is not null,
         "autoCall" => cmd.On is not null,
         "jump" => cmd.Step is not null,

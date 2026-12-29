@@ -58,6 +58,7 @@ public static class AdifMapper
             Comment = r["comment"],
             Confirmed = IsConfirmed(r),
             LotwConfirmed = r["lotw_qsl_rcvd"]?.ToUpperInvariant() is "Y" or "V",
+            QrzConfirmed = string.Equals(r["app_qrzlog_status"], "C", StringComparison.OrdinalIgnoreCase),
             LotwUploadState = r["lotw_qsl_sent"]?.ToUpperInvariant() is "Y" ? UploadState.Uploaded : UploadState.None,
             Source = source,
             EqslConfirmed = r["eqsl_qsl_rcvd"]?.ToUpperInvariant() is "Y" or "V",

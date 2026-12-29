@@ -18,5 +18,7 @@ namespace Ft8Client.Core.Logbook;
 /// <param name="Confirmed">True when any confirmation field says so.</param>
 /// <param name="DateUtc">Time on, UTC.</param>
 /// <param name="LotwConfirmed">True when LoTW confirms it (the confirmation DXCC and WAS credit).</param>
+/// <param name="QrzConfirmed">True when the QRZ Logbook confirms it (<c>APP_QRZLOG_STATUS</c> C): what QRZ's own awards credit.</param>
+/// <param name="County">US county as ADIF <c>CNTY</c> gives it ("MT,Gallatin"), if logged.</param>
 public sealed record LogContact(string Call, string Band, string ModeKey, string? Grid, string? EntityKey, string? Region, bool Confirmed, DateTime DateUtc,
-                                bool LotwConfirmed = false);
+                                bool LotwConfirmed = false, bool QrzConfirmed = false, string? County = null);

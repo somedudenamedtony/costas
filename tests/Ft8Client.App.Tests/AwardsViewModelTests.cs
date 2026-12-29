@@ -177,4 +177,143 @@ public sealed class AwardsViewModelTests : IDisposable
 
         vm.Cards[0].Headline.Should().Be(headline);
     }
+
+    private async Task<AwardsViewModel> Qrz(DateTime now, params LogContact[] contacts)
+    {
+        var history = History();
+        await history.Refresh();
+        var log = LogIndex.Build(contacts);
+        var vm = new AwardsViewModel(() => log, ReferenceData.LoadCountries(), history, () => now, a => a()) { SelectedMode = ModeGroups.AllModes };
+        vm.SelectedProgram = AwardsViewModel.QrzProgram;
+        return vm;
+    }
+
+    [Fact]
+    public async Task SelectedProgram_Qrz_ShowsEveryQrzAwardAndHidesDxccByBand()
+    {
+        var vm = await Qrz(Now, new LogContact("JA1AAA", "20m", "FT8", "PM95", "JA", null, true, Now, QrzConfirmed: true));
+
+        vm.IsQrz.Should().BeTrue();
+        vm.IsArrl.Should().BeFalse();
+        vm.Cards.Select(c => c.Title).Should().Equal("DX World Award", "Grid Squared Award", "United States Award", "United States Counties Award",
+            "World Continents Award", "Master of Radio Communications", "30 Years of QRZ", "World Radio Friendship Award", "12 Days of QRZ (2025)",
+            "250th Anniversary of the United States");
+        vm.Cards[0].Headline.Should().Be("1 worked · 1 confirmed");
+        vm.Cards[6].Headline.Should().Be("1 logged · 1 confirmed on QRZ");
+        vm.QrzNote.Should().StartWith("QRZ only credits contacts its own logbook confirms.");
+    }
+
+    [Fact]
+    public async Task SelectedProgram_BackToArrl_ShowsArrlCardsAgain()
+    {
+        var vm = await Qrz(Now, new LogContact("JA1AAA", "20m", "FT8", "PM95", "JA", null, true, Now));
+
+        vm.SelectedProgram = AwardsViewModel.ArrlProgram;
+
+        vm.IsArrl.Should().BeTrue();
+        vm.QrzSummary.Should().BeNull();
+        vm.Cards.Select(c => c.Title).Should().Equal("DXCC", "WAS", "WAZ", "VUCC");
+    }
+
+    [Fact]
+    public async Task SelectedProgram_QrzWithNoQrzConfirmations_SaysOnlyLotwCounts()
+    {
+        // Confirmed by eQSL or a card: no use on QRZ. LoTW counts.
+        var vm = await Qrz(Now, new LogContact("JA1AAA", "20m", "FT8", "PM95", "JA", null, true, Now),
+            new LogContact("VK2AA", "20m", "FT8", "QF56", "VK", null, true, Now, LotwConfirmed: true));
+
+        vm.QrzNote.Should().StartWith("Your log has no QRZ Logbook confirmations yet.");
+        vm.QrzNote.Should().Contain("paid QRZ subscription");
+        vm.Cards[0].Headline.Should().Be("2 worked · 1 confirmed");
+        vm.Cards[6].Headline.Should().Be("2 logged · 0 confirmed on QRZ");
+    }
+
+    [Fact]
+    public async Task SelectedProgram_Qrz_ModeFilterStillApplies()
+    {
+        var vm = await Qrz(Now, new LogContact("JA1AAA", "20m", "SSB", null, "JA", null, true, Now, QrzConfirmed: true));
+
+        vm.SelectedMode = ModeGroups.AllDigital;
+
+        vm.Cards[0].Headline.Should().Be("0 worked · 0 confirmed");
+    }
+
+    [Fact]
+    public async Task QrzCards_Counties_ExplainContactsWithNoCounty()
+    {
+        var vm = await Qrz(Now, new LogContact("K1ABC", "20m", "FT8", "FN42", "K", "MA", true, Now, QrzConfirmed: true, County: "MA,Middlesex"),
+            new LogContact("K2ABC", "20m", "FT8", "FN31", "K", "NY", false, Now), new LogContact("K3ABC", "20m", "FT8", "FN20", "K", "PA", false, Now));
+
+        var card = vm.Cards.Single(c => c.Title == "United States Counties Award");
+
+        card.Headline.Should().Be("1 worked · 1 confirmed");
+        card.Goal.Should().Be("100 confirmed for the award");
+        card.Missing.Should().StartWith("2 US contacts have no county in your log");
+    }
+
+    [Fact]
+    public async Task QrzCards_CountiesPastTheAward_NamesTheNextEndorsement()
+    {
+        var contacts = Enumerable.Range(0, 120).Select(i => new LogContact("K1ABC", "20m", "FT8", null, "K", null, true, Now, QrzConfirmed: true, County: "TX,C" + i)).ToArray();
+        var vm = await Qrz(Now, contacts);
+
+        var card = vm.Cards.Single(c => c.Title == "United States Counties Award");
+
+        card.Goal.Should().Be("Award reached · next endorsement at 250 counties");
+        card.HasMissing.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task QrzCards_MasterOfRadio_ListsEachContinentAndTheBonusContacts()
+    {
+        var vm = await Qrz(Now, new LogContact("JA1AAA", "20m", "FT8", null, "JA", null, true, Now, QrzConfirmed: true),
+            new LogContact("4U1UN", "20m", "FT8", null, "4U1U", null, false, Now));
+
+        var card = vm.Cards.Single(c => c.Title == "Master of Radio Communications");
+
+        card.Headline.Should().Be("0 of 6 continents reached");
+        card.Missing.Should().Contain("Asia 1 of 54").And.Contain("Africa 0 of 76");
+        card.Unconfirmed.Should().Be("Bonus contacts: UN HQ (4U1UN) worked, not confirmed · ITU HQ (4U1ITU) not worked");
+        card.MissingTip.Should().Contain("Asia: 1 credits worked, 1 confirmed, 54 needed");
+    }
+
+    [Fact]
+    public async Task QrzCards_TwelveDaysInSeason_ShowsTheRunningEdition()
+    {
+        var now = new DateTime(2026, 12, 29, 18, 0, 0, DateTimeKind.Utc);
+        var vm = await Qrz(now, new LogContact("JA1AAA", "20m", "FT8", null, "JA", null, true, now, QrzConfirmed: true));
+
+        var card = vm.Cards.Single(c => c.Title.StartsWith("12 Days", StringComparison.Ordinal));
+
+        card.Title.Should().Be("12 Days of QRZ (2026)");
+        card.About.Should().Be("A confirmed contact on 12 different UTC days between 1 Dec 2026 and 28 Feb 2027.");
+        card.Headline.Should().Be("1 day worked · 1 confirmed");
+    }
+
+    [Fact]
+    public async Task QrzCards_TwelveDaysOutOfSeason_SaysItHasEnded()
+    {
+        var vm = await Qrz(Now);
+
+        vm.Cards.Single(c => c.Title == "12 Days of QRZ (2025)").About.Should().EndWith("This season has ended; the next starts on 1 December.");
+    }
+
+    [Fact]
+    public async Task QrzCards_After2027_NoAnniversaryCard()
+    {
+        var vm = await Qrz(new DateTime(2028, 6, 1, 0, 0, 0, DateTimeKind.Utc));
+
+        vm.Cards.Should().NotContain(c => c.Title.StartsWith("250th", StringComparison.Ordinal));
+        vm.Cards.Should().HaveCount(9);
+    }
+
+    [Fact]
+    public async Task QrzCards_EmptyLog_EveryCardAtZeroWithTheEmptyLogNote()
+    {
+        var vm = await Qrz(Now);
+
+        vm.LogEmpty.Should().BeTrue();
+        vm.Cards.Should().OnlyContain(c => c.Confirmed == 0 && c.Worked == 0);
+        vm.QrzNote.Should().StartWith("Your log has no QRZ Logbook confirmations yet.");
+    }
 }

@@ -93,6 +93,9 @@ public class OperateCallNextLayoutTests
                 var header = list.GetVisualDescendants().OfType<Grid>().First(g => ResizableColumns.GetLayout(g) == "Calls" && ResizableColumns.GetIsHeader(g));
                 header.ColumnDefinitions[11].Width.Value.Should().Be(((Grid)pins[0].FindAncestorOfType<StackPanel>()!.Parent!).ColumnDefinitions[11].Width.Value).And.Be(106 + OperateView.QueueWidth);
 
+                // Last heard is the last column to go (owner decision): it still shows beside both buttons, a laptop included.
+                header.ColumnDefinitions[6].Width.Value.Should().BeGreaterThan(0, $"Last heard still shows at {width} px");
+
                 // Once the contact is over the Queue buttons go and the column is as before.
                 vm.Apply(new SessionSnapshot { Mode = Mode.Ft8, LastDecodedSlot = Slot, Rank = new RankResult([Cq("VK3XYZ")], [], [], []) }, [], 0);
                 for (var i = 0; i < 3; i++)

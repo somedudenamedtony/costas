@@ -259,7 +259,7 @@ public partial class OperateView : UserControl
     }
 
     /// <summary>How much wider the Call column is while Queue shows beside Call: the button's width and its gap.</summary>
-    internal const double QueueWidth = 82;
+    internal const double QueueWidth = 88;
 
     // During a contact Next in line and Repeats rows have Queue beside Call (owner request 2026-12-29): the Call column
     // widens for it, and on a narrow window the other columns give way as usual, so both buttons stay on screen.
@@ -272,10 +272,10 @@ public partial class OperateView : UserControl
     }
 
     // Next in line and Repeats on a narrow window: the columns that trim first, in order, and how far. While Queue shows,
-    // Chance trims on down to its word (Good, Fair, Long shot) and Where to 70 px, so Last heard still fits on a laptop
+    // Chance trims on down to its word (Good, Fair, Long shot) and Where to 56 px, so Last heard still fits on a laptop
     // beside both buttons.
     internal static (int Column, double Min)[] CallsShrink(bool queue) =>
-        queue ? [(9, 100), (2, 110), (9, 60), (2, 70)] : [(9, 100), (2, 110)];
+        queue ? [(9, 100), (2, 110), (9, 60), (2, 56)] : [(9, 100), (2, 110)];
 
     // Then these hide, in order: Last worked, Signal, Distance, the rank, and only as a last resort Last heard.
     internal static readonly int[] CallsDrop = [10, 8, 3, 0, 6];

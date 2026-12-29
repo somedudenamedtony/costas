@@ -10,15 +10,17 @@ Pick a station in **Next in line** and click **Call** (or double-click it, or se
 You can also double-click a CQ in [Raw decodes](raw-decodes.md).
 
 If you click **Call** after your slot has started, the call still goes out in that slot, leaving out the part of the
-message already past, up to 3 seconds late (FT4: never more than 3 seconds). Change this with **Late start for a click**
+message already past, up to 5 seconds late (FT4: never more than 3 seconds), which is as late as the other station can still
+decode it. Change this with **Late start for a click**
 in [Settings › Contacts](settings.md#contacts). Later than that, it waits for your next slot.
 
 ### Calling a station next
 
-During a contact (FT8 and FT4) the **Call** button on the other rows of Next in line and Repeats reads **Queue**
-(for a station calling you too). Click it to queue that station: your contact carries on untouched, and the queued
-station is called (or answered) as soon as the contact is over, in your very next slot. The button then reads
-**Queued**; click it again to take the station off the queue. Hover the button to see what it will do.
+During a contact (FT8 and FT4) the other rows of Next in line and Repeats get a **Queue** button beside **Call**.
+Click **Queue** to queue that station: your contact carries on untouched, and the queued station is called (or, if
+it is calling you, answered) as soon as the contact is over, in your very next slot. The button then reads
+**Queued**; click it again to take the station off the queue. Hover the button to see what it will do. The Call
+column widens while **Queue** shows; on a small window Chance and Where trim to make the room, so Last heard stays.
 
 - If the queued station is working someone else by the time your contact ends, it is called once it is free, as
   [Call when free](operate.md#call-when-free) does (a queued station that moves to Watching shows **Cancel** there).
@@ -30,14 +32,15 @@ station is called (or answered) as soon as the contact is over, in your very nex
 
 ### Switching to another station
 
-To leave a contact for another station, press ++esc++ (or click **Abandon**): once your transmission has stopped, the
-rows read **Call** again. Click **Call** on the new station and Costas switches at once: a contact already logged ends
-as logged, otherwise it is abandoned and nothing is logged. A message to the old station that is on the
-air is cut off, and the new station is called in this slot if there is still time, otherwise in your next slot.
+Clicking **Call** on another station during a contact (FT8 and FT4) ends the contact you are in first: it is abandoned
+as with **Abandon** and nothing is logged, unless it was already logged. A message to the old station that is on the
+air is cut off, and the new station is called in this slot if there is still time, otherwise in your next slot. To
+keep the contact and call the other station afterwards, use **Queue** instead (above).
 
 During a contact a double-click on a row does nothing, so a stray double-click cannot end your contact. To make a
-double-click switch stations at once, turn on **Double-click** in [Settings › Contacts](settings.md#contacts). It
-works in Next in line and Repeats. ++enter++ never switches. PSK and RTTY are unchanged: **Call** switches there.
+double-click switch stations as **Call** does, turn on **Double-click** in
+[Settings › Contacts](settings.md#contacts). It works in Next in line and Repeats. ++enter++ never switches.
+PSK and RTTY are unchanged.
 
 The top card becomes the contact panel, and the red **ON AIR** banner shows while you transmit:
 
@@ -83,10 +86,19 @@ When the other station does not answer, Costas tries again, and gives up after t
 what they missed.
 
 If the station you called answers someone else before it has replied to you (it sends its report or grid to another
-call), Costas stops calling it straight away. The panel shows *In another contact* for one slot with the reason under
-the callsign, for example *F5RXL answered K1ABC instead. Stopped calling.* If they come back to you within 5 minutes, they
-show in the Calling you bar with a **Resume** button, as below. A station that only signs off an earlier contact
-(RR73, 73) or calls CQ again does not end your call.
+call), Costas stops calling it straight away. The panel shows *In another contact* with the reason under the callsign,
+for example *F5RXL answered K1ABC instead. Stopped calling.*, and two buttons under it:
+
+- **Call anyway** calls it again in your next slot, while it works the other station. What it sends to that station
+  does not stop you; if it then picks someone else, Costas stops again. This works whatever the busy-station setting
+  below says.
+- **Call when free** [pins](operate.md#pinned) the station at the top of your list and calls it in your next slot once
+  its contact is over (it signs off or calls CQ), the same as [Call when free](operate.md#call-when-free) on a Watching
+  row. The button is then replaced by *Calling F5RXL when it is free · Pinned*.
+
+The panel stays up to 2 minutes so you have time to choose, unless you start another contact or call CQ first.
+If they come back to you within 5 minutes, they show in the Calling you bar with a **Resume** button, as below. A
+station that only signs off an earlier contact (RR73, 73) or calls CQ again does not end your call.
 
 ### Calling a busy station
 

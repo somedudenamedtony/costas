@@ -181,13 +181,15 @@ public sealed class ContactEngine
     /// once as <see cref="ContactOutcome.AnsweredOther"/> so the operator sees why, unless
     /// <see cref="ContactSettings.KeepCallingWhenBusy"/> is on, which calls it anyway, or the operator clicked Call
     /// (<paramref name="byOperator"/>) with <see cref="ContactSettings.CallBusyStations"/> on: then it is called anyway
-    /// (tail-ending), and replies it sends in that same contact do not end the call. With <paramref name="fox"/> the
+    /// (tail-ending), and replies it sends in that same contact do not end the call. <paramref name="anyway"/> is the
+    /// operator's Call anyway on a card that stopped because the station was busy: it tail-ends the same way whatever
+    /// <see cref="ContactSettings.CallBusyStations"/> says. With <paramref name="fox"/> the
     /// station runs Fox/Hound: it is called as a Hound (<see cref="ContactFlow.Hound"/>), and since a Fox is always working
     /// someone, <paramref name="busyWith"/> is ignored. A call Costas starts itself (<paramref name="byOperator"/> false,
     /// "call when free") does not count as operator input for the watchdog.
     /// </summary>
     public void CallStation(string call, string? grid, int snr, SlotParity dxParity, int dxOffsetHz, DateTime nowUtc, string? busyWith = null,
-                            bool fox = false, bool byOperator = true, ContactAttemptSource source = ContactAttemptSource.Manual)
+                            bool fox = false, bool byOperator = true, ContactAttemptSource source = ContactAttemptSource.Manual, bool anyway = false)
     {
         if (byOperator) OperatorActivity(nowUtc);
         call = Callsign.Normalize(call);
@@ -202,7 +204,7 @@ public sealed class ContactEngine
         RemoveWaiting(call);
         _dismissed.Remove(call);
         if (_stopped is { } s && Callsign.EqualsCall(s.Contact.DxCall, call)) ForgetStopped();
-        if (busyWith is not null && !fox && !_settings.KeepCallingWhenBusy && byOperator && _settings.CallBusyStations)
+        if (busyWith is not null && !fox && !_settings.KeepCallingWhenBusy && byOperator && (_settings.CallBusyStations || anyway))
         {
             // The operator chose to call it in the middle of its contact (issue #342): what it sends to that partner is
             // expected; a report or grid to anyone else still means it picked another caller.
@@ -1194,6 +1196,7 @@ public sealed class ContactEngine
             HoundReplyOffsetHz = c.Flow == ContactFlow.Hound && c.Phase > 0 ? c.TxOffset : null,
             SuperFox = c.Flow == ContactFlow.Hound && IsSuperFox?.Invoke(c.DxCall) == true,
             HoundCallEndsUtc = c is { Flow: ContactFlow.Hound, Phase: 0, StepStartedUtc: { } first } ? first + HoundCallLimit : null,
+            OtherCall = c.Outcome == ContactOutcome.AnsweredOther ? c.OtherCall : null,
         };
     }
 

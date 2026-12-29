@@ -33,6 +33,12 @@ public sealed record RemoteContact(string Caption, string Call, string Need, str
     /// <summary>True while a Hound is still calling its Fox, so the phone offers another 2 minutes.</summary>
     public bool CanRestartHound { get; init; }
 
+    /// <summary>True when the contact stopped because the station was busy: the phone offers Call anyway and Call when free.</summary>
+    public bool BusyChoices { get; init; }
+
+    /// <summary>True when that busy station is already marked to be called when free, so Call when free is not offered again.</summary>
+    public bool WhenFreeSet { get; init; }
+
     /// <summary>Where the two ends are, for the contact map; null when neither grid is known.</summary>
     public RemoteContactMap? Map { get; init; }
 }
