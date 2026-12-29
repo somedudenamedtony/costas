@@ -16,6 +16,20 @@ namespace Ft8Client.App.Views;
 /// </summary>
 public partial class RadioControls : UserControl
 {
+    /// <summary>How strongly the line between the two groups shows: the secondary text colour, softened.</summary>
+    internal const double ShownOpacity = 0.45;
+
     /// <summary>Creates the control.</summary>
-    public RadioControls() => InitializeComponent();
+    public RadioControls()
+    {
+        InitializeComponent();
+        Row.LayoutUpdated += (_, _) => UpdateDivider();
+    }
+
+    /// <summary>
+    /// The line between the radio's settings and the transmit offset only means something with Tune to its left. When the
+    /// row wraps and the offset starts a line, the line fades. Opacity, not visibility, so its width stays and the wrap
+    /// does not flip back and forth.
+    /// </summary>
+    internal void UpdateDivider() => TxDivider.Opacity = TxGroup.Bounds.X < 1 ? 0 : ShownOpacity;
 }
