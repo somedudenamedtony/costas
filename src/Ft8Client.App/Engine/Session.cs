@@ -838,7 +838,15 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
             var now = _clock.UtcNow;
             // An operator command (calling a station, CQ) may still start in the current slot well after its Tx start,
             // leaving out the part already past; anything automatic only within the late-start limit.
-            if (late && now > txStart + (command ? _config.CommandStartLimitFor(mode) : _config.LateStartLimit)) return;
+            var startLimit = command ? _config.CommandStartLimitFor(mode) : _config.LateStartLimit;
+            if (late && now > txStart + startLimit)
+            {
+                // Logged so a "why did my Call wait?" can be traced afterwards (owner report 2026-12-29).
+                if (command)
+                    Serilog.Log.Information("Click {LateSeconds:0.0} s after the {Mode} Tx start, past the {LimitSeconds:0.0} s late start: nothing goes out in this slot",
+                        (now - txStart).TotalSeconds, ModeInfo.Name(mode), startLimit.TotalSeconds);
+                return;
+            }
             // Already on the air with this slot's message. A message cut off to switch stations does not count: the
             // transmitter was halted, so nothing of it is still going out.
             if (_tx.AudioStarted(slot) && !(afterHalt && _tx.CurrentMessage is null)) return;

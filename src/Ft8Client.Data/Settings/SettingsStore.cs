@@ -163,7 +163,8 @@ public sealed class SettingsStore(string path)
     /// Brings older files up to <see cref="AppSettings.CurrentSchema"/>. Schema 0 (pre-release) had the profile's
     /// call and grid at the top level and no schema field. Schema 1 could hold band transmit levels walked down to
     /// silence by a misread ALC. Schema 2 had one LoTW account for every station profile, schema 3 one set of contest
-    /// exchanges, schema 4 the development builds switch under developer options.
+    /// exchanges, schema 4 the development builds switch under developer options, schema 5 the old 3 s default for the
+    /// late start of a click.
     /// </summary>
     public static void Migrate(JsonObject node)
     {
@@ -208,6 +209,22 @@ public sealed class SettingsStore(string path)
             MoveDevelopmentBuildsToUpdates(node);
             node["schema"] = 5;
         }
+        if (schema < 6)
+        {
+            RaiseOldClickStartDefault(node);
+            node["schema"] = 6;
+        }
+    }
+
+    // Schema 6: the late start for a click went from 3 s to 5 s (owner request 2026-12-29: a Call should go out in the
+    // current slot whenever the other station can still decode it). Every file saved before then holds 3000, the old
+    // default, whether or not the operator ever looked at it, so 3000 moves to the new default; any other value was the
+    // operator's own choice and stays.
+    private static void RaiseOldClickStartDefault(JsonObject node)
+    {
+        if (node["operating"] is not JsonObject operating) return;
+        if (operating["commandStartLimitMs"] is JsonValue v && v.TryGetValue<int>(out var ms) && ms == OperatingSettings.OldDefaultCommandStartLimitMs)
+            operating["commandStartLimitMs"] = OperatingSettings.DefaultCommandStartLimitMs;
     }
 
     // Schema 5: the development builds switch moved from the hidden developer options to Updates, where anyone can find it.

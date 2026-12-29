@@ -10,7 +10,8 @@ Pick a station in **Next in line** and click **Call** (or double-click it, or se
 You can also double-click a CQ in [Raw decodes](raw-decodes.md).
 
 If you click **Call** after your slot has started, the call still goes out in that slot, leaving out the part of the
-message already past, up to 3 seconds late (FT4: never more than 3 seconds). Change this with **Late start for a click**
+message already past, up to 5 seconds late (FT4: never more than 3 seconds), which is as late as the other station can still
+decode it. Change this with **Late start for a click**
 in [Settings › Contacts](settings.md#contacts). Later than that, it waits for your next slot.
 
 ### Switching to another station

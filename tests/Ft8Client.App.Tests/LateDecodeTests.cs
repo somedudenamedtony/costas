@@ -375,7 +375,8 @@ public class LateDecodeTests
     {
         var r = new Rig();
         r.Decoder.Script(CqSlot, TimeSpan.FromSeconds(3.4), "CQ N8WCR EN81");
-        await r.RunUntilAsync(MyFirstSlot.AddSeconds(4));
+        // Past the default 5 s click limit (0.5 s Tx start + 5 s).
+        await r.RunUntilAsync(MyFirstSlot.AddSeconds(5.6));
 
         r.Session.CallStation("N8WCR").Should().BeTrue();
         await r.RunUntilAsync(MySecondSlot.AddSeconds(1));
@@ -386,21 +387,58 @@ public class LateDecodeTests
         started.Should().BeCloseTo(MySecondSlot.AddSeconds(0.5), TimeSpan.FromMilliseconds(2));
     }
 
-    [Fact]
-    public async Task Call_ClickStartLimitRaised_ClickedAt4sStartsNowLeavingOutThePartAlreadyPast()
+    // Owner request 2026-12-29: by default a click goes out in this slot up to 5 s after the Tx start, the latest start
+    // that still decodes (ft8sim and jt9: 4.5 s missing decodes down to -15 dB, 5 s missing down to -5 dB, 6 s never).
+    [Theory]
+    [InlineData(4.0)]
+    [InlineData(5.4)] // 4.9 s after the 0.5 s Tx start: still inside the 5 s limit
+    public async Task Call_DefaultClickLimit_ClickedLateStartsNowLeavingOutThePartAlreadyPast(double clickAt)
     {
-        var r = new Rig(TimeSpan.FromSeconds(4.5));
+        var r = new Rig();
         r.Decoder.Script(CqSlot, TimeSpan.FromSeconds(3.4), "CQ N8WCR EN81");
-        await r.RunUntilAsync(MyFirstSlot.AddSeconds(4));
+        await r.RunUntilAsync(MyFirstSlot.AddSeconds(clickAt));
 
         r.Session.CallStation("N8WCR").Should().BeTrue();
         await r.RunUntilAsync(MyFirstSlot.AddSeconds(15));
 
         var (message, started) = r.Sent.Should().ContainSingle().Subject;
         message.Should().Be("N8WCR W7LIT DN40");
-        started.Should().BeCloseTo(MyFirstSlot.AddSeconds(4.2), TimeSpan.FromMilliseconds(2));
+        started.Should().BeCloseTo(MyFirstSlot.AddSeconds(clickAt + 0.2), TimeSpan.FromMilliseconds(2));
+        // It keeps its place in the slot: what was due before the audio starts is left out, the end is on time.
         var played = r.Output.Played.Single().Samples.Length / (double)r.Output.SampleRate;
-        played.Should().BeApproximately(12.64 - 3.7, 0.002);
+        played.Should().BeApproximately(12.64 - (clickAt + 0.2 - 0.5), 0.002);
+        r.Radio.PttLog.Last().On.Should().BeFalse();
+        r.Radio.PttLog.Last().TimeUtc.Should().BeCloseTo(MyFirstSlot.AddSeconds(0.5 + 12.64 + 0.1), TimeSpan.FromMilliseconds(3));
+    }
+
+    [Fact]
+    public async Task Call_ClickStartLimitLoweredTo4_5s_ClickedAt5_2sGoesOutInMyNextSlot()
+    {
+        var r = new Rig(TimeSpan.FromSeconds(4.5));
+        r.Decoder.Script(CqSlot, TimeSpan.FromSeconds(3.4), "CQ N8WCR EN81");
+        await r.RunUntilAsync(MyFirstSlot.AddSeconds(5.2));
+
+        r.Session.CallStation("N8WCR").Should().BeTrue();
+        await r.RunUntilAsync(MySecondSlot.AddSeconds(1));
+
+        r.Radio.PttLog.Should().NotContain(p => p.TimeUtc < MySecondSlot, "the click was past the operator's limit");
+        var (message, started) = r.Sent.Should().ContainSingle().Subject;
+        message.Should().Be("N8WCR W7LIT DN40");
+        started.Should().BeCloseTo(MySecondSlot.AddSeconds(0.5), TimeSpan.FromMilliseconds(2));
+    }
+
+    [Fact]
+    public async Task Cq_ClickedLateInMySlotWithDefaultLimit_StartsNow()
+    {
+        var r = new Rig(configure: c => c with { CqParity = SlotParity.Odd });
+        await r.RunUntilAsync(MyFirstSlot.AddSeconds(4.5));
+
+        r.Session.ToggleCq();
+        await r.RunUntilAsync(MyFirstSlot.AddSeconds(15));
+
+        var (message, started) = r.Sent.Should().ContainSingle().Subject;
+        message.Should().Be("CQ W7LIT DN40");
+        started.Should().BeCloseTo(MyFirstSlot.AddSeconds(4.7), TimeSpan.FromMilliseconds(2));
     }
 
     [Fact]
@@ -452,7 +490,7 @@ public class LateDecodeTests
     public async Task CallStationAsync_SwitchPastClickLimit_CutsOffOldMessageAndCallsInMyNextSlot()
     {
         var r = await CallingN8wcrWithK1abcAlsoOnAsync();
-        await r.RunUntilAsync(MyFirstSlot.AddSeconds(4));
+        await r.RunUntilAsync(MyFirstSlot.AddSeconds(5.6));
 
         (await r.Session.CallStationAsync("K1ABC")).Should().BeTrue();
         await r.RunUntilAsync(MySecondSlot.AddSeconds(1));
@@ -460,7 +498,7 @@ public class LateDecodeTests
         r.Tx.CurrentMessage.Should().Be("K1ABC W7LIT DN40");
         r.Sent.Select(s => s.Message).Should().Equal("N8WCR W7LIT DN40", "K1ABC W7LIT DN40");
         r.Sent[1].StartedUtc.Should().BeCloseTo(MySecondSlot.AddSeconds(0.5), TimeSpan.FromMilliseconds(2));
-        r.Radio.PttLog.Should().ContainSingle(p => !p.On && p.TimeUtc > MyFirstSlot && p.TimeUtc < MyFirstSlot.AddSeconds(4.1),
+        r.Radio.PttLog.Should().ContainSingle(p => !p.On && p.TimeUtc > MyFirstSlot && p.TimeUtc < MyFirstSlot.AddSeconds(5.7),
             "the message to N8WCR is cut off at the click");
         r.Radio.PttLog.Should().NotContain(p => p.On && p.TimeUtc > MyFirstSlot.AddSeconds(1) && p.TimeUtc < MySecondSlot);
     }
@@ -637,10 +675,10 @@ public class LateDecodeTests
     {
         var r = new Rig();
         r.Decoder.Script(CqSlot, TimeSpan.FromSeconds(0.5), "CQ N8WCR EN81");
-        await r.RunUntilAsync(MyFirstSlot.AddSeconds(4));
+        await r.RunUntilAsync(MyFirstSlot.AddSeconds(5.6));
 
         r.Session.CallStation("N8WCR").Should().BeTrue();
-        await r.RunUntilAsync(MyFirstSlot.AddSeconds(4.2));
+        await r.RunUntilAsync(MyFirstSlot.AddSeconds(5.8));
 
         var snap = r.Session.Snapshot;
         var card = ContactPanelViewModel.From(snap.Contact!, snap, r.Clock.UtcNow, DistanceUnit.Miles, null);

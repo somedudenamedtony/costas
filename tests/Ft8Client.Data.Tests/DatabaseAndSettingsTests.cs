@@ -250,6 +250,45 @@ public class DatabaseAndSettingsTests
         s.Developer.Enabled.Should().Be(developerMode);
     }
 
+    [Theory]
+    [InlineData(3000, 5000)] // the old default, saved by every earlier build: moves to the new default
+    [InlineData(2000, 2000)] // the operator's own choice stays
+    [InlineData(4000, 4000)]
+    [InlineData(0, 0)]
+    public void SettingsStore_SchemaFive_OldClickStartDefaultRaised(int storedMs, int expectedMs)
+    {
+        var path = Path.Combine(Directory.CreateTempSubdirectory("ft8set").FullName, "settings.json");
+        File.WriteAllText(path, $$"""{ "schema": 5, "operating": { "commandStartLimitMs": {{storedMs}}, "band": "40m" } }""");
+        var s = new SettingsStore(path).Load();
+        s.Schema.Should().Be(AppSettings.CurrentSchema);
+        s.Operating.CommandStartLimitMs.Should().Be(expectedMs);
+        s.Operating.Band.Should().Be("40m");
+    }
+
+    [Fact]
+    public void SettingsStore_SchemaFiveWithoutClickStart_GetsNewDefault()
+    {
+        var path = Path.Combine(Directory.CreateTempSubdirectory("ft8set").FullName, "settings.json");
+        File.WriteAllText(path, """{ "schema": 5 }""");
+        new SettingsStore(path).Load().Operating.CommandStartLimitMs.Should().Be(5000);
+    }
+
+    [Fact]
+    public void SettingsStore_SchemaSix_3000KeptAsTheOperatorsChoice()
+    {
+        var path = Path.Combine(Directory.CreateTempSubdirectory("ft8set").FullName, "settings.json");
+        File.WriteAllText(path, """{ "schema": 6, "operating": { "commandStartLimitMs": 3000 } }""");
+        new SettingsStore(path).Load().Operating.CommandStartLimitMs.Should().Be(3000, "set after the new default, so the operator chose it");
+    }
+
+    [Fact]
+    public void SettingsStore_SchemaFiveOperatingValueNotANumber_TreatedAsDamagedNotCrashed()
+    {
+        var path = Path.Combine(Directory.CreateTempSubdirectory("ft8set").FullName, "settings.json");
+        File.WriteAllText(path, """{ "schema": 5, "operating": { "commandStartLimitMs": "soon" } }""");
+        new SettingsStore(path).Load().Operating.CommandStartLimitMs.Should().Be(5000);
+    }
+
     [Fact]
     public void SettingsStore_Corrupt_ReturnsDefaultsAndKeepsCopy()
     {
