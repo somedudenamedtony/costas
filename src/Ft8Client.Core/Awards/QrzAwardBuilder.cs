@@ -7,7 +7,9 @@
 // see the GNU General Public License in LICENSE for details.
 
 using System.Globalization;
+using Ft8Client.Core.Bands;
 using Ft8Client.Core.Geo;
+using Ft8Client.Core.Localization;
 using Ft8Client.Core.Logbook;
 using Ft8Client.Core.Messages;
 using Ft8Client.Core.Neighbours;
@@ -83,9 +85,11 @@ public static class QrzAwardBuilder
         var counties = new Tally();
         var continents = new Tally();
         var credits = new Dictionary<string, Tally>(StringComparer.Ordinal);
+        var mrcCredits = new Dictionary<(string Key, string Band), MrcCredit>();
         var unHq = AwardItemStatus.NotWorked;
         var ituHq = AwardItemStatus.NotWorked;
         int thirtyWorked = 0, qrzConfirmed = 0, withoutCounty = 0;
+        var qsos = new Tally();
         var season = TwelveDaysSeason(nowUtc);
         var days = new Tally();
         var usa = new Tally();
@@ -99,15 +103,21 @@ public static class QrzAwardBuilder
             var confirmed = Counts(c);
             thirtyWorked++;
             if (c.QrzConfirmed) qrzConfirmed++;
+            // Newest first: the key sorts by time, latest at the top; the counter keeps contacts in the same second apart.
+            qsos.Add((DateTime.MaxValue.Ticks - c.DateUtc.Ticks).ToString("D19", CultureInfo.InvariantCulture) + "|" + thirtyWorked.ToString("D9", CultureInfo.InvariantCulture),
+                c.QrzConfirmed, Callsign.Normalize(c.Call) + " · " + BandPlan.Display(band) + " · " + Loc.Date(c.DateUtc, "d MMM yyyy"));
             if (Grid.Grid4(c.Grid) is { } g) grids.Add(g, confirmed);
-            if (c.DateUtc >= season.Start && c.DateUtc < season.End) days.Add(c.DateUtc.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), confirmed);
+            if (c.DateUtc >= season.Start && c.DateUtc < season.End)
+            {
+                days.Add(c.DateUtc.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), confirmed, Loc.Date(c.DateUtc, "ddd d MMM yyyy"));
+            }
             if (key is null) continue;
 
             entities.Add(key, confirmed);
             if (StateOf(key, c.Region) is { } st) states.Add(st, confirmed);
             if (CountyEntities.Contains(key))
             {
-                if (CountyKey(c.County) is { } county) counties.Add(county, confirmed);
+                if (CountyKey(c.County) is { } county) counties.Add(county, confirmed, CountyName(c.County!));
                 else withoutCounty++;
             }
             if (entity is not null && MrcGoals.ContainsKey(entity.Continent))
@@ -115,34 +125,54 @@ public static class QrzAwardBuilder
                 continents.Add(entity.Continent, confirmed);
                 if (!credits.TryGetValue(entity.Continent, out var t)) credits[entity.Continent] = t = new Tally();
                 t.Add(key + "|" + band, confirmed);
+                if (!mrcCredits.TryGetValue((key, band), out var was) || (confirmed && !was.Confirmed))
+                {
+                    mrcCredits[(key, band)] = new MrcCredit(key, entity.Name, band, confirmed);
+                }
             }
             if (key == UnHqKey) unHq = Raise(unHq, confirmed);
             if (key == ItuHqKey) ituHq = Raise(ituHq, confirmed);
-            if (c.DateUtc.Year == Usa250Year && Usa250Entities.Contains(key)) usa.Add(Callsign.Normalize(c.Call) + "|" + band, confirmed);
+            if (c.DateUtc.Year == Usa250Year && Usa250Entities.Contains(key)) usa.Add(Callsign.Normalize(c.Call) + "|" + band, confirmed, Callsign.Normalize(c.Call) + " · " + BandPlan.Display(band));
         }
 
         var entityItems = countries.Entities.Select(e => new AwardItem(e.Key, e.Name)).OrderBy(i => i.Name, StringComparer.Ordinal).ToList();
         var stateItems = UsStates.Names.Select(p => new AwardItem(p.Key, p.Value)).OrderBy(i => i.Name, StringComparer.Ordinal).ToList();
         var continentItems = Continents.Select(c => new AwardItem(c, NeighbourText.Continent(c))).ToList();
-        var mrc = Continents.Select(ct => credits.TryGetValue(ct, out var t)
-                ? new MrcRegion(ct, t.Worked.Count, t.Confirmed.Count, MrcGoals[ct])
-                : new MrcRegion(ct, 0, 0, MrcGoals[ct]))
+        var bandOrder = BandPlan.Bands.Select((b, i) => (b.Band, i)).ToDictionary(x => x.Band, x => x.i, StringComparer.Ordinal);
+        var workedEntities = new HashSet<string>(mrcCredits.Keys.Select(k => k.Key), StringComparer.Ordinal);
+        var mrc = Continents.Select(ct =>
+            {
+                var (worked, confirmedCredits) = credits.TryGetValue(ct, out var t) ? (t.Worked.Count, t.Confirmed.Count) : (0, 0);
+                return new MrcRegion(ct, worked, confirmedCredits, MrcGoals[ct])
+                {
+                    Credits = mrcCredits.Values.Where(m => countries.FindByKey(m.EntityKey)?.Continent == ct)
+                        .OrderBy(m => m.EntityName, StringComparer.Ordinal).ThenBy(m => bandOrder.GetValueOrDefault(m.Band, int.MaxValue)).ToList(),
+                    NotWorked = countries.Entities.Where(e => e.Continent == ct && !workedEntities.Contains(e.Key))
+                        .Select(e => new AwardItem(e.Key, e.Name)).OrderBy(i => i.Name, StringComparer.Ordinal).ToList(),
+                };
+            })
             .ToList();
         var countyGoal = CountyGoals.FirstOrDefault(n => n > counties.Confirmed.Count, CountyGoals[^1]);
         var twelve = new TwelveDaysProgress(season.Edition, season.Start, season.End, days.Worked.Count, days.Confirmed.Count,
-            nowUtc >= season.Start && nowUtc < season.End);
+            nowUtc >= season.Start && nowUtc < season.End)
+        {
+            Unconfirmed = days.UnconfirmedItems(), ConfirmedItems = days.ConfirmedItems(),
+        };
         // Kept through the following year so confirmations that arrive late still show; gone after that.
-        var usa250 = nowUtc.Year <= Usa250Year + 1 ? Count("250th Anniversary of the United States", usa.Worked.Count, usa.Confirmed.Count, Usa250Goal) : null;
+        var usa250 = nowUtc.Year <= Usa250Year + 1 ? Count("250th Anniversary of the United States", usa, Usa250Goal) : null;
 
         return new QrzAwardSummary(
             Progress("DX World Award", entities, HundredGoal, entityItems),
-            Count("Grid Squared Award", grids.Worked.Count, grids.Confirmed.Count, HundredGoal),
+            Count("Grid Squared Award", grids, HundredGoal),
             Progress("United States Award", states, UsStates.Names.Count, stateItems),
-            new CountyProgress(counties.Worked.Count, counties.Confirmed.Count, countyGoal, withoutCounty),
+            new CountyProgress(counties.Worked.Count, counties.Confirmed.Count, countyGoal, withoutCounty)
+            {
+                Unconfirmed = counties.UnconfirmedItems(), ConfirmedItems = counties.ConfirmedItems(),
+            },
             Progress("World Continents Award", continents, Continents.Count, continentItems),
             mrc, unHq, ituHq,
-            Count("30 Years of QRZ", thirtyWorked, qrzConfirmed, ThirtyYearsGoal),
-            Count("World Radio Friendship Award", thirtyWorked, qrzConfirmed, FriendshipGoal),
+            Count("30 Years of QRZ", qsos, ThirtyYearsGoal),
+            Count("World Radio Friendship Award", qsos, FriendshipGoal),
             twelve, usa250, qrzConfirmed);
     }
 
@@ -188,12 +218,23 @@ public static class QrzAwardBuilder
     private static AwardItemStatus Raise(AwardItemStatus s, bool confirmed) =>
         confirmed ? AwardItemStatus.Confirmed : s == AwardItemStatus.NotWorked ? AwardItemStatus.Worked : s;
 
-    private static AwardProgress Count(string title, int worked, int confirmed, int goal) => new(title, null, worked, confirmed, goal, null, [], []);
+    private static AwardProgress Count(string title, Tally t, int goal) =>
+        new(title, null, t.Worked.Count, t.Confirmed.Count, goal, null, [], t.UnconfirmedItems()) { ConfirmedItems = t.ConfirmedItems() };
+
+    // "MT, Gallatin": the county as logged, tidied for display.
+    private static string CountyName(string cnty)
+    {
+        var comma = cnty.IndexOf(',', StringComparison.Ordinal);
+        return cnty[..comma].Trim().ToUpperInvariant() + ", " + string.Join(' ', cnty[(comma + 1)..].Split(' ', StringSplitOptions.RemoveEmptyEntries));
+    }
 
     private static AwardProgress Progress(string title, Tally t, int goal, IReadOnlyList<AwardItem> all) =>
         new(title, null, all.Count(i => t.Worked.Contains(i.Key)), all.Count(i => t.Confirmed.Contains(i.Key)), goal, all.Count,
             all.Where(i => !t.Worked.Contains(i.Key)).ToList(),
-            all.Where(i => t.Worked.Contains(i.Key) && !t.Confirmed.Contains(i.Key)).ToList());
+            all.Where(i => t.Worked.Contains(i.Key) && !t.Confirmed.Contains(i.Key)).ToList())
+        {
+            ConfirmedItems = all.Where(i => t.Confirmed.Contains(i.Key)).ToList(),
+        };
 
     private sealed class Tally
     {
@@ -201,10 +242,22 @@ public static class QrzAwardBuilder
 
         public HashSet<string> Confirmed { get; } = new(StringComparer.Ordinal);
 
-        public void Add(string key, bool confirmed)
+        // The name shown for each key: the first spelling seen.
+        private readonly Dictionary<string, string> _names = new(StringComparer.Ordinal);
+
+        public void Add(string key, bool confirmed, string? name = null)
         {
             Worked.Add(key);
             if (confirmed) Confirmed.Add(key);
+            if (name is not null) _names.TryAdd(key, name);
         }
+
+        // Sorted by key, which orders grids, counties and stations alphabetically, days by date and contacts newest first.
+        public List<AwardItem> UnconfirmedItems() => Items(Worked.Where(k => !Confirmed.Contains(k)));
+
+        public List<AwardItem> ConfirmedItems() => Items(Confirmed);
+
+        private List<AwardItem> Items(IEnumerable<string> keys) =>
+            keys.Order(StringComparer.Ordinal).Select(k => new AwardItem(k, _names.GetValueOrDefault(k, k))).ToList();
     }
 }

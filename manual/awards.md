@@ -99,10 +99,36 @@ Each row gives the frequency, how long ago, the band, who spotted it and their c
 (and nothing else) when you click it; it is not shown for a spot on the band you are on, and it does nothing while you
 are transmitting. Spots never change Next in line, who is called or the radio's frequency on their own.
 
+## An award's details
+
+Click a card to see that award's details on the right; the card you picked has an accent border. When the view
+opens the first card (DXCC, or DX World for the QRZ.com awards) is picked.
+
+For **DXCC** and QRZ's **DX World Award** the right side lists the countries still needed, with when to look for each
+(below). For the other awards it lists the award's own items: states for WAS and United States, zones for WAZ,
+continents for World Continents, grid squares for VUCC and Grid Squared, counties, UTC days for 12 Days of QRZ, and
+contacts for 30 Years of QRZ, World Radio Friendship and the 250th Anniversary award. The **Show** menu picks what is
+listed:
+
+- **Still needed**: what you have not worked yet (only for awards with a fixed list: WAS, WAZ, United States, World
+  Continents and Master of Radio Communications).
+- **Worked, not confirmed**: what waits on a confirmation. For 30 Years of QRZ and World Radio Friendship this means
+  not confirmed in the QRZ Logbook.
+- **Confirmed**: what already counts.
+- **Everything**: all of these, still needed first.
+
+A card opens on the first of these that has something in it, so WAS with every state worked opens on the states
+still waiting for a confirmation.
+
+The line above the list counts each of these. For **Master of Radio Communications** each country is listed with its
+continent; a country you have not worked has when to look, and a worked one says which bands are confirmed and which
+still wait. A very long list (counties, contacts) shows its first 500 rows and says so.
+
 ## Countries still needed
 
-The right side lists every country you have not worked yet. Choose a band to see the countries you still need on that
-band, and tick **Include worked but not confirmed** to add the ones you are waiting on a confirmation for.
+With DXCC picked the right side lists every country you have not worked yet. Choose a band to see the countries you
+still need on that band, and tick **Include worked but not confirmed** to add the ones you are waiting on a
+confirmation for. With DX World picked the list is the countries QRZ still needs, on any band.
 
 ## When to look
 
