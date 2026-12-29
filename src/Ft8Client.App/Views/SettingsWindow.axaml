@@ -74,6 +74,10 @@
     <Style Selector="TextBlock.intro.service">
       <Setter Property="Margin" Value="0,0,0,14" />
     </Style>
+    <!-- The blue dot on a setting that is new in this version, until it has been looked at (NewSettings). -->
+    <Style Selector="Ellipse.newdot">
+      <Setter Property="Fill" Value="{DynamicResource NewDotBrush}" />
+    </Style>
     <Style Selector="TextBlock.navdetail">
       <Setter Property="FontSize" Value="12" />
       <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
@@ -330,11 +334,13 @@
                 <TextBlock Classes="help" Text="{l:Tr 'Adds what the radio reported during your last transmission of the contact, such as Pwr: 50W SWR: 1.2, to the end of the comment, so every logbook you send to shows it. A meter the radio does not report over CAT is left out.'}" TextWrapping="Wrap" />
               </StackPanel>
             </Grid>
-            <Grid Classes="field" ColumnDefinitions="210,*">
+            <Grid Classes="field" ColumnDefinitions="210,*" v:NewSetting.Id="call-busy-stations">
               <TextBlock Classes="label" Text="{l:Tr 'Station is busy'}" />
               <StackPanel Grid.Column="1" Spacing="4">
-                <CheckBox Content="{l:Tr 'Keep calling a station that is working someone else'}" IsChecked="{Binding KeepCallingWhenBusy}" />
-                <TextBlock Classes="help" Text="{l:Tr 'Off: when the station you call answers another caller, or is already in a contact when you click Call, Costas stops and says so. On: it keeps calling, as WSJT-X does, until the station answers you, the retry limit is reached, or you stop.'}" TextWrapping="Wrap" />
+                <CheckBox Content="{l:Tr 'Let me call a station that is in a contact or has gone quiet'}" IsChecked="{Binding CallBusyStations}" />
+                <TextBlock Classes="help" Text="{l:Tr 'On: Watching and Pinned rows have a Call button next to Call when free, and a Call on a station in a contact goes out straight away, so you can get your call in before it moves on. If it then picks someone else, Costas stops. Auto-call and Call when free are not affected.'}" TextWrapping="Wrap" />
+                <CheckBox Content="{l:Tr 'Keep calling a station that is working someone else'}" IsChecked="{Binding KeepCallingWhenBusy}" Margin="0,6,0,0" />
+                <TextBlock Classes="help" Text="{l:Tr 'Off: when the station you call answers another caller, Costas stops and says so. On: it keeps calling, as WSJT-X does, until the station answers you, the retry limit is reached, or you stop.'}" TextWrapping="Wrap" />
               </StackPanel>
             </Grid>
             <Grid Classes="field" ColumnDefinitions="210,*">
@@ -860,7 +866,7 @@
                     <TextBlock Classes="help" Text="{l:Tr 'costas-YYYY-MM-DD.db and settings-YYYY-MM-DD.json.'}" />
                   </StackPanel>
                 </Grid>
-                <Grid Classes="field" ColumnDefinitions="210,*" IsVisible="{Binding RestoreBackup.Available}">
+                <Grid Classes="field" ColumnDefinitions="210,*" IsVisible="{Binding RestoreBackup.Available}" v:NewSetting.Id="log-restore">
                   <TextBlock Classes="label" Text="{l:Tr 'Restore the log'}" />
                   <StackPanel Grid.Column="1" Spacing="6">
                     <StackPanel Orientation="Horizontal" Spacing="8">
@@ -1200,6 +1206,13 @@
               <StackPanel Grid.Column="1">
                 <ComboBox ItemsSource="{Binding ZoomChoices}" SelectedItem="{Binding Zoom}" MinWidth="120" AutomationProperties.Name="{l:Tr 'Zoom'}" />
                 <TextBlock Classes="help" Text="{l:Tr 'Makes text, buttons and lists bigger or smaller in every Costas window. Ctrl+Plus and Ctrl+Minus change it from any window, and Ctrl+0 goes back to 100 %. Zoomed in, the main window holds less, so the compact Operate layout may be used.'}" />
+              </StackPanel>
+            </Grid>
+            <Grid Classes="field" ColumnDefinitions="210,*" IsVisible="{Binding CanDrawWithCpu}" v:NewSetting.Id="draw-with-cpu">
+              <TextBlock Classes="label" Text="{l:Tr 'Drawing'}" />
+              <StackPanel Grid.Column="1">
+                <CheckBox Content="{l:Tr 'Draw with the CPU instead of the graphics card'}" IsChecked="{Binding DrawWithCpu}" />
+                <TextBlock Classes="help" Text="{l:Tr 'Try this if the screen freezes or flickers while Costas runs beside another busy program, such as an SDR panadapter, on built-in graphics. It takes effect when Costas next starts. If Costas freezes before you can get here, start it once with --draw-with-cpu.'}" />
               </StackPanel>
             </Grid>
           </StackPanel>

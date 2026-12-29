@@ -26,6 +26,11 @@ you can read a dot. Drag it with the mouse to turn it to any part of the world, 
 the poles; once you have turned it, it stays where you left it. Double-click it to come back to your station and
 start the spin again.
 
+To save work for the computer, the globe stops spinning when the window is minimized, or when nobody has moved the
+mouse or pressed a key in Costas for two minutes (for example while you work in your logger). Move the mouse over
+Costas and it spins again. On Linux with [drawing with the CPU](settings.md#appearance) turned on, it turns four times a second
+instead of twenty, in larger steps, at the same speed.
+
 The legend under the map says in words what each colour means. Labels that would overlap are dropped; hover to see
 them. Without a grid, the map falls back to the World view and asks you to set your grid.
 

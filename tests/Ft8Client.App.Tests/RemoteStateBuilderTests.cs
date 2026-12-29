@@ -356,6 +356,33 @@ public class RemoteStateBuilderTests
     }
 
     [Fact]
+    public void Build_PinnedBusyWithCallBusyStations_OffersCallBesideCallWhenFree()
+    {
+        var s = RemoteStateBuilder.Build(Pinning() with { CallBusyStations = true }, Now, Ctx, "you", null);
+
+        var busy = s.Pinned[1];
+        busy.Button.Should().Be("Call");
+        busy.CanMarkFree.Should().BeTrue();
+        s.Pinned[0].Button.Should().Be("Call");
+    }
+
+    [Fact]
+    public void Build_WatchingWithCallBusyStations_RowsCarryCall()
+    {
+        var s = RemoteStateBuilder.Build(Snap() with { CallBusyStations = true }, Now, Ctx, "you", null);
+
+        s.Watching.Should().ContainSingle().Which.Button.Should().Be("Call");
+    }
+
+    [Fact]
+    public void Build_WatchingWithoutCallBusyStations_RowsHaveNoCall()
+    {
+        var s = RemoteStateBuilder.Build(Snap() with { CallBusyStations = false }, Now, Ctx, "you", null);
+
+        s.Watching.Should().ContainSingle().Which.Button.Should().BeEmpty();
+    }
+
+    [Fact]
     public void Build_NothingPinned_NoPinnedRows()
     {
         RemoteStateBuilder.Build(Snap(), Now, Ctx, "you", null).Pinned.Should().BeEmpty();

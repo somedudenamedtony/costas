@@ -28,6 +28,8 @@
           <SolidColorBrush x:Key="RowDividerBrush" Color="#EBEBEB" />
           <SolidColorBrush x:Key="OnAirBrush" Color="#D11F1F" />
           <SolidColorBrush x:Key="NoRadioBrush" Color="#F5C518" />
+          <!-- The "new setting" dot: blue whatever the system accent colour. -->
+          <SolidColorBrush x:Key="NewDotBrush" Color="#1A73E8" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
           <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#202020" />
@@ -51,6 +53,7 @@
           <SolidColorBrush x:Key="RowDividerBrush" Color="#353535" />
           <SolidColorBrush x:Key="OnAirBrush" Color="#D11F1F" />
           <SolidColorBrush x:Key="NoRadioBrush" Color="#F5C518" />
+          <SolidColorBrush x:Key="NewDotBrush" Color="#4C9AFF" />
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
       <FontFamily x:Key="AppFont">Segoe UI Variable Text, Segoe UI, Inter, Open Sans, DejaVu Sans</FontFamily>

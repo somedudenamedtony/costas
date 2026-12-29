@@ -8,6 +8,13 @@ is on). Press **Save** to keep changes or **Cancel** to drop them.
 **Search settings**, at the top of the list, finds a setting by any word in its name or description: type *upload*
 to see every logbook upload option, or *clock* for the clock limit and correction. Click a result to go straight to
 it; a setting inside a closed logbook section opens it.
+
+**New settings** are marked with a blue dot after an update, so you can see what was added. The dot shows on the **☰**
+button and its **Settings** item, beside the page in the list, on a closed logbook section that holds one, and beside the
+setting itself (and in search results). Once you have opened the page (and the section) the dots that led you there go;
+the setting's own dot stays until you close Settings, and none of them come back after a restart. A new install starts
+with no dots: everything is new to you then. A new setting your station never shows (for example one only shown in
+developer mode) does not keep a dot on the menu.
 Radio, audio devices and the transmit test are not here: they are in **☰ › Station setup** (see
 [First-run setup](setup.md)).
 
@@ -191,7 +198,8 @@ exchange and the reports are fixed by FT8, so only the parts above can change.
 | **Double-click** | off | On: in FT8 and FT4, double-clicking another station in Next in line or Repeats during a contact ends the contact (as Abandon does; one already logged stays logged) and calls the new one. Off: during a contact a double-click does nothing. See [Switching to another station](contacts.md#switching-to-another-station) |
 | **Logging** | on | Log each contact automatically when it completes |
 | **Logging › Add the radio's power and SWR to the comment** | on | Adds what the radio reported during your last transmission of the contact to the end of the log comment, such as `FT8 Sent: -10 Rcvd: -12 Pwr: 50W SWR: 1.2`, so QRZ, Club Log, Wavelog and your logger all show it. A meter your radio does not report over CAT is left out, and nothing is added when the radio reported neither. A tune tone does not count |
-| **Station is busy** | off | On: keep calling a station that is working someone else, as WSJT-X does. A Call on a station already in a contact calls it anyway, and a station that answers another caller is called again until it answers you, **Give up after** is reached, or you stop. Off: Costas stops and the contact card says *In another contact* |
+| **Station is busy › Let me call a station that is in a contact or has gone quiet** | on | Watching and Pinned rows get a **Call** button beside **Call when free**, and a Call on a station that is in a contact with someone else goes out straight away (tail-ending), so your call is in before it moves on. What it sends to the station it is working does not stop you; if it then picks someone else, Costas stops and says so. Auto-call and Call when free never call a busy station. Off: busy and quiet stations only offer **Call when free**, and a Call on a station in a contact sends nothing and the contact card says *In another contact* |
+| **Station is busy › Keep calling a station that is working someone else** | off | On: keep calling, as WSJT-X does, when the station you call answers another caller, until it answers you, **Give up after** is reached, or you stop. A Call on a station already in a contact also calls it. Off: Costas stops and the contact card says *In another contact* |
 | **Calling you › Chime** | off | A chime on the computer's default speakers when a new station calls you. Never on the radio's audio device. A desktop notification for a new caller is set in [Notifications](#notifications) |
 
 ## PSK and RTTY
@@ -636,6 +644,13 @@ See [Operating from a phone](phone.md).
   (never past the edge of the screen). The main window keeps the size you gave it, so zoomed in it holds less and may
   switch to the [compact Operate layout](operate.md#big-and-small-windows). Menus, drop-down lists and tooltips stay
   at their normal size. Windows' own display scaling (Settings › Display › Scale) still applies on top.
+- **Drawing** (Linux only): **Draw with the CPU instead of the graphics card**. Off by default. Try it if the screen
+  freezes or flickers while Costas runs beside another busy program, such as an SDR panadapter, on a computer with
+  built-in graphics. It takes effect the next time Costas starts. If Costas freezes before you can reach Settings,
+  start it once from a terminal with `--draw-with-cpu` (for example `costas --draw-with-cpu`, or
+  `./CostasApp.AppImage --draw-with-cpu`). After a run that did not close properly (a reset, a power cut, a frozen
+  screen), Costas offers to turn this on with a bar at the top of the window. While it is on, the globe on the map
+  turns in fewer, larger steps, at the same speed.
 - **Language**: **Same as this computer** (the default) follows the language Windows or Linux is set to, falling back
   to English when Costas has no translation for it. You can also pick **English**, **Deutsch** (German),
   **Nederlands** (Dutch) or **Español** (Spanish). Costas switches language the next time it starts. The German,

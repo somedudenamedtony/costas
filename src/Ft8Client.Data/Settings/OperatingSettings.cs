@@ -74,6 +74,12 @@ public sealed class OperatingSettings
     /// <summary>Keep calling a station that is working someone else, as WSJT-X does, instead of stopping. Off by default.</summary>
     public bool KeepCallingWhenBusy { get; set; }
 
+    /// <summary>
+    /// Show Call on stations that are in a contact or have gone quiet, and let a Call on a busy station go out
+    /// (issue #342). On by default.
+    /// </summary>
+    public bool CallBusyStations { get; set; } = true;
+
     /// <summary><c>auto</c>, or a fixed offset in hertz.</summary>
     public string TxOffset { get; set; } = "auto";
 

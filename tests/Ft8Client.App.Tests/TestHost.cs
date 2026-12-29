@@ -17,11 +17,14 @@ namespace Ft8Client.App.Tests;
 /// </summary>
 internal static class TestHost
 {
-    /// <summary>Command line for <see cref="AppHost.StartAsync"/> with <paramref name="home"/> as the data folder.</summary>
-    public static CommandLine Args(string home, ISecretStore? secrets = null) => new()
+    /// <summary>
+    /// Command line for <see cref="AppHost.StartAsync"/> with <paramref name="home"/> as the data folder, replaying
+    /// <paramref name="simulate"/> (the FT8 samples when null).
+    /// </summary>
+    public static CommandLine Args(string home, ISecretStore? secrets = null, string? simulate = null) => new()
     {
         Home = home,
-        SimulateFolder = Path.Combine(TestPaths.Samples, "ft8"),
+        SimulateFolder = simulate ?? Path.Combine(TestPaths.Samples, "ft8"),
         Secrets = secrets ?? new InMemorySecretStore(),
         WsjtxRoots = (Path.Combine(home, "wsjtx-settings"), Path.Combine(home, "wsjtx-data")),
     };

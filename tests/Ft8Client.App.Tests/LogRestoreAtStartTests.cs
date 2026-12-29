@@ -43,7 +43,8 @@ public class LogRestoreAtStartTests
         var copy = Path.Combine(dir, "copy.db");
         MakeLog(copy, 2);
         new LogRestore(Path.Combine(dir, "costas.db")).Stage(copy, new DateTime(2026, 12, 22, 9, 30, 0, DateTimeKind.Utc)).Ok.Should().BeTrue();
-        SqliteConnection.ClearAllPools();
+        SqliteDatabase.ReleasePool(Path.Combine(dir, "costas.db"));
+        SqliteDatabase.ReleasePool(copy);
 
         SqliteDatabase? database = null;
         try

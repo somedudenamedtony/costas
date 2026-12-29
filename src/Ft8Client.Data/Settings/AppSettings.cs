@@ -107,6 +107,12 @@ public sealed class AppSettings
     /// <summary>True once the first-run setup has been finished or skipped.</summary>
     public bool SetupComplete { get; set; }
 
+    /// <summary>
+    /// The new settings the operator has already looked at, by the names Settings marks them with (the blue "new"
+    /// dot). Null in a file from before the dots existed; Costas fills it in at start-up.
+    /// </summary>
+    public List<string>? SeenNewSettings { get; set; }
+
     /// <summary>The active profile, created if missing.</summary>
     public StationProfile Profile
     {

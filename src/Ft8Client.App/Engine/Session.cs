@@ -1954,6 +1954,7 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
                 CallWhenFree = _callWhenFree.ToList(),
                 Followed = _followed.Calls.ToList(),
                 FollowedQuiet = _followed.Calls.Where(_tracker.KeptPastRemoval).ToList(),
+                CallBusyStations = _config.Contact.CallBusyStations,
                 AutoCall = _autoCall,
                 TxMeters = _txMeters,
                 TxMetersLive = _txMetersLive,

@@ -83,6 +83,7 @@ public static class SettingsMapper
                 ContestExchange = s.Profile.ContestExchanges.GetValueOrDefault(s.Operating.Contest) ?? string.Empty,
                 AnswerAllInTurn = s.Operating.AnswerAllInTurn,
                 KeepCallingWhenBusy = s.Operating.KeepCallingWhenBusy,
+                CallBusyStations = s.Operating.CallBusyStations,
             },
             ContestSinceUtc = s.Operating.ContestSinceUtc ?? DateTime.MinValue,
             CqParity = s.Operating.CqParity == "odd" ? SlotParity.Odd : SlotParity.Even,

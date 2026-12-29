@@ -36,4 +36,10 @@ public sealed class AppearanceOptions
     /// and Ctrl+0 change it too).
     /// </summary>
     public int Zoom { get; set; } = 100;
+
+    /// <summary>
+    /// Linux only: draw the windows with the CPU instead of the graphics card (issue #311). For a computer whose
+    /// built-in graphics struggle with Costas beside another busy program. Read once at start.
+    /// </summary>
+    public bool DrawWithCpu { get; set; }
 }

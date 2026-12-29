@@ -44,7 +44,7 @@ window.MOCK = {
  summary:{title:"20m right now",stationsHeard:"64",countries:"21",callingCq:"18",youNeed:"3",caption:"Busy band, mostly Asia and Oceania."},
  showRepeats:true,
  repeats:[st("K7ABC","Utah, USA","","Calling CQ","-3","Good","","15 s ago","2026-12-01 · 20 m")],
- watching:[{call:"3Y0K",where:"Bouvet",need:"New country",reason:"In a contact with LU1XX"}],
+ watching:[{call:"3Y0K",where:"Bouvet",need:"New country",reason:"In a contact with LU1XX",callWhenFree:false,button:"Call"}],
  signal:{title:"Hearing you",headline:"38 stations heard you in the last 15 minutes",source:"PSK Reporter",farthest:"VK2DX · 13,210 km",best:"+4 dB",neighbours:"Neighbours within 300 km average 31.",heard:38,
    reports:[{call:"VK2DX",where:"Australia",db:"-17",age:"2 min ago"},{call:"G4ABC",where:"England",db:"-12",age:"4 min ago"}],
    history:[12,18,22,30,26,34,38,35,40,31,28,38].map((n,i)=>({startUtc:new Date(Date.now()-(11-i)*300000).toISOString(),stations:n,isCurrent:i===11}))},

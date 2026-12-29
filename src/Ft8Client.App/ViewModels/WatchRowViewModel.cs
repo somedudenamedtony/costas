@@ -13,7 +13,14 @@ using Ft8Client.App.Localization;
 namespace Ft8Client.App.ViewModels;
 
 /// <summary>One row of Watching.</summary>
-public sealed class WatchRowViewModel(RankedStation r, DateTime nowUtc, DistanceUnit units, bool callWhenFree = false, string? band = null)
+/// <param name="r">The ranked station.</param>
+/// <param name="nowUtc">Now, for the reason's age.</param>
+/// <param name="units">Distance units.</param>
+/// <param name="callWhenFree">True when marked to be called once free.</param>
+/// <param name="band">The band heard on, for the Why text.</param>
+/// <param name="canCall">True when Call shows beside Call when free, so the operator can call it anyway (issue #342).</param>
+public sealed class WatchRowViewModel(RankedStation r, DateTime nowUtc, DistanceUnit units, bool callWhenFree = false, string? band = null,
+                                     bool canCall = false)
 {
     /// <summary>Call.</summary>
     public string Call { get; } = r.Station.Call;
@@ -45,6 +52,15 @@ public sealed class WatchRowViewModel(RankedStation r, DateTime nowUtc, Distance
 
     /// <summary>True when marked to be called once its current contact is over.</summary>
     public bool CallWhenFree { get; } = callWhenFree;
+
+    /// <summary>True when the row has a Call button too, to call it now even though it is busy or quiet.</summary>
+    public bool ShowCall { get; } = canCall;
+
+    /// <summary>The Call button: "Answer" when it is calling me, else "Call".</summary>
+    public string CallText { get; } = r.CallingMe ? Loc.T("Answer") : Loc.T("Call");
+
+    /// <summary>The Call button's tooltip.</summary>
+    public string CallTip => Loc.F("Call {0} now, without waiting for its contact to end.", Call);
 
     /// <summary>The mark's button: "Call when free", or "Cancel" once marked.</summary>
     public string CallWhenFreeText => CallWhenFree ? Loc.T("Cancel") : Loc.T("Call when free");

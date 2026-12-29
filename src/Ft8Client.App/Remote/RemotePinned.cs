@@ -18,7 +18,8 @@ namespace Ft8Client.App.Remote;
 /// <param name="Status">What it is doing now, or why it cannot be called now ("Went quiet 3 minutes ago").</param>
 /// <param name="Db">SNR at my station.</param>
 /// <param name="LastHeard">"45 seconds ago".</param>
-/// <param name="Button">"Call", "Answer" for a station calling me, or blank when Call when free is offered instead.</param>
+/// <param name="Button">"Call", "Answer" for a station calling me, or blank when only Call when free is offered (with busy stations
+/// callable, issue #342, it is offered beside Call when free).</param>
 /// <param name="CanMarkFree">True when Call when free is offered: busy or briefly quiet, as on a Watching row.</param>
 /// <param name="CallWhenFree">True when it is marked to be called once its current contact is over.</param>
 public sealed record RemotePinned(string Call, string Where, string Need, string Status, string Db, string LastHeard, string Button,

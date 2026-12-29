@@ -30,7 +30,7 @@ public sealed class LogPortabilityTests : IDisposable
 
     public void Dispose()
     {
-        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        foreach (var file in Directory.EnumerateFiles(_dir, "*.db", SearchOption.AllDirectories)) SqliteDatabase.ReleasePool(file);
         try { Directory.Delete(_dir, recursive: true); }
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }

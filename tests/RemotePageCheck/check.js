@@ -214,6 +214,25 @@ const sent = p => p.evaluate(() => window.SENT.filter(m => m.type !== 'ping' && 
   const th = await p.evaluate(() => document.querySelector('.top').offsetHeight);
   ok(th <= 100, 'landscape phone top bar ' + th + 'px');
   await p.close();
+
+  // Watching (issue #342): Call beside Call when free sends call; no Call button when the station sends none.
+  for (const [w, h, name] of [[393, 852, 'phone'], [1133, 744, 'tablet']]) {
+    p = await page(b, w, h, 'stations');
+    const row = '#watching .acts2';
+    ok((await p.$$eval(row + ' button:not(.pin)', bs => bs.map(x => x.textContent))).join('|') === 'Call|Call when free',
+      name + ': Watching row has Call and Call when free');
+    await p.evaluate(() => window.SENT.length = 0);
+    await p.click(row + ' button:text-is("Call")');
+    let ws = await sent(p);
+    ok(ws.length === 1 && ws[0].type === 'call' && ws[0].call === '3Y0K', name + ': Watching Call sends call: ' + JSON.stringify(ws));
+    await p.evaluate(() => { const st = structuredClone(MOCK); st.watching[0].button = ""; push(st); });
+    ok((await p.$$eval(row + ' button:not(.pin)', bs => bs.map(x => x.textContent))).join('|') === 'Call when free',
+      name + ': setting off leaves only Call when free');
+    await p.evaluate(() => { const st = structuredClone(MOCK); st.radioOk = false; push(st); });
+    ok(await p.isDisabled(row + ' button:text-is("Call")'), name + ': Watching Call disabled with the radio down');
+    ok(p.errs.length === 0, name + ': no page errors: ' + p.errs.join('; '));
+    await p.close();
+  }
   await b.close();
   console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
   process.exitCode = fails ? 1 : 0;

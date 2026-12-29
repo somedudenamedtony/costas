@@ -87,6 +87,7 @@ public sealed class AppHost : IAsyncDisposable
     private string? _inputId;
     private string? _outputId;
     private string? _audioProblem;
+    private string? _replayProblem; // why the recordings to replay could not be played; null when they can
     private DateTime _usageDay;
     private DateTime _usageStartedUtc;
     private int _usageContacts;
@@ -390,6 +391,9 @@ public sealed class AppHost : IAsyncDisposable
     /// <summary>This copy's hold on the data folder; released last on shutdown.</summary>
     public SingleInstance? Instance { get; private init; }
 
+    /// <summary>Whether the last run closed properly, and this run's marker (<see cref="Services.RunMarker"/>); null until started.</summary>
+    public RunMarker? RunMarker { get; private set; }
+
     /// <summary>What happened at start to a backup copy the operator chose to restore, or null when none was waiting.</summary>
     public LogRestoreOutcome? RestoredAtStart { get; private init; }
 
@@ -457,6 +461,9 @@ public sealed class AppHost : IAsyncDisposable
         var host = new AppHost(args, paths, settings) { Crashes = crashes, Instance = instance, Radios = folders, RestoredAtStart = restored };
         started = host;
         await host.InitializeAsync().ConfigureAwait(false);
+        // Once started: a start that fails has its own report and must not read as a frozen screen next time.
+        host.RunMarker = RunMarker.Start(paths.Root, DateTime.UtcNow);
+        if (host.RunMarker.LastRunEndedBadly) Log.Warning("The last run of Costas did not close properly (reset, power cut, frozen screen or killed)");
         return host;
     }
 
@@ -464,6 +471,9 @@ public sealed class AppHost : IAsyncDisposable
     {
         var s = Settings.Current;
         Log.Information("{Product} {Version} starting; data in {Root}", AppInfo.ProductName, AppInfo.Version, Paths.Root);
+        // Which settings read as new (blue dots). Set before anything reads settings and not saved on its own: the next
+        // save keeps it, and until then the same start gives the same answer.
+        s.SeenNewSettings ??= NewSettings.Baseline(s, NewSettings.Ids);
         try
         {
             var moved = LegacyMigration.MigrateSecrets(Secrets, s.Profiles.Select(p => p.Id));
@@ -512,10 +522,19 @@ public sealed class AppHost : IAsyncDisposable
         // Audio.
         ISlotSource source;
         SimulatedPartner? partner = null;
-        if (Plan.ReplayFolder is { } folder && (Directory.Exists(folder) || File.Exists(folder)))
+        if (Plan.ReplayFolder is { } folder)
         {
-            var sim = new SimulatedSlotSource(folder);
-            if (Plan.Partner)
+            // Replaying never opens the sound card, even when the recordings are missing: the radio is simulated, so
+            // live audio would be the radio's audio with nobody controlling the radio (issue #311). Silence and a
+            // visible reason instead.
+            _replayProblem = ReplayRecordings.Problem(folder);
+            if (_replayProblem is not null)
+            {
+                Log.Warning("Replay: {Problem}", _replayProblem);
+                Console.Error.WriteLine(_replayProblem);
+            }
+            var sim = _replayProblem is null ? new SimulatedSlotSource(folder) : SimulatedSlotSource.Silent();
+            if (Plan.Partner && _replayProblem is null)
             {
                 partner = SimulatedPartner.FromFile(Args.PartnerFile ?? Path.Combine(FindSamples(), "partners.txt"));
                 sim.Mixer = partner.Mix;
@@ -602,7 +621,9 @@ public sealed class AppHost : IAsyncDisposable
         Session.SetService(ServiceNames.Decoder, Jt9Path is null
             ? new ServiceStatus(ServiceHealth.Down, Loc.T("jt9 not found"), Clock.UtcNow)
             : new ServiceStatus(ServiceHealth.Ok, Loc.T("Ready"), Clock.UtcNow));
-        Session.SetService(ServiceNames.Audio, _output is NullAudioOutput
+        Session.SetService(ServiceNames.Audio, _replayProblem is not null
+            ? new ServiceStatus(ServiceHealth.Down, _replayProblem, Clock.UtcNow)
+            : _output is NullAudioOutput
             ? new ServiceStatus(ServiceHealth.Ok, Loc.T("Simulation"), Clock.UtcNow)
             : _input is null ? new ServiceStatus(ServiceHealth.Down, _audioProblem ?? Loc.T("No input device configured"), Clock.UtcNow)
             : new ServiceStatus(ServiceHealth.Ok, Loc.T("Receiving"), Clock.UtcNow));
@@ -614,7 +635,7 @@ public sealed class AppHost : IAsyncDisposable
         Keyboard.SetAfc(s.Operating.KeyboardAfc);
         if (_pump is not null) _pump.Continuous = Keyboard.Input;
         Keyboard.Start();
-        if (Plan.ReplayFolder is not null)
+        if (Plan.ReplayFolder is not null && _replayProblem is null)
         {
             _keyboardSim = new SimulatedKeyboardAudio(FindSamples(), Keyboard, () => Session.Config.Mode, Clock, Plan.ReplayFolder);
             _keyboardSim.Start();
@@ -2182,6 +2203,8 @@ public sealed class AppHost : IAsyncDisposable
         {
             Log.Warning(ex, "Writing the log's journal into the database on exit failed");
         }
+        // Closed properly: the next start has nothing to offer. Before the lock goes, so the next copy reads it after.
+        RunMarker?.End();
         // Last: an update starts the new version as soon as this returns, and it must be able to take the lock.
         Instance?.Dispose();
         _decoder?.Dispose();

@@ -310,7 +310,7 @@ public class HoundTests
     [Fact]
     public void CallStation_NotAFoxInContact_IsNotCalled()
     {
-        var e = new ContactEngine("W7LIT", "DN40", new ContactSettings(), Sim.T0);
+        var e = new ContactEngine("W7LIT", "DN40", new ContactSettings { CallBusyStations = false }, Sim.T0);
         e.CallStation("KH1X", "AJ10", -15, SlotParity.Even, 420, Sim.T0, busyWith: "K1ABC");
         e.InContact.Should().BeFalse();
         e.View!.Outcome.Should().Be(ContactOutcome.AnsweredOther);

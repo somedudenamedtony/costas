@@ -92,6 +92,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         ChimeOnCaller = s.Operating.ChimeOnCaller;
         AnswerAllInTurn = s.Operating.AnswerAllInTurn;
         KeepCallingWhenBusy = s.Operating.KeepCallingWhenBusy;
+        CallBusyStations = s.Operating.CallBusyStations;
         var rtty = SettingsMapper.Rtty(s);
         RttySpeed = rtty.Baud.ToString("0.##", CultureInfo.InvariantCulture);
         RttyShift = rtty.ShiftHz.ToString(CultureInfo.InvariantCulture);
@@ -204,6 +205,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         Jt9Path = s.Paths.Jt9 ?? string.Empty;
         HamlibDir = s.Paths.HamlibDir ?? string.Empty;
         CheckUpdates = s.Updates.CheckEnabled;
+        DrawWithCpu = s.Appearance.DrawWithCpu;
         UsageEnabled = s.Usage.Enabled;
         ShowDeveloper = s.Developer.Enabled;
         DeveloperMode = s.Developer.Enabled;
@@ -686,6 +688,10 @@ public sealed partial class SettingsViewModel : ObservableObject
     /// <summary>Keep calling a station that is working someone else instead of stopping.</summary>
     [ObservableProperty]
     public partial bool KeepCallingWhenBusy { get; set; }
+
+    /// <summary>Show Call on stations that are busy or quiet, and let a Call on a busy station go out (issue #342).</summary>
+    [ObservableProperty]
+    public partial bool CallBusyStations { get; set; }
 
     /// <summary>RTTY speeds offered, in baud.</summary>
     public IReadOnlyList<string> RttySpeeds { get; } = [.. RttyFormat.Speeds.Select(b => b.ToString("0.##", CultureInfo.InvariantCulture))];
@@ -1769,6 +1775,13 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial bool CheckUpdates { get; set; }
 
+    /// <summary>Linux: draw the windows with the CPU instead of the graphics card, from the next start.</summary>
+    [ObservableProperty]
+    public partial bool DrawWithCpu { get; set; }
+
+    /// <summary>True on Linux, where <see cref="DrawWithCpu"/> is offered.</summary>
+    public bool CanDrawWithCpu { get; } = OperatingSystem.IsLinux();
+
     /// <summary>Send anonymous usage statistics.</summary>
     [ObservableProperty]
     public partial bool UsageEnabled { get; set; }
@@ -2159,6 +2172,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             s.Operating.ChimeOnCaller = ChimeOnCaller;
             s.Operating.AnswerAllInTurn = AnswerAllInTurn;
             s.Operating.KeepCallingWhenBusy = KeepCallingWhenBusy;
+            s.Operating.CallBusyStations = CallBusyStations;
             s.Operating.RttyBaud = Dbl(RttySpeed, 45, 75, RttyFormat.Standard.Baud);
             s.Operating.RttyShiftHz = Int(RttyShift, 170, 850, RttyFormat.Standard.ShiftHz);
             s.Operating.RttyReverse = RttyReverse;
@@ -2224,6 +2238,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             s.Appearance.Layout = Layout;
             s.Appearance.Language = Language.Setting;
             if (Zoom != _openedZoom) s.Appearance.Zoom = ZoomPercent(Zoom);
+            s.Appearance.DrawWithCpu = DrawWithCpu;
             s.Paths.Jt9 = string.IsNullOrWhiteSpace(Jt9Path) ? null : Jt9Path.Trim();
             s.Paths.HamlibDir = string.IsNullOrWhiteSpace(HamlibDir) ? null : HamlibDir.Trim();
             s.Updates.CheckEnabled = CheckUpdates;

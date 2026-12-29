@@ -69,16 +69,28 @@ what they missed.
 
 If the station you called answers someone else before it has replied to you (it sends its report or grid to another
 call), Costas stops calling it straight away. The panel shows *In another contact* for one slot with the reason under
-the callsign, for example *F5RXL answered K1ABC instead. Stopped calling.* If you call a station that is already
-exchanging reports with someone else, Costas sends nothing and the panel says *F5RXL is in a contact with K1ABC. Not
-calling.* If they come back to you within 5 minutes, they
+the callsign, for example *F5RXL answered K1ABC instead. Stopped calling.* If they come back to you within 5 minutes, they
 show in the Calling you bar with a **Resume** button, as below. A station that only signs off an earlier contact
 (RR73, 73) or calls CQ again does not end your call.
 
-To keep calling instead, as WSJT-X does, tick **Settings › Contacts › Station is busy › Keep calling a station
-that is working someone else**. Costas then calls a station even when it is in another contact, and keeps calling one
-that answers someone else, until it answers you, **Give up after** is reached, or you stop. Raise **Give up after** if
-you want to wait out a whole contact.
+### Calling a busy station
+
+In a pileup you often need to get your call in while the station is still finishing a contact with someone else, or
+right after it has gone quiet for a moment. Watching and Pinned rows have a **Call** button beside **Call when free** for
+this. Click it and Costas calls the station in your next slot, the way you would tail-end it by hand. Whatever the
+station sends to the one it is working (reports, RR73, 73) does not stop you, so your call keeps going out until it
+comes back to you or **Give up after** is reached. If it finishes and picks someone else instead (sends its report or
+grid to another call), Costas stops, as above.
+
+This is on by default. To turn it off, untick **Settings › Contacts › Station is busy › Let me call a station that is
+in a contact or has gone quiet**: busy and quiet rows then only offer **Call when free**, and a Call on a station that
+is exchanging reports with someone else (from Repeats, say) sends nothing; the panel says *F5RXL is in a contact with
+K1ABC. Not calling.* [Auto-call](operate.md#auto-call) and [Call when free](operate.md#call-when-free) never call a busy
+station either way.
+
+To keep calling even after the station has picked someone else, as WSJT-X does, tick **Settings › Contacts › Station is
+busy › Keep calling a station that is working someone else**. Costas then keeps calling until it answers you,
+**Give up after** is reached, or you stop. Raise **Give up after** if you want to wait out a whole contact.
 
 After logging, the panel shows *Logged* for one slot and then goes back to the idle card and the band summary (or band strip on a small window). The station drops out
 of Next in line (it is now worked on this band) and your tallies update:

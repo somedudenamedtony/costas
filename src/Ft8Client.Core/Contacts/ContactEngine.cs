@@ -179,7 +179,9 @@ public sealed class ContactEngine
     /// Flow A: call a station (answering its CQ, or replying to its report if it called me first). When
     /// <paramref name="busyWith"/> names another station it is working right now, nothing is sent: the contact ends at
     /// once as <see cref="ContactOutcome.AnsweredOther"/> so the operator sees why, unless
-    /// <see cref="ContactSettings.KeepCallingWhenBusy"/> is on, which calls it anyway. With <paramref name="fox"/> the
+    /// <see cref="ContactSettings.KeepCallingWhenBusy"/> is on, which calls it anyway, or the operator clicked Call
+    /// (<paramref name="byOperator"/>) with <see cref="ContactSettings.CallBusyStations"/> on: then it is called anyway
+    /// (tail-ending), and replies it sends in that same contact do not end the call. With <paramref name="fox"/> the
     /// station runs Fox/Hound: it is called as a Hound (<see cref="ContactFlow.Hound"/>), and since a Fox is always working
     /// someone, <paramref name="busyWith"/> is ignored. A call Costas starts itself (<paramref name="byOperator"/> false,
     /// "call when free") does not count as operator input for the watchdog.
@@ -200,7 +202,13 @@ public sealed class ContactEngine
         RemoveWaiting(call);
         _dismissed.Remove(call);
         if (_stopped is { } s && Callsign.EqualsCall(s.Contact.DxCall, call)) ForgetStopped();
-        if (busyWith is not null && !fox && !_settings.KeepCallingWhenBusy)
+        if (busyWith is not null && !fox && !_settings.KeepCallingWhenBusy && byOperator && _settings.CallBusyStations)
+        {
+            // The operator chose to call it in the middle of its contact (issue #342): what it sends to that partner is
+            // expected; a report or grid to anyone else still means it picked another caller.
+            _c.TailEnding = Callsign.Normalize(busyWith);
+        }
+        else if (busyWith is not null && !fox && !_settings.KeepCallingWhenBusy)
         {
             _c.OtherCall = Callsign.Normalize(busyWith);
             _c.BusyAtStart = true;
@@ -425,7 +433,7 @@ public sealed class ContactEngine
         // caller, so stop calling it rather than keep sending into its contact. The operator can choose to keep calling
         // (KeepCallingWhenBusy), as WSJT-X does; the retry limit and the watchdog still end it.
         if (!_settings.KeepCallingWhenBusy && _c is { Flow: ContactFlow.AnswerCq or ContactFlow.ContestAnswer, Phase: 0, ReportReceived: null, ExchangeReceived: null } a &&
-            AnsweredOther(a, heard) is { } other)
+            AnsweredOther(a, heard, a.TailEnding) is { } other)
         {
             a.OtherCall = other;
             End(ContactOutcome.AnsweredOther, nowUtc);
@@ -771,8 +779,9 @@ public sealed class ContactEngine
             ? m with { From = new CallToken(c.DxCall, Hashed: true, Unresolved: false) }
             : m;
 
-    // The call the DX station started a contact with in these decodes, when it is not me.
-    private string? AnsweredOther(Contact c, IReadOnlyList<HeardMessage> heard)
+    // The call the DX station started a contact with in these decodes, when it is not me. Replies to
+    // <paramref name="partner"/>, the contact it was already in when the operator called it anyway, do not count.
+    private string? AnsweredOther(Contact c, IReadOnlyList<HeardMessage> heard, string? partner = null)
     {
         string? other = null;
         foreach (var h in heard)
@@ -784,7 +793,8 @@ public sealed class ContactEngine
                 if (m.IsAddressedTo(_myCall)) return null; // it is also working me (a multi-stream DXpedition, say)
                 // A report or a grid starts a contact; a sign-off (RR73, 73) only finishes an earlier one.
                 if (m.To is { Unresolved: false } to &&
-                    m.Kind is MessageKind.Report or MessageKind.RogerReport or MessageKind.GridReply or MessageKind.ContestExchange)
+                    m.Kind is MessageKind.Report or MessageKind.RogerReport or MessageKind.GridReply or MessageKind.ContestExchange &&
+                    !(partner is not null && Callsign.EqualsCall(to.Call, partner)))
                     other ??= to.Call;
             }
         }
@@ -1234,6 +1244,9 @@ public sealed class ContactEngine
         public string? ExchangeReceived { get; set; }
 
         public bool BusyAtStart { get; set; }
+
+        // The station it was in a contact with when the operator called it anyway (CallBusyStations), or null.
+        public string? TailEnding { get; set; }
 
         public ContactAttemptSource AttemptSource { get; set; }
 

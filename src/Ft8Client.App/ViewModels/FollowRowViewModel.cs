@@ -30,8 +30,9 @@ public sealed partial class FollowRowViewModel : ObservableObject
     /// <param name="band">The band heard on, for the Why text.</param>
     /// <param name="pileup">Who is calling it now, from my own decodes, or null.</param>
     /// <param name="inContact">The call I am in a contact with, or null.</param>
+    /// <param name="callBusy">True when Call also shows beside Call when free on a busy or quiet station (issue #342).</param>
     public FollowRowViewModel(RankedStation r, DateTime nowUtc, DistanceUnit units, bool callWhenFree = false, bool keptOnly = false,
-                              string? band = null, Core.Pileups.Pileup? pileup = null, string? inContact = null)
+                              string? band = null, Core.Pileups.Pileup? pileup = null, string? inContact = null, bool callBusy = false)
     {
         Call = r.Station.Call;
         Where = StationText.Where(r.Station, units);
@@ -47,6 +48,7 @@ public sealed partial class FollowRowViewModel : ObservableObject
         Callable = r.Callable;
         CallWhenFree = callWhenFree;
         CanMarkFree = !r.Callable && !keptOnly;
+        ShowCall = !CanMarkFree || callBusy;
         IsInContact = inContact is not null && Callsign.EqualsCall(Call, inContact);
         var status = r.Callable || r.Reason is null ? StationText.DoingNow(r.Station) : StationText.Watch(r.Reason, nowUtc);
         Status = callWhenFree && CanMarkFree ? status + Loc.T(" · calling when free") : status;
@@ -107,8 +109,10 @@ public sealed partial class FollowRowViewModel : ObservableObject
     /// <summary>True when Call when free is offered: busy or briefly quiet, as on a Watching row.</summary>
     public bool CanMarkFree { get; }
 
-    /// <summary>True when Call is offered instead of Call when free.</summary>
-    public bool ShowCall => !CanMarkFree;
+    /// <summary>
+    /// True when Call is offered: instead of Call when free, or beside it when the operator may call busy stations.
+    /// </summary>
+    public bool ShowCall { get; }
 
     /// <summary>The Call button's text: Call, or Answer for a station calling me.</summary>
     public string CallText { get; }

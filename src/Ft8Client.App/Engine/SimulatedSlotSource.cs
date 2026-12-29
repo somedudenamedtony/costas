@@ -39,6 +39,11 @@ public sealed class SimulatedSlotSource : ISlotSource
         _files = [.. all.Where(f => !SampleFile.IsKeyboardMode(f))];
     }
 
+    private SimulatedSlotSource(List<string> files) => _files = files;
+
+    /// <summary>A source with nothing to play: every slot is silent. Used when the recordings to replay are missing.</summary>
+    public static SimulatedSlotSource Silent() => new([]);
+
     /// <summary>Extra signals to mix into a slot (12 kHz samples), e.g. the simulated partner.</summary>
     public Func<DateTime, Mode, float[]?>? Mixer { get; set; }
 

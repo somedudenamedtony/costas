@@ -28,6 +28,7 @@ public partial class SettingsWindow : Window
     ];
 
     private readonly List<SettingsSearchEntry> _index = [];
+    private NewSettingMarks? _new;
 
     /// <summary>Creates the window.</summary>
     public SettingsWindow()
@@ -38,7 +39,12 @@ public partial class SettingsWindow : Window
         {
             if (DataContext is SettingsViewModel vm) vm.Close += Close;
         };
-        Closed += (_, _) => (DataContext as SettingsViewModel)?.Detach();
+        Closed += (_, _) =>
+        {
+            if (DataContext is not SettingsViewModel vm) return;
+            if (_new is not null) vm.MarkNewSettingsSeen(_new.Seen);
+            vm.Detach();
+        };
         Pages.SelectionChanged += (_, _) => BuildNav();
         Search.PropertyChanged += (_, e) =>
         {
@@ -47,6 +53,7 @@ public partial class SettingsWindow : Window
         Opened += (_, _) =>
         {
             BuildIndex();
+            ShowNewSettings();
             BuildNav();
         };
         BuildNav();
@@ -55,8 +62,23 @@ public partial class SettingsWindow : Window
     private TabItem? Page(string header) =>
         Pages.Items.OfType<TabItem>().FirstOrDefault(t => string.Equals(t.Header as string, Loc.T(header), StringComparison.Ordinal));
 
+    // The blue dots, once the pages' bindings (which decide what is visible) are in place.
+    private void ShowNewSettings()
+    {
+        if (DataContext is not SettingsViewModel vm || _new is not null) return;
+        _new = new NewSettingMarks(Pages, vm.UnseenNewSettings);
+        foreach (var section in _new.Sections)
+        {
+            section.PropertyChanged += (_, e) =>
+            {
+                if (e.Property == Expander.IsExpandedProperty && _new.Refresh()) BuildNav();
+            };
+        }
+    }
+
     private void BuildNav()
     {
+        _new?.Refresh();
         Nav.Children.Clear();
         var query = Search.Text?.Trim() ?? string.Empty;
         if (query.Length > 0)
@@ -97,6 +119,16 @@ public partial class SettingsWindow : Window
                     new TextBlock { Text = detail, Classes = { "navdetail" } },
                 },
             };
+        // A page holding a new setting not looked at yet, or a search result that is one, has the blue dot after it.
+        var isNew = _new is not null && (detail is null ? _new.PageHasNew(page) : target is not null && _new.IsNew(target));
+        if (isNew)
+        {
+            var dot = NewSetting.Dot(new(8, 0, 0, 0));
+            dot.VerticalAlignment = detail is null ? VerticalAlignment.Center : VerticalAlignment.Top;
+            if (detail is not null) dot.Margin = new(8, 6, 0, 0);
+            DockPanel.SetDock(dot, Dock.Right);
+            content = new DockPanel { Children = { dot, content } };
+        }
         var b = new Button { Content = content, Classes = { "nav" } };
         if (selected) b.Classes.Add("selected");
         b.Click += (_, _) => Reveal(page, target);

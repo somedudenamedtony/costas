@@ -129,6 +129,10 @@ public sealed partial class MainViewModel : ObservableObject, IOperateCommands, 
         Update = new UpdateBarViewModel(host.Updates, () => BusyOnAir,
             () => Shutdown(), version => ShowUpdateSplash(version), (name, props) => host.Usage?.Track(name, props),
             () => new UpdateHandOff(host.Radios, host.Paths.Root, TimeProvider.System, r => RadioLauncher.Start(r, host.Args.Home)));
+        DrawingOffer = new DrawingOfferViewModel(
+            DrawingChoice.Offer(OperatingSystem.IsLinux(), host.RunMarker?.LastRunEndedBadly ?? false,
+                DrawingChoice.UseCpu(host.Args, host.Settings.Current.Appearance, OperatingSystem.IsLinux())),
+            () => host.Settings.Update(s => s.Appearance.DrawWithCpu = true));
         Logged = new LoggedNoticeViewModel(() => host.Clock.UtcNow, new LoggedContactStore(host.Qsos, host.Countries, host.LogHold, host.RebuildLogIndex));
         Mini = new MiniViewModel(Operate, this, () => HaltCommand.Execute(null));
         Mini.HuntDismissed += () => HuntDismissCommand.Execute(null);
@@ -281,6 +285,9 @@ public sealed partial class MainViewModel : ObservableObject, IOperateCommands, 
 
     /// <summary>The update bar.</summary>
     public UpdateBarViewModel Update { get; }
+
+    /// <summary>The Linux offer to draw with the CPU after a run that did not close properly.</summary>
+    public DrawingOfferViewModel DrawingOffer { get; }
 
     /// <summary>The "Logged" notice in the corner of the window.</summary>
     public LoggedNoticeViewModel Logged { get; }
@@ -680,6 +687,13 @@ public sealed partial class MainViewModel : ObservableObject, IOperateCommands, 
 
     /// <summary>Raised when the window should ask for the operator's attention (flash in the taskbar).</summary>
     public event Action? AttentionRequested;
+
+    /// <summary>
+    /// True while Settings holds a setting new in this version that the operator has not looked at: a blue dot on the
+    /// ☰ menu and its Settings item.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool HasNewSettings { get; set; }
 
     /// <summary>Raised when a dialog should open: "settings", "setup", "diagnostics", "about", "shortcuts", "feedback", "radios", "ranking", or "mini" for mini mode.</summary>
     public event Action<string>? OpenDialog;
@@ -1625,6 +1639,7 @@ public sealed partial class MainViewModel : ObservableObject, IOperateCommands, 
     private void ApplySettings()
     {
         var s = _host.Settings.Current;
+        HasNewSettings = NewSettings.AnyUnseen(s);
         UpdateProfile(s);
         LogView.RefreshWavelog();
         // Another profile may be another callsign, whose log the Log view then shows (Settings' Apply leaves it on screen).

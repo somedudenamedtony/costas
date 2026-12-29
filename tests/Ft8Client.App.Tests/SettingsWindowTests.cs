@@ -10,6 +10,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
+using Ft8Client.App.Services;
 using Ft8Client.App.ViewModels;
 using Ft8Client.App.Views;
 using Ft8Client.Data.Database;
@@ -114,6 +115,156 @@ public class SettingsWindowTests
         }
     }
 
+    [Fact]
+    public async Task SettingsWindow_NewSettings_EveryNameMarkedOnceAndLookedAtOnesRemembered()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "costas-settings-" + Guid.NewGuid());
+        Directory.CreateDirectory(dir);
+        // Someone updating from a version before the dots: nothing seen yet.
+        new SettingsStore(Path.Combine(dir, "settings.json")).Save(NewSettingsTests.Quiet(new AppSettings { SetupComplete = true, SeenNewSettings = [] }));
+        SqliteDatabase? database = null;
+        try
+        {
+            await using var host = await AppHost.StartAsync(TestHost.Args(dir));
+            database = host.Database;
+            var saves = 0;
+            host.Settings.Changed += _ => saves++;
+            var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(SettingsWindowTests).Assembly);
+            await session.DispatchThenStop(host, () =>
+            {
+                var vm = new SettingsViewModel(host);
+                vm.UnseenNewSettings.Should().BeEquivalentTo(NewSettings.Ids);
+                var window = new SettingsWindow { DataContext = vm };
+                window.Show();
+                var pages = window.FindControl<TabControl>("Pages")!;
+
+                // Every name in the list is on exactly one setting, section or page, and nothing else is marked.
+                var marked = pages.Items.OfType<TabItem>().SelectMany(p => p.GetSelfAndLogicalDescendants().OfType<Control>())
+                    .Where(c => NewSetting.GetId(c) is not null).ToList();
+                marked.Select(c => NewSetting.GetId(c)).Should().BeEquivalentTo(NewSettings.Ids, "each name is marked once in SettingsWindow.axaml");
+                marked.Should().AllSatisfy(c => (c is TabItem or Expander || (c is Grid g && g.Classes.Contains("field"))).Should()
+                    .BeTrue($"{NewSetting.GetId(c)} is on a page, a section or a Grid.field"));
+
+                // A mark this station never shows (Restore the log under --simulate, CPU drawing off Linux) counts as
+                // seen at once; the others point the way from the sidebar until their page and section are opened.
+                var nav = window.FindControl<StackPanel>("Nav")!;
+                var shown = marked.Where(c => c.IsVisible && c.GetLogicalAncestors().OfType<Control>().TakeWhile(a => a is not TabControl).All(a => a.IsVisible)).ToList();
+                marked.Count.Should().BeGreaterThan(shown.Count, "Restore the log is hidden in simulation, so the hidden path is covered too");
+                shown.Should().NotBeEmpty("the busy-station setting is on the Contacts page on every platform");
+                foreach (var c in shown)
+                {
+                    var page = c as TabItem ?? c.GetLogicalAncestors().OfType<TabItem>().First();
+                    if (ReferenceEquals(pages.SelectedItem, page)) continue;
+                    NavDot(nav, (string)page.Header!).Should().BeTrue($"the sidebar points at {page.Header} for {NewSetting.GetId(c)}");
+                }
+                foreach (var c in shown)
+                {
+                    pages.SelectedItem = c as TabItem ?? c.GetLogicalAncestors().OfType<TabItem>().First();
+                    foreach (var e in c.GetLogicalAncestors().OfType<Expander>()) e.IsExpanded = true;
+                    NavDot(nav, (string)((TabItem)pages.SelectedItem!).Header!).Should().BeFalse("the page has been looked at");
+                }
+                window.Close();
+            }, CancellationToken.None);
+
+            host.Settings.Current.SeenNewSettings.Should().BeEquivalentTo(NewSettings.Ids);
+            NewSettings.AnyUnseen(host.Settings.Current).Should().BeFalse();
+            new SettingsStore(Path.Combine(dir, "settings.json")).Load().SeenNewSettings.Should().BeEquivalentTo(NewSettings.Ids, "seen dots stay seen after a restart");
+            saves.Should().Be(NewSettings.Ids.Count > 0 ? 1 : 0, "one save when the window closes, none when nothing was new");
+        }
+        finally
+        {
+            NewSettingsTests.ClearPool(database);
+            AppearanceTests.DeleteWhenSettled(dir);
+        }
+    }
+
+    [Fact]
+    public async Task SettingsWindow_NothingNew_ClosingDoesNotSave()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "costas-settings-" + Guid.NewGuid());
+        Directory.CreateDirectory(dir);
+        new SettingsStore(Path.Combine(dir, "settings.json")).Save(NewSettingsTests.Quiet(new AppSettings { SetupComplete = true, SeenNewSettings = [.. NewSettings.Ids] }));
+        SqliteDatabase? database = null;
+        try
+        {
+            await using var host = await AppHost.StartAsync(TestHost.Args(dir));
+            database = host.Database;
+            var saves = 0;
+            host.Settings.Changed += _ => saves++;
+            var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(SettingsWindowTests).Assembly);
+            await session.DispatchThenStop(host, () =>
+            {
+                var vm = new SettingsViewModel(host);
+                vm.UnseenNewSettings.Should().BeEmpty();
+                var window = new SettingsWindow { DataContext = vm };
+                window.Show();
+                var nav = window.FindControl<StackPanel>("Nav")!;
+                nav.GetLogicalDescendants().OfType<Avalonia.Controls.Shapes.Ellipse>().Should().BeEmpty("no page has anything new");
+                window.Close();
+            }, CancellationToken.None);
+            saves.Should().Be(0);
+        }
+        finally
+        {
+            NewSettingsTests.ClearPool(database);
+            AppearanceTests.DeleteWhenSettled(dir);
+        }
+    }
+
+    [Fact]
+    public async Task MainWindow_NewSettingsUnseen_MenuDotUntilLookedAt()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "costas-settings-" + Guid.NewGuid());
+        Directory.CreateDirectory(dir);
+        new SettingsStore(Path.Combine(dir, "settings.json")).Save(NewSettingsTests.Quiet(new AppSettings { SetupComplete = true, SeenNewSettings = [] }));
+        SqliteDatabase? database = null;
+        try
+        {
+            await using var host = await AppHost.StartAsync(TestHost.Args(dir));
+            database = host.Database;
+            var session = HeadlessUnitTestSession.GetOrStartForAssembly(typeof(SettingsWindowTests).Assembly);
+            await session.DispatchThenStop(host, () =>
+            {
+                var vm = new MainViewModel(host);
+                var main = new MainWindow { DataContext = vm, Width = 1440, Height = 900 };
+                main.Show();
+                try
+                {
+                    var dot = main.FindControl<Avalonia.Controls.Shapes.Ellipse>("MenuNewDot")!;
+                    vm.HasNewSettings.Should().Be(NewSettings.Ids.Count > 0);
+                    dot.IsVisible.Should().Be(NewSettings.Ids.Count > 0);
+
+                    host.Settings.Update(s => NewSettings.MarkSeen(s, NewSettings.Ids));
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                    vm.HasNewSettings.Should().BeFalse("every new setting has been looked at");
+                    dot.IsVisible.Should().BeFalse();
+
+                    // A later version adding a name brings the dot back; here, a list that lost its names does.
+                    host.Settings.Update(s => s.SeenNewSettings = []);
+                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                    vm.HasNewSettings.Should().Be(NewSettings.Ids.Count > 0);
+                }
+                finally
+                {
+                    main.Close();
+                }
+            }, CancellationToken.None);
+        }
+        finally
+        {
+            NewSettingsTests.ClearPool(database);
+            AppearanceTests.DeleteWhenSettled(dir);
+        }
+    }
+
+    private static bool NavDot(StackPanel nav, string title) =>
+        nav.Children.OfType<Button>().Single(b => TitleOf(b) == title)
+            .GetLogicalDescendants().OfType<Avalonia.Controls.Shapes.Ellipse>().Any();
+
+    private static string? TitleOf(Button b) =>
+        b.Content is TextBlock t ? t.Text : (b.Content as Control)?.GetLogicalDescendants().OfType<TextBlock>().FirstOrDefault()?.Text;
+
+    // A page with a new setting has a dot beside its title, so the title is the first text in the button.
     private static IEnumerable<string?> NavTitles(StackPanel nav) =>
-        nav.Children.OfType<Button>().Select(b => (b.Content as TextBlock)?.Text);
+        nav.Children.OfType<Button>().Select(b => b.Content is TextBlock t ? t.Text : (b.Content as Control)?.GetLogicalDescendants().OfType<TextBlock>().FirstOrDefault()?.Text);
 }

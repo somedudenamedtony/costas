@@ -538,6 +538,15 @@ function freeButton(call, marked) {
   return b;
 }
 
+// Call on a Pinned or Watching row: text "Call" or "Answer", or nothing when the row has no Call button (a busy or quiet
+// station with Settings › Contacts › "Let me call a station that is in a contact or has gone quiet" off, issue #342).
+function callButton(call, text) {
+  if (!text) return null;
+  const b = button(text, "", () => cmd("call", { call }), !state.radioOk);
+  b.setAttribute("aria-label", text + " " + call);
+  return b;
+}
+
 // A row's buttons on the right: the pin, then Call (or the given button).
 function acts(...items) {
   const a = el("span", "acts2");
@@ -1127,8 +1136,7 @@ function pinnedRow(p) {
   line3.append(age);
   left.append(line3);
   left.onclick = () => openDetails(p.call);
-  it.append(left, acts(pinButton(p.call, true),
-    p.canMarkFree ? freeButton(p.call, p.callWhenFree) : p.button ? button(p.button, "", () => cmd("call", { call: p.call }), !state.radioOk) : null));
+  it.append(left, acts(pinButton(p.call, true), callButton(p.call, p.button), p.canMarkFree ? freeButton(p.call, p.callWhenFree) : null));
   return { item: it, age };
 }
 function renderPinned(box, s) {
@@ -1168,7 +1176,7 @@ function renderStations(s) {
       cl.append(el("b", null, w.call));
       if (w.need) cl.append(el("span", "tag", w.need));
       cl.onclick = () => openDetails(w.call);
-      row.append(cl, el("span", "cell", w.where), el("span", "cell s", w.reason), acts(pinButton(w.call, false), freeButton(w.call, w.callWhenFree)));
+      row.append(cl, el("span", "cell", w.where), el("span", "cell s", w.reason), acts(pinButton(w.call, false), callButton(w.call, w.button), freeButton(w.call, w.callWhenFree)));
       return { item: row };
     }
     const it = el("div", "it");
@@ -1177,7 +1185,7 @@ function renderStations(s) {
     if (w.need) c.append(el("span", "tag", w.need));
     left.append(c, el("div", "s", [w.where, w.reason].filter(Boolean).join(" · ")));
     left.onclick = () => openDetails(w.call);
-    it.append(left, acts(pinButton(w.call, false), freeButton(w.call, w.callWhenFree)));
+    it.append(left, acts(pinButton(w.call, false), callButton(w.call, w.button), freeButton(w.call, w.callWhenFree)));
     return { item: it };
   }, ["Call", "Where", "Why not now", ""]);
 }
