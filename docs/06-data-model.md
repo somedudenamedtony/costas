@@ -69,6 +69,7 @@ CREATE TABLE qso (
   comment          TEXT,
   confirmed        INTEGER NOT NULL DEFAULT 0, -- 1 if any confirmation field says so
   lotw_confirmed   INTEGER NOT NULL DEFAULT 0, -- 1 if LoTW confirmed it (migration 003)
+  qrz_confirmed    INTEGER NOT NULL DEFAULT 0, -- 1 if the QRZ Logbook confirmed it (app_qrzlog_status C; migration 011). Set from any record that says so; only QRZ's own copy of the contact (same qrz_logid) can clear it. The QRZ.com awards count it
   lotw_upload_state TEXT   NOT NULL DEFAULT 'none', -- none | uploaded (signed through TQSL)
   need_tier        INTEGER,                   -- tier at the time of the contact (local contacts only)
   source           TEXT    NOT NULL,          -- 'local', 'qrz', 'adif', 'lotw', 'wavelog'

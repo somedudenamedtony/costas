@@ -23,13 +23,19 @@ using Ft8Client.App.Localization;
 namespace Ft8Client.App.ViewModels;
 
 /// <summary>
-/// The Awards view: DXCC, 5-band DXCC, WAS, WAZ and VUCC progress from the log, and the countries still needed
-/// with when the operator has heard each one.
+/// The Awards view: DXCC, 5-band DXCC, WAS, WAZ and VUCC progress from the log (or, with the QRZ.com choice, every QRZ
+/// operating award), and the countries still needed with when the operator has heard each one.
 /// </summary>
 public sealed partial class AwardsViewModel : ObservableObject
 {
     /// <summary>The scope that means "not worked on any band".</summary>
     public const string AnyBand = "Any band";
+
+    /// <summary>The award program choice for ARRL's DXCC, WAS and VUCC and CQ's WAZ (the default).</summary>
+    public const string ArrlProgram = "ARRL and CQ";
+
+    /// <summary>The award program choice for QRZ.com's operating awards.</summary>
+    public const string QrzProgram = "QRZ.com";
 
     private readonly Func<LogIndex> _log;
     private readonly CountryFile _countries;
@@ -204,7 +210,31 @@ public sealed partial class AwardsViewModel : ObservableObject
 
     partial void OnSelectedModeChanged(string value) => Refresh();
 
-    /// <summary>DXCC, WAS, WAZ and VUCC cards.</summary>
+    /// <summary>Award program choices: ARRL and CQ, or QRZ.com.</summary>
+    public IReadOnlyList<string> ProgramChoices { get; } = [ArrlProgram, QrzProgram];
+
+    /// <summary>The chosen award program; the cards show its awards.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsQrz))]
+    [NotifyPropertyChangedFor(nameof(IsArrl))]
+    public partial string SelectedProgram { get; set; } = ArrlProgram;
+
+    partial void OnSelectedProgramChanged(string value) => Refresh();
+
+    /// <summary>The QRZ.com awards are shown.</summary>
+    public bool IsQrz => SelectedProgram == QrzProgram;
+
+    /// <summary>The ARRL and CQ awards are shown (DXCC by band belongs to them).</summary>
+    public bool IsArrl => !IsQrz;
+
+    /// <summary>What counts as confirmed for the QRZ awards, and whether the log has QRZ's confirmations at all.</summary>
+    [ObservableProperty]
+    public partial string QrzNote { get; set; } = string.Empty;
+
+    /// <summary>The QRZ counts from the last refresh, for tests.</summary>
+    public QrzAwardSummary? QrzSummary { get; private set; }
+
+    /// <summary>DXCC, WAS, WAZ and VUCC cards, or the QRZ.com award cards.</summary>
     public ObservableCollection<AwardCardViewModel> Cards { get; } = [];
 
     /// <summary>DXCC per band.</summary>
@@ -246,14 +276,27 @@ public sealed partial class AwardsViewModel : ObservableObject
         var index = _log();
         LogEmpty = index.IsEmpty;
         var mode = SelectedMode;
-        _summary = AwardBuilder.Build(Snapshot(index).Where(c => ModeGroups.Matches(mode, c.ModeKey)), _countries, index.Source);
+        var contacts = Snapshot(index).Where(c => ModeGroups.Matches(mode, c.ModeKey)).ToList();
+        _summary = AwardBuilder.Build(contacts, _countries, index.Source);
         var s = _summary;
 
         Cards.Clear();
-        Cards.Add(Card(s.Dxcc, Loc.T("Countries, any band"), "countries", listMissing: false));
-        Cards.Add(Card(s.Was, Loc.T("Worked All States: the 50 US states"), "states", listMissing: true));
-        Cards.Add(Card(s.Waz, Loc.T("Worked All Zones: the 40 CQ zones, from each call's prefix"), "zones", listMissing: true));
-        if (s.Vucc is { } v) Cards.Add(Card(v, Loc.T("Grid squares on 6 m"), "grids", listMissing: false));
+        if (IsQrz)
+        {
+            QrzSummary = QrzAwardBuilder.Build(contacts, _countries, _now());
+            foreach (var card in QrzCards(QrzSummary)) Cards.Add(card);
+            QrzNote = QrzSummary.QrzConfirmations > 0
+                ? Loc.T("QRZ only credits contacts its own logbook confirms. Confirmed here means confirmed in your QRZ Logbook or by LoTW, because QRZ credits LoTW confirmations once you import them into your QRZ Logbook. Your confirmed-by setting does not apply. Costas shows progress only; you apply on QRZ.com.")
+                : Loc.T("Your log has no QRZ Logbook confirmations yet. Costas reads them with QRZ logbook sync, which needs a paid QRZ subscription, so until then only LoTW confirmations count here (QRZ credits them once you import LoTW into your QRZ Logbook). Costas shows progress only; you apply on QRZ.com.");
+        }
+        else
+        {
+            QrzSummary = null;
+            Cards.Add(Card(s.Dxcc, Loc.T("Countries, any band"), "countries", listMissing: false));
+            Cards.Add(Card(s.Was, Loc.T("Worked All States: the 50 US states"), "states", listMissing: true));
+            Cards.Add(Card(s.Waz, Loc.T("Worked All Zones: the 40 CQ zones, from each call's prefix"), "zones", listMissing: true));
+            if (s.Vucc is { } v) Cards.Add(Card(v, Loc.T("Grid squares on 6 m"), "grids", listMissing: false));
+        }
 
         Bands.Clear();
         foreach (var b in s.DxccByBand)
@@ -354,6 +397,81 @@ public sealed partial class AwardsViewModel : ObservableObject
             if (p.Unconfirmed.Count > 0) unconfirmed = Loc.T("Worked, not confirmed yet: ") + string.Join(", ", p.Unconfirmed.Select(ShortName));
         }
         return new AwardCardViewModel(p.Title, about, headline, goal, Share(p.Confirmed, p.Goal), Share(p.Worked, p.Goal), missing, tip, unconfirmed);
+    }
+
+    private static IEnumerable<AwardCardViewModel> QrzCards(QrzAwardSummary q)
+    {
+        yield return Card(q.DxWorld, Loc.T("100 DXCC countries, any band. Deleted countries are not in the country file, so they are not counted."), "countries", listMissing: false);
+        yield return Card(q.GridSquared, Loc.T("100 grid squares (four characters), any band"), "grids", listMissing: false);
+        yield return Card(q.UnitedStates, Loc.T("The 50 US states; a contact with the District of Columbia counts as Maryland"), "states", listMissing: true);
+        yield return CountyCard(q.Counties);
+        yield return Card(q.Continents, Loc.T("A confirmed contact on each of the six continents"), "continents", listMissing: true);
+        yield return MrcCard(q);
+        yield return QrzCountCard(q.ThirtyYears, Loc.T("30 contacts confirmed in both stations' QRZ Logbooks. LoTW confirmations do not count for this one."));
+        yield return QrzCountCard(q.Friendship, Loc.T("25 contacts confirmed in both stations' QRZ Logbooks. LoTW confirmations do not count for this one."));
+        yield return TwelveDaysCard(q.TwelveDays);
+        if (q.Usa250 is { } u)
+        {
+            yield return new AwardCardViewModel(u.Title,
+                Loc.F("{0} stations in the US, Alaska, Hawaii, Puerto Rico, the US Virgin Islands, Guam or American Samoa, worked in {1}. Each station counts once per band.", u.Goal, QrzAwardBuilder.Usa250Year),
+                Loc.F("{0} worked · {1} confirmed", N(u.Worked), N(u.Confirmed)),
+                Loc.F("{0} confirmed for the award", u.Goal) + (u.Reached ? Loc.T(" · reached") : string.Empty),
+                Share(u.Confirmed, u.Goal), Share(u.Worked, u.Goal), string.Empty, string.Empty, string.Empty);
+        }
+    }
+
+    private static AwardCardViewModel CountyCard(CountyProgress p)
+    {
+        var goal = p.Reached
+            ? Loc.F("Award reached · next endorsement at {0} counties", p.Goal) + (p.Confirmed >= p.Goal ? Loc.T(" · reached") : string.Empty)
+            : Loc.F("{0} confirmed for the award", p.Goal);
+        var missing = p.UsContactsWithoutCounty == 0 ? string.Empty
+            : p.UsContactsWithoutCounty == 1
+                ? Loc.T("1 US contact has no county in your log, so it cannot count. QRZ fills counties in, and they reach Costas with QRZ logbook sync.")
+                : Loc.F("{0} US contacts have no county in your log, so they cannot count. QRZ fills counties in, and they reach Costas with QRZ logbook sync.", N(p.UsContactsWithoutCounty));
+        return new AwardCardViewModel("United States Counties Award", Loc.T("100 US counties; endorsements at 250, 500, 1000, 1500, 2000, 2500 and 3000. FT8 does not send counties, so they come from your log."),
+            Loc.F("{0} worked · {1} confirmed", N(p.Worked), N(p.Confirmed)), goal, Share(p.Confirmed, p.Goal), Share(p.Worked, p.Goal),
+            missing, string.Empty, string.Empty);
+    }
+
+    private static AwardCardViewModel MrcCard(QrzAwardSummary q)
+    {
+        var regions = q.MasterOfRadio;
+        var goals = regions.Sum(r => r.Goal);
+        var reached = regions.Count(r => r.Reached);
+        var lines = string.Join(" · ", regions.Select(r => Loc.F("{0} {1} of {2}", NeighbourText.Continent(r.Continent), N(r.Confirmed), r.Goal)
+            + (r.Reached ? " ✓" : string.Empty)));
+        var tip = string.Join("\n", regions.Select(r => Loc.F("{0}: {1} credits worked, {2} confirmed, {3} needed", NeighbourText.Continent(r.Continent), N(r.Worked), N(r.Confirmed), r.Goal)));
+        var bonus = Loc.F("Bonus contacts: UN HQ (4U1UN) {0} · ITU HQ (4U1ITU) {1}", Status(q.UnHq), Status(q.ItuHq));
+        return new AwardCardViewModel("Master of Radio Communications",
+            Loc.T("One award per continent. A credit is one country of that continent on one band. Deleted countries also count on QRZ but are not in the country file."),
+            Loc.F("{0} of 6 continents reached", reached), Loc.T("Confirmed credits for each continent:"),
+            Share(regions.Sum(r => Math.Min(r.Confirmed, r.Goal)), goals), Share(regions.Sum(r => Math.Min(r.Worked, r.Goal)), goals),
+            lines, tip, bonus);
+    }
+
+    private static string Status(AwardItemStatus s) => s switch
+    {
+        AwardItemStatus.Confirmed => Loc.T("confirmed"),
+        AwardItemStatus.Worked => Loc.T("worked, not confirmed"),
+        _ => Loc.T("not worked"),
+    };
+
+    private static AwardCardViewModel QrzCountCard(AwardProgress p, string about) =>
+        new(p.Title, about, Loc.F("{0} logged · {1} confirmed on QRZ", N(p.Worked), N(p.Confirmed)),
+            Loc.F("{0} confirmed for the award", p.Goal) + (p.Reached ? Loc.T(" · reached") : string.Empty),
+            Share(p.Confirmed, p.Goal), Share(p.Worked, p.Goal), string.Empty, string.Empty, string.Empty);
+
+    private static AwardCardViewModel TwelveDaysCard(TwelveDaysProgress t)
+    {
+        var last = t.EndUtc.AddDays(-1);
+        var about = Loc.F("A confirmed contact on {0} different UTC days between {1} and {2}", QrzAwardBuilder.TwelveDaysGoal,
+                Loc.Date(t.StartUtc, "d MMM yyyy"), Loc.Date(last, "d MMM yyyy"))
+            + (t.InSeason ? "." : Loc.T(". This season has ended; the next starts on 1 December."));
+        return new AwardCardViewModel(string.Create(CultureInfo.InvariantCulture, $"12 Days of QRZ ({t.Edition})"), about,
+            t.WorkedDays == 1 ? Loc.F("1 day worked · {0} confirmed", t.ConfirmedDays) : Loc.F("{0} days worked · {1} confirmed", t.WorkedDays, t.ConfirmedDays),
+            Loc.F("{0} confirmed days for the award", QrzAwardBuilder.TwelveDaysGoal) + (t.Reached ? Loc.T(" · reached") : string.Empty),
+            Share(t.ConfirmedDays, QrzAwardBuilder.TwelveDaysGoal), Share(t.WorkedDays, QrzAwardBuilder.TwelveDaysGoal), string.Empty, string.Empty, string.Empty);
     }
 
     // Zones are listed by number on the card ("23"); their full names are in the tooltip.

@@ -10,6 +10,9 @@ online.
 
 ## Award progress
 
+The **Awards** menu at the top picks the awards: **ARRL and CQ** (the default: DXCC, WAS, WAZ and VUCC) or
+**QRZ.com** (QRZ's own awards, see [QRZ.com awards](#qrzcom-awards) below).
+
 The **Count** menu at the top picks which contacts count: **All digital** (the default: FT8, FT4, PSK, RTTY and other
 data modes, as ARRL's DXCC Digital award counts them), **All modes** (phone and CW too), or a single mode.
 
@@ -29,11 +32,48 @@ worked but not confirmed yet; hold the pointer over the list of zones to see whi
 **Confirmed** means the contact is marked confirmed in your log, for example by a QRZ logbook confirmation or a
 confirmed contact in an imported ADIF file.
 
+Your **Confirmed by** setting decides which confirmations count here: with LoTW only, a QRZ, eQSL or card
+confirmation does not.
+
 ### DXCC by band
 
 Under the cards, a table gives worked and confirmed countries on each band you have used, and always on 80, 40, 20,
 15 and 10 m, the five bands of **5-band DXCC**. The line above the table says how many of those five bands have 100
 countries confirmed.
+
+## QRZ.com awards
+
+Choose **QRZ.com** in the **Awards** menu to see your progress towards every award on
+[QRZ's awards page](https://www.qrz.com/page/qrz-operating-awards). The awards are free and you apply for them on
+QRZ.com, from the Awards section of your QRZ Logbook; Costas only shows how far you are.
+
+QRZ credits only contacts that its own logbook confirms: both stations logged the contact on QRZ, or LoTW confirmed it
+and you imported your LoTW confirmations into your QRZ Logbook (free on QRZ). So on these cards **confirmed** means
+confirmed in your QRZ Logbook or by LoTW. eQSL and paper-card confirmations do not count, and the Confirmed by setting
+does not apply.
+
+!!! note "QRZ confirmations need QRZ logbook sync"
+    Costas learns which contacts QRZ has confirmed only through [QRZ logbook sync](settings.md#qrz), and QRZ allows that
+    only with a paid QRZ subscription. Without one, the cards count your LoTW confirmations, which QRZ also credits
+    once you import them there. A note above the cards says which case you are in.
+
+| Card | What it counts |
+| --- | --- |
+| **DX World Award** | 100 DXCC countries, any band. QRZ also accepts deleted countries; they are not in Costas's country file, so they are not counted |
+| **Grid Squared Award** | 100 grid squares (the first four characters), any band |
+| **United States Award** | The 50 US states. A contact with the District of Columbia counts as Maryland; Alaska and Hawaii count with no state logged |
+| **United States Counties Award** | 100 US counties, with endorsements at 250, 500, 1000, 1500, 2000, 2500 and 3000. FT8 does not send counties, so they come from your log (QRZ fills them in, and they arrive with QRZ logbook sync or an ADIF file that has a county). The card says how many US contacts have none |
+| **World Continents Award** | One contact on each of the six continents (not Antarctica) |
+| **Master of Radio Communications** | One award per continent: Africa 76, Asia 54, Europe 66, North America 49, Oceania 60, South America 30 credits. A credit is one country of that continent on one band. The card also shows the UN HQ (4U1UN) and ITU HQ (4U1ITU) bonus contacts |
+| **30 Years of QRZ** | 30 contacts confirmed in both stations' QRZ Logbooks. LoTW confirmations do not count for this one |
+| **World Radio Friendship Award** | 25 contacts confirmed in both stations' QRZ Logbooks. LoTW confirmations do not count for this one |
+| **12 Days of QRZ** | Confirmed contacts on 12 different UTC days between 1 December and the end of February. The card shows the season running now, or the last one |
+| **250th Anniversary of the United States** | 250 stations in the US, Alaska, Hawaii, Puerto Rico, the US Virgin Islands, Guam or American Samoa worked during 2026, each station once per band. Shown until the end of 2027 |
+
+QRZ's rules also ask that all contacts for an award be made from one place (within 50 miles, in one country). Costas
+counts every contact in your log for the station callsign in use, so check this yourself if you have operated from
+somewhere else. The **Count** menu works here too: QRZ issues each award for all modes, with mode endorsements, so
+choose **All modes** to see the main award.
 
 ## DXpeditions on the air
 

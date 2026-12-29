@@ -26,14 +26,14 @@ public sealed class QsoRepository(SqliteDatabase db)
         profile_id, call, qso_date_on, qso_date_off, band, freq_hz, mode, submode, rst_sent, rst_rcvd, gridsquare, name, qth, state,
         country, dxcc, entity_key, continent, station_callsign, my_gridsquare, tx_pwr, comment, confirmed, need_tier, source, qrz_logid,
         upload_state, upload_error, eqsl_upload_state, eqsl_upload_error, eqsl_confirmed, raw_adif, created_utc, modified_utc, lotw_confirmed, lotw_upload_state, edited_utc,
-        wavelog_upload_state, wavelog_upload_error
+        wavelog_upload_state, wavelog_upload_error, qrz_confirmed
         """;
 
     private const string Values = """
         @ProfileId, @Call, @QsoDateOn, @QsoDateOff, @Band, @FreqHz, @Mode, @Submode, @RstSent, @RstRcvd, @Gridsquare, @Name, @Qth, @State,
         @Country, @Dxcc, @EntityKey, @Continent, @StationCallsign, @MyGridsquare, @TxPwr, @Comment, @Confirmed, @NeedTier, @Source, @QrzLogid,
         @UploadState, @UploadError, @EqslUploadState, @EqslUploadError, @EqslConfirmed, @RawAdif, @CreatedUtc, @ModifiedUtc, @LotwConfirmed, @LotwUploadState, @EditedUtc,
-        @WavelogUploadState, @WavelogUploadError
+        @WavelogUploadState, @WavelogUploadError, @QrzConfirmed
         """;
 
     private const string Updates = """
@@ -43,7 +43,7 @@ public sealed class QsoRepository(SqliteDatabase db)
         comment=@Comment, confirmed=@Confirmed, need_tier=@NeedTier, source=@Source, qrz_logid=@QrzLogid, upload_state=@UploadState,
         upload_error=@UploadError, eqsl_upload_state=@EqslUploadState, eqsl_upload_error=@EqslUploadError, eqsl_confirmed=@EqslConfirmed, raw_adif=@RawAdif, modified_utc=@ModifiedUtc,
         lotw_confirmed=@LotwConfirmed, lotw_upload_state=@LotwUploadState, edited_utc=@EditedUtc,
-        wavelog_upload_state=@WavelogUploadState, wavelog_upload_error=@WavelogUploadError
+        wavelog_upload_state=@WavelogUploadState, wavelog_upload_error=@WavelogUploadError, qrz_confirmed=@QrzConfirmed
         """;
 
     /// <summary>Inserts a contact and returns its id.</summary>
@@ -282,7 +282,17 @@ public sealed class QsoRepository(SqliteDatabase db)
 
     /// <summary>Maps a row to the index form.</summary>
     public static LogContact ToLogContact(QsoRecord q) =>
-        new(q.Call, q.Band, LogModeKey.Of(q.Mode, q.Submode), q.Gridsquare, q.EntityKey, q.State, q.Confirmed, q.QsoDateOn, q.LotwConfirmed);
+        new(q.Call, q.Band, LogModeKey.Of(q.Mode, q.Submode), q.Gridsquare, q.EntityKey, q.State, q.Confirmed, q.QsoDateOn, q.LotwConfirmed,
+            q.QrzConfirmed, CountyOf(q.RawAdif));
+
+    /// <summary>
+    /// The ADIF <c>CNTY</c> of a contact's original record ("MT,Gallatin"), or null. QRZ fills it in for US contacts; it has
+    /// no column of its own, so it is read from <see cref="QsoRecord.RawAdif"/> (only records that have one are parsed).
+    /// </summary>
+    public static string? CountyOf(string? rawAdif) =>
+        rawAdif is not null && rawAdif.Contains("<cnty:", StringComparison.OrdinalIgnoreCase)
+            ? Adif.AdifReader.Read(rawAdif).FirstOrDefault()?["cnty"] is { Length: > 0 } cnty ? cnty.Trim() : null
+            : null;
 
     /// <summary>
     /// Records per transaction in the batch methods (imports, syncs, LoTW). Each batch commits before the next begins, so
@@ -392,6 +402,7 @@ public sealed class QsoRepository(SqliteDatabase db)
         target.RawAdif ??= source.RawAdif;
         target.EqslConfirmed |= source.EqslConfirmed;
         target.LotwConfirmed |= source.LotwConfirmed;
+        target.QrzConfirmed |= source.QrzConfirmed;
         target.Confirmed |= source.Confirmed || target.EqslConfirmed || target.LotwConfirmed;
         if (source.LotwUploadState == UploadState.Uploaded) target.LotwUploadState = UploadState.Uploaded;
         TakeWavelogCopy(target, source);
@@ -406,6 +417,7 @@ public sealed class QsoRepository(SqliteDatabase db)
         {
             // QRZ's own confirmation can be withdrawn; LoTW and eQSL confirmations stay.
             target.Confirmed = source.Confirmed || target.EqslConfirmed || target.LotwConfirmed;
+            target.QrzConfirmed = source.QrzConfirmed;
             target.Gridsquare = source.Gridsquare ?? target.Gridsquare;
             target.Name = source.Name ?? target.Name;
             target.State = source.State ?? target.State;
@@ -435,7 +447,9 @@ public sealed class QsoRepository(SqliteDatabase db)
             if (target.UploadState is UploadState.Queued or UploadState.Failed) target.UploadState = UploadState.Uploaded;
             target.UploadError = null;
         }
-        target.Confirmed = source.Source == QsoSource.Qrz && source.QrzLogid == target.QrzLogid
+        var fromQrz = source.Source == QsoSource.Qrz && source.QrzLogid == target.QrzLogid;
+        target.QrzConfirmed = fromQrz ? source.QrzConfirmed : target.QrzConfirmed || source.QrzConfirmed;
+        target.Confirmed = fromQrz
             ? source.Confirmed || target.EqslConfirmed || target.LotwConfirmed
             : target.Confirmed || source.Confirmed || target.EqslConfirmed || target.LotwConfirmed;
     }
