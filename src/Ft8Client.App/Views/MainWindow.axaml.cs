@@ -72,9 +72,20 @@ public partial class MainWindow : Window
         AddHandler(TextInputEvent, OnText, RoutingStrategies.Tunnel);
         Deactivated += (_, _) => _held.Reset();
         AddHandler(PointerPressedEvent, (_, _) => Vm?.Activity(), RoutingStrategies.Tunnel);
+        // Handled taps too: the meters' tooltip takes the tap, and a click there should still go to Operate. A second
+        // quick click comes as a double tap instead of a tap, so that goes too.
+        OnAirBar.AddHandler(TappedEvent, OnOnAirBarTapped, RoutingStrategies.Bubble, handledEventsToo: true);
+        OnAirBar.AddHandler(DoubleTappedEvent, OnOnAirBarTapped, RoutingStrategies.Bubble, handledEventsToo: true);
     }
 
     private MainViewModel? Vm => DataContext as MainViewModel;
+
+    // The ON AIR bar goes back to Operate when clicked, except on a button in it: Halt (Esc) only halts.
+    private void OnOnAirBarTapped(object? sender, TappedEventArgs e)
+    {
+        if (e.Source is Visual source && (source is Button || source.FindAncestorOfType<Button>() is not null)) return;
+        Vm?.GoToOperate();
+    }
 
     // A held function key repeats: its macro goes once per press.
     private readonly KeyRepeatFilter _held = new();

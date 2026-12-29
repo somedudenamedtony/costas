@@ -2739,5 +2739,6 @@
  "Pins this station at the top of the list and calls it in your next slot once its contact is over.": "Zet dit station bovenaan de lijst vast en roept het in je volgende slot zodra zijn verbinding voorbij is.",
  "Calling {0} when it is free · Pinned": "{0} wordt geroepen zodra vrij · Vastgezet",
  "Calling {0} when it is free": "{0} wordt geroepen zodra vrij",
- "Queue {0}": "{0} inplannen"
+ "Queue {0}": "{0} inplannen",
+ "Go to Operate": "Naar Werken"
 }

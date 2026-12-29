@@ -2739,5 +2739,6 @@
  "Pins this station at the top of the list and calls it in your next slot once its contact is over.": "Heftet diese Station oben in der Liste an und ruft sie in Ihrem nächsten Slot, sobald ihr QSO vorbei ist.",
  "Calling {0} when it is free · Pinned": "{0} wird gerufen, sobald frei · Angeheftet",
  "Calling {0} when it is free": "{0} wird gerufen, sobald frei",
- "Queue {0}": "{0} vormerken"
+ "Queue {0}": "{0} vormerken",
+ "Go to Operate": "Zu Betrieb wechseln"
 }

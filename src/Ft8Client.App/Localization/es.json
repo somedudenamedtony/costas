@@ -2739,5 +2739,6 @@
  "Pins this station at the top of the list and calls it in your next slot once its contact is over.": "Fija esta estación arriba de la lista y la llama en tu próximo turno cuando termine su contacto.",
  "Calling {0} when it is free · Pinned": "Se llamará a {0} cuando quede libre · Fijada",
  "Calling {0} when it is free": "Se llamará a {0} cuando quede libre",
- "Queue {0}": "Encolar {0}"
+ "Queue {0}": "Encolar {0}",
+ "Go to Operate": "Ir a Operar"
 }

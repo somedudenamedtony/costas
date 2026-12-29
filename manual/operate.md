@@ -56,7 +56,9 @@ Two banners can appear under the top bar:
   can differ from the power setting on the contact card's Radio row), an **ALC** bar with *OK* or *High*, and **SWR**. A high reading
   turns yellow (SWR 2 or more, ALC high); hover for advice. A meter your radio does not report is left out, and power
   out needs Hamlib 4.6 or newer. With an instrument skin the faceplate shows the meters instead. Display only: the
-  meters never stop or change a transmission.
+  meters never stop or change a transmission. On another view (Raw decodes, Reach, Log, Awards), click anywhere on the
+  bar except **Halt (Esc)** to go back to Operate, where the contact is. Clicking only switches the view; it never
+  changes what is sent.
 - **Radio not connected** (amber) when the radio is not set up or not answering, with a **Station setup** button.
 
 A **Hunt list** bar appears below them when a station on your [Hunt list](hunt.md) is heard, with **Go to** *band*
