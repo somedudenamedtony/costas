@@ -668,6 +668,7 @@ public sealed partial class OperateViewModel : ObservableObject
                 s.Pileups.GetValueOrDefault(Callsign.Normalize(f.Station.Call)), _inContact, s.CallBusyStations));
         }
         HasFollowing = Following.Count > 0;
+        MarkCallNext();
         FollowingTitle = Loc.F("Pinned · {0}", Following.Count);
 
         Watching.Clear();
@@ -1116,6 +1117,16 @@ public sealed partial class OperateViewModel : ObservableObject
         if (row is not null) _commands.Call(row.Call);
     }
 
+    /// <summary>
+    /// Queues a pinned station to be called (or answered) when the contact in progress is over, or takes it off the
+    /// queue (owner request 2026-12-29), as Queue does on a Next in line row.
+    /// </summary>
+    [RelayCommand]
+    private void QueueFollowed(FollowRowViewModel? row)
+    {
+        if (row is { ShowQueue: true }) _commands.CallNext(row.Call, !row.Queued);
+    }
+
     /// <summary>Marks a followed station to be called once its contact is over, or cancels the mark.</summary>
     [RelayCommand]
     private void ToggleFollowedCallWhenFree(FollowRowViewModel? row)
@@ -1252,13 +1263,15 @@ public sealed partial class OperateViewModel : ObservableObject
 
     // While I am in a contact (FT8 or FT4), Next in line and Repeats rows get a Queue button beside Call that queues the
     // station rather than ending the contact (Call still switches at once); not after the first Esc, when nothing is
-    // being sent. The station in contact is not listed (WithoutContact).
+    // being sent. The station in contact is not listed (WithoutContact). Pinned rows that can be called get it too.
     private void MarkCallNext()
     {
         var callsNext = _inContact is not null && !_contactHeld && _snap is not null && ModeInfo.IsSlotted(_snap.Mode);
         QueueShown = callsNext;
         foreach (var r in Line) r.SetCallNext(callsNext && !Callsign.EqualsCall(r.Call, _inContact!), _queued.Contains(Callsign.Normalize(r.Call)));
         foreach (var r in Repeats) r.SetCallNext(callsNext && !Callsign.EqualsCall(r.Call, _inContact!), _queued.Contains(Callsign.Normalize(r.Call)));
+        // A queued station is pinned, so Pinned rows carry Queue too, and a queued one reads Queued to take it off.
+        foreach (var r in Following) r.SetCallNext(callsNext, _queued.Contains(Callsign.Normalize(r.Call)));
     }
 
     private void ApplyRepeats(IReadOnlyList<RankedStation> ranked)
@@ -1286,11 +1299,11 @@ public sealed partial class OperateViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Repeats order: stations that can be called now first, then those not confirmed on this band and mode, then the
-    /// ranker's order (calling me, chance, signal).
+    /// Repeats order: stations calling me now first (owner request 2026-12-29), then those that can be called now, then
+    /// those not confirmed on this band and mode, then the ranker's order (chance, signal).
     /// </summary>
     public static IReadOnlyList<RankedStation> RepeatOrder(IReadOnlyList<RankedStation> worked, Func<RankedStation, bool>? confirmed = null) =>
-        worked.OrderBy(r => r.Callable ? 0 : 1).ThenBy(r => confirmed?.Invoke(r) == true ? 1 : 0).ToList();
+        worked.OrderBy(r => r.CallingMeNow ? 0 : 1).ThenBy(r => r.Callable ? 0 : 1).ThenBy(r => confirmed?.Invoke(r) == true ? 1 : 0).ToList();
 
     // For a new band: the bands the country is already in the log on. Then whether the station uses LoTW.
     private string WhyTip(RankedStation r, LogIndex? log)

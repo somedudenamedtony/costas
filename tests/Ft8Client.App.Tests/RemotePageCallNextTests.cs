@@ -87,4 +87,50 @@ public sealed class RemotePageCallNextTests
     {
         Click("queueButton", "{ call: 'JA1AAA', button: 'Call', next: 'next' }", radioOk: false).Should().Contain("|true|");
     }
+
+    // pinnedRow with the page's real queueButton and stand-ins for the other buttons: prints the row's buttons in order.
+    private static string PinnedButtons(string row)
+    {
+        var queue = RemotePageScript.FunctionRegex("queueButton").Match(RemotePageScript.Page()).Value;
+        return RemotePageScript.Run("pinnedRow", Stubs + queue + $$"""
+
+            // Replaces the stub el (a later declaration wins): pinnedRow appends to its elements.
+            function el(tag, cls, text) {
+              return { tag, className: cls || "", textContent: text || "", attrs: {}, children: [], setAttribute(k, v) { this.attrs[k] = v; },
+                append(...xs) { this.children.push(...xs); } };
+            }
+            const elx = el;
+            function pinButton(call) { return elx("button", "pin", "pin"); }
+            function callButton(call, text) { return text ? elx("button", "", text) : null; }
+            function freeButton(call, marked) { return elx("button", "", marked ? "Cancel" : "Call when free"); }
+            function acts(...items) { const a = elx("span", "acts2"); a.append(...items.filter(Boolean)); return a; }
+            function openDetails() {}
+            const r = pinnedRow({{row}});
+            const a = r.item.children.find(c => c.className === "acts2");
+            const q = a.children.find(c => c.textContent.startsWith("Queue"));
+            if (q) q.onclick();
+            console.log(a.children.map(c => c.textContent).join(",") + "|" + sent.join(";"));
+            """);
+    }
+
+    [Fact]
+    public void PinnedRow_InContact_QueueBesideCall()
+    {
+        PinnedButtons("{ call: 'JA1AAA', need: '', calling: '', status: '', where: '', db: '', button: 'Call', canMarkFree: false, next: 'next' }")
+            .Should().Be("pin,Call,Queue|callNext {\"call\":\"JA1AAA\",\"on\":true}");
+    }
+
+    [Fact]
+    public void PinnedRow_Queued_QueuedTakesItOff()
+    {
+        PinnedButtons("{ call: 'JA1AAA', need: '', calling: '', status: '', where: '', db: '', button: 'Call', canMarkFree: false, next: 'queued' }")
+            .Should().Be("pin,Call,Queued|callNext {\"call\":\"JA1AAA\",\"on\":false}");
+    }
+
+    [Fact]
+    public void PinnedRow_NoContact_NoQueue()
+    {
+        PinnedButtons("{ call: 'JA1AAA', need: '', calling: '', status: '', where: '', db: '', button: 'Call', canMarkFree: false, next: '' }")
+            .Should().Be("pin,Call|");
+    }
 }

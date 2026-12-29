@@ -30,4 +30,10 @@ public sealed record RemotePinned(string Call, string Where, string Need, string
 
     /// <summary>True while I am in a contact with it, so the row is marked as on the desk.</summary>
     public bool InContact { get; init; }
+
+    /// <summary>
+    /// Queue beside Call during a contact (owner request 2026-12-29), as on a Next in line row: blank when not offered,
+    /// "next" when Queue shows, "queued" once it is queued (Queued takes it off).
+    /// </summary>
+    public string Next { get; init; } = string.Empty;
 }

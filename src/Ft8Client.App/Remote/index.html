@@ -1170,7 +1170,7 @@ function pinnedRow(p) {
   line3.append(age);
   left.append(line3);
   left.onclick = () => openDetails(p.call);
-  it.append(left, acts(pinButton(p.call, true), callButton(p.call, p.button), p.canMarkFree ? freeButton(p.call, p.callWhenFree) : null));
+  it.append(left, acts(pinButton(p.call, true), callButton(p.call, p.button), queueButton(p, ""), p.canMarkFree ? freeButton(p.call, p.callWhenFree) : null));
   return { item: it, age };
 }
 function renderPinned(box, s) {

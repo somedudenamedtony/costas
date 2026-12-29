@@ -99,7 +99,7 @@ public static class RemoteStateBuilder
             AutoCall = s.AutoCall,
             CallWhenFreeArmed = s.CallWhenFree.Count > 0,
             CanAutoCall = slotted,
-            Pinned = [.. s.Rank.Following.Select(f => Pinned(f, s, nowUtc, units, marked, inContact))],
+            Pinned = [.. s.Rank.Following.Select(f => Pinned(f, s, nowUtc, units, marked, inContact, queue))],
             Line = [.. OperateViewModel.WithoutContact(s.Rank.Line, inContact ? s.Contact!.DxCall : null).Take(MaxLine).Select(x => Row(new StationRowViewModel(x, 0, units, nowUtc, log?.LastContactWith(x.Station.Call), band: s.Band), s, queue))],
             Band = s.Band,
             Mode = ModeInfo.Name(s.Mode),
@@ -162,12 +162,15 @@ public static class RemoteStateBuilder
     }
 
     // A Pinned row, with the same wording as the Operate view's.
-    private static RemotePinned Pinned(RankedStation f, SessionSnapshot s, DateTime nowUtc, DistanceUnit units, HashSet<string> marked, bool inContact)
+    // Queue shows on it during a contact, as at the desk, when it can be called now.
+    private static RemotePinned Pinned(RankedStation f, SessionSnapshot s, DateTime nowUtc, DistanceUnit units, HashSet<string> marked, bool inContact,
+                                       CallNextState q)
     {
         var x = new FollowRowViewModel(f, nowUtc, units, marked.Contains(f.Station.Call), s.FollowedQuiet.Contains(f.Station.Call, StringComparer.Ordinal),
             s.Band, s.Pileups.GetValueOrDefault(Callsign.Normalize(f.Station.Call)), inContact ? s.Contact!.DxCall : null, s.CallBusyStations);
+        x.SetCallNext(q.InContact is not null, q.Queued.Contains(Callsign.Normalize(x.Call)));
         return new RemotePinned(x.Call, x.Where, x.Why, x.Status, x.Db, x.LastHeard, x.ShowCall ? x.CallText : string.Empty,
-            x.CanMarkFree, x.CallWhenFree) { Calling = x.Callers, InContact = x.IsInContact };
+            x.CanMarkFree, x.CallWhenFree) { Calling = x.Callers, InContact = x.IsInContact, Next = !x.ShowQueue ? string.Empty : x.Queued ? "queued" : "next" };
     }
 
     // What Call next needs for the rows, as the Operate view works it out: the station in contact (FT8 or FT4 only, and not

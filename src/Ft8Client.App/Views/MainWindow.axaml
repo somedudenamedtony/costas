@@ -309,8 +309,16 @@
     <!-- Views -->
     <!-- Update bar -->
     <!-- Radio state: red while keyed, yellow when no radio is connected. -->
-    <Border Grid.Row="2" IsVisible="{Binding Transmitting}" Background="{DynamicResource OnAirBrush}" Padding="16,10"
+    <!-- Clicking the bar (anywhere but Halt) from another view goes back to Operate, where the contact is. -->
+    <Border x:Name="OnAirBar" Grid.Row="2" IsVisible="{Binding Transmitting}" Background="{DynamicResource OnAirBrush}" Padding="16,10"
+            Classes.to-operate="{Binding OnAirGoesToOperate}"
             AutomationProperties.Name="{l:Tr 'On air'}" AutomationProperties.LiveSetting="Assertive">
+      <Border.Styles>
+        <Style Selector="Border#OnAirBar.to-operate">
+          <Setter Property="Cursor" Value="Hand" />
+          <Setter Property="ToolTip.Tip" Value="{l:Tr 'Go to Operate'}" />
+        </Style>
+      </Border.Styles>
       <DockPanel>
         <Button DockPanel.Dock="Right" Content="{l:Tr 'Halt (Esc)'}" Command="{Binding HaltCommand}" Background="White" Foreground="#D11F1F"
                 FontWeight="SemiBold" Padding="14,4" />

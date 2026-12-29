@@ -101,4 +101,12 @@ public class RepeatRowViewModelTests
             r => r.Station.Call is "A1A" or "D1D");
         order.Select(r => r.Station.Call).Should().Equal("C1C", "A1A", "B1B", "D1D");
     }
+
+    [Fact]
+    public void RepeatOrder_CallerConfirmed_CallerFirstAheadOfNotConfirmed()
+    {
+        var order = OperateViewModel.RepeatOrder([Ranked("A1A", true), Ranked("B1B", true), Ranked("C1C", true, StationState.CallingMe)],
+            r => r.Station.Call is "C1C");
+        order.Select(r => r.Station.Call).Should().Equal("C1C", "A1A", "B1B");
+    }
 }

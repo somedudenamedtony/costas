@@ -22,6 +22,11 @@ it is calling you, answered) as soon as the contact is over, in your very next s
 **Queued**; click it again to take the station off the queue. Hover the button to see what it will do. The Call
 column widens while **Queue** shows; on a small window Chance and Where trim to make the room, so Last heard stays.
 
+A queued station is also [pinned](operate.md#pinned), so it moves up into the **Pinned** card and stays in sight there
+while your contact runs, whatever it does. Its Pinned row has the same **Queue** / **Queued** button beside **Call**.
+Taking a station off the queue leaves it pinned; click the filled pin to unpin it. It unpins itself once a contact
+with it is logged. With eight stations pinned already, the station is still queued but stays in Next in line.
+
 - If the queued station is working someone else by the time your contact ends, it is called once it is free, as
   [Call when free](operate.md#call-when-free) does (a queued station that moves to Watching shows **Cancel** there).
 - You can queue more than one station. The first one queued that can be called goes first.
