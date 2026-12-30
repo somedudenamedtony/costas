@@ -31,4 +31,19 @@ internal static class HeadlessSessionExtensions
             }
             return true;
         }, ct);
+
+    /// <summary>The same for a test that awaits (an async command, say), still on the UI thread throughout.</summary>
+    public static Task DispatchThenStop(this HeadlessUnitTestSession session, AppHost host, Func<Task> test, CancellationToken ct) =>
+        session.Dispatch<bool>(async () =>
+        {
+            try
+            {
+                await test();
+            }
+            finally
+            {
+                await host.DisposeAsync();
+            }
+            return true;
+        }, ct);
 }

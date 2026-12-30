@@ -236,6 +236,54 @@ public class StatusLightsTests
             }
         });
 
+    [Fact]
+    public Task TopBar_DriftNoticeNarrowed_FoldsBeforeTheDotsAndComesBack() =>
+        RadioControlsLayoutTests.RunAsync(2560, 1440, (host, vm, window) =>
+        {
+            vm.DriftWatch = new Ft8Client.Core.Bands.DialDriftWatch(TimeSpan.Zero);
+            vm.HoldLightsForTests = true;
+            vm.ApplyLights(AllOk);
+            // Off the usual dial on the (simulated) radio itself, so every refresh agrees.
+            host.Rig.SetFrequencyAsync(14_073_986, CancellationToken.None).GetAwaiter().GetResult();
+            host.Session.SetDial(14_073_986);
+            vm.Apply(host.Session.Snapshot);
+            vm.Tick();
+            Settle(window);
+            var whole = window.FindControl<Border>("DriftNotice")!;
+            var folded = window.FindControl<Button>("DriftFoldedButton")!;
+            var dots = window.FindControl<ItemsControl>("StatusDots")!;
+            var left = window.FindControl<StackPanel>("TopLeft")!;
+            var right = window.FindControl<StackPanel>("TopRight")!;
+            var bar = window.FindControl<DockPanel>("TopBar")!;
+            vm.DriftVisible.Should().BeTrue();
+            whole.IsEffectivelyVisible.Should().BeTrue("a wide bar has room for the whole notice");
+            folded.IsVisible.Should().BeFalse();
+            var natural = left.Bounds.Width + right.Bounds.Width;
+
+            // Just too narrow for the whole notice beside the dots: it folds into its button, and the dots stay.
+            bar.Width = natural + 12 - 1;
+            Settle(window);
+            vm.DriftFolded.Should().BeTrue();
+            whole.IsVisible.Should().BeFalse();
+            folded.IsEffectivelyVisible.Should().BeTrue();
+            dots.IsVisible.Should().BeTrue("the notice gives way before the status dots do");
+            (X(left, window) + left.Bounds.Width).Should().BeLessThanOrEqualTo(X(right, window) + 0.5, "the top bar still fits on one line");
+
+            // Room again: whole once more.
+            bar.Width = double.NaN;
+            Settle(window);
+            vm.DriftFolded.Should().BeFalse();
+            whole.IsEffectivelyVisible.Should().BeTrue();
+
+            // Back on the usual dial: neither form shows.
+            host.Rig.SetFrequencyAsync(14_074_000, CancellationToken.None).GetAwaiter().GetResult();
+            host.Session.SetDial(14_074_000);
+            vm.Apply(host.Session.Snapshot);
+            Settle(window);
+            whole.IsVisible.Should().BeFalse();
+            folded.IsVisible.Should().BeFalse();
+        });
+
     internal static Button Lights(Window window) => window.FindControl<Button>("StatusLightsButton")!;
 
     private static double X(Control c, Window window) => c.TranslatePoint(default, window)!.Value.X;

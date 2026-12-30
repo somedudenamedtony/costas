@@ -103,7 +103,7 @@ public sealed class AppHost : IAsyncDisposable
     private static readonly HashSet<string> TrackedFeatures = new(StringComparer.Ordinal)
     {
         "station_called", "cq_started", "caller_answered", "caller_dismissed", "call_when_free", "call_next", "station_pinned", "call_anyway", "auto_call_started", "hunt_added", "call_blocked",
-        "hunt_go", "cluster_go", "tune", "contest_start", "contest_export", "macro_sent", "remote_connected", "remote_action", "view_opened",
+        "hunt_go", "cluster_go", "tune", "dial_drift_go", "contest_start", "contest_export", "macro_sent", "remote_connected", "remote_action", "view_opened",
         "window_opened", "contact_logged",
     };
 
@@ -1236,6 +1236,7 @@ public sealed class AppHost : IAsyncDisposable
                 s.Operating.Mode = ModeInfo.Name(mode);
             });
             SlotClock.SetMode(mode);
+            Interlocked.Exchange(ref _chosenDialHz, 0);
             Session.SetBand(band, mode);
             Usage?.Count("band_changed", UsageEvents.BandChanged(band, ModeInfo.Name(mode), via));
             await StopTransmitterForRetuneAsync().ConfigureAwait(false);
@@ -1267,6 +1268,14 @@ public sealed class AppHost : IAsyncDisposable
         if (Transmitter.Transmitting) await Transmitter.HaltAsync().ConfigureAwait(false);
         else Transmitter.CancelPending();
     }
+
+    private long _chosenDialHz;
+
+    /// <summary>
+    /// The dial the operator last tuned to through Costas (typed, saved, Go to), or null. A band change from the menu or
+    /// the radio forgets it. The off-frequency notice stays quiet while the radio sits on this dial.
+    /// </summary>
+    public long? ChosenDialHz => Interlocked.Read(ref _chosenDialHz) is var hz and > 0 ? hz : null;
 
     /// <summary>
     /// Tunes to a dial frequency the operator typed or saved, on the band it belongs to (changing band if needed).
@@ -1302,6 +1311,7 @@ public sealed class AppHost : IAsyncDisposable
         try
         {
             await RigTuning.TuneAsync(_rig, hz, RigMode.PktUsb, _cts.Token).ConfigureAwait(false);
+            Interlocked.Exchange(ref _chosenDialHz, hz);
             Session.SetDial(hz);
             return null;
         }
@@ -1945,6 +1955,7 @@ public sealed class AppHost : IAsyncDisposable
         var mode = Session.Config.Mode;
         Log.Information("Radio changed band to {Band} ({Dial} Hz); following it", band, dialHz);
         Settings.Update(s => s.Operating.Band = band);
+        Interlocked.Exchange(ref _chosenDialHz, 0);
         Session.SetBand(band, mode, dialHz);
         Usage?.Count("band_changed", UsageEvents.BandChanged(band, ModeInfo.Name(mode), "radio"));
         await StopTransmitterForRetuneAsync().ConfigureAwait(false);

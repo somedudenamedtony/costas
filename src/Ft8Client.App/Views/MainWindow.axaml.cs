@@ -112,7 +112,7 @@ public partial class MainWindow : Window
         // The lights' words come and go without the top bar changing size while they are folded away.
         vm.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(MainViewModel.StatusAttentionText)) QueueFitStatusLights();
+            if (e.PropertyName is nameof(MainViewModel.StatusAttentionText) or nameof(MainViewModel.DriftText)) QueueFitStatusLights();
         };
         vm.Operate.SideTab = Math.Clamp(w.SideTab, OperateViewModel.BandTab, OperateViewModel.SessionTab);
         vm.Operate.SideCollapsed = w.SideCollapsed;
@@ -288,13 +288,15 @@ public partial class MainWindow : Window
     {
         var room = TopBar.Bounds.Width;
         if (room <= 0) return;
-        var left = RowWidth(TopLeft, null);
         var others = RowWidth(TopRight, StatusLightsButton);
         var b = StatusLightsButton;
         var chrome = b.Margin.Left + b.Margin.Right + b.Padding.Left + b.Padding.Right + b.BorderThickness.Left + b.BorderThickness.Right
                      + TopRight.Spacing;
         var count = Vm?.Indicators.Count ?? 0;
         var dots = count == 0 ? 0 : (count * StatusDotSize) + ((count - 1) * StatusDotSpacing);
+        var bandModeDial = RowWidth(TopLeft, null, DriftNotice, DriftFoldedButton);
+        // The off-frequency notice shows whole only where the status dots keep their room; otherwise it folds.
+        var left = bandModeDial + DriftNoticeWidth(room - others - chrome - dots - TopBarGap - bandModeDial);
         StatusAttention.Measure(Size.Infinity);
         var hasWords = StatusAttention.IsVisible && StatusAttention.DesiredSize.Width > 0;
         var words = hasWords ? StatusLightsSpacing + StatusAttention.DesiredSize.Width : 0;
@@ -310,15 +312,36 @@ public partial class MainWindow : Window
         }
     }
 
+    // The off-frequency notice's width, once it has chosen to show whole or folded into one small button: whole when it
+    // fits in the room (what the band, mode, dial, tabs, clock and status dots leave). A hidden control
+    // measures nothing, so the width of the form not showing is the one last seen (whole is shown first); and a folded
+    // notice opens again only with some room to spare, so it does not flip back and forth when the text changes length.
+    private double DriftNoticeWidth(double room)
+    {
+        if (Vm is not { DriftVisible: true } vm) return 0;
+        if (DriftNotice.IsVisible && DriftNotice.DesiredSize.Width > 0) _driftWholeWidth = DriftNotice.DesiredSize.Width;
+        if (DriftFoldedButton.IsVisible && DriftFoldedButton.DesiredSize.Width > 0) _driftFoldedWidth = DriftFoldedButton.DesiredSize.Width;
+        var spare = room - TopLeft.Spacing;
+        var fold = vm.DriftFolded ? _driftWholeWidth + DriftUnfoldSpare > spare : _driftWholeWidth > spare;
+        if (vm.DriftFolded != fold) vm.DriftFolded = fold;
+        return TopLeft.Spacing + (fold ? _driftFoldedWidth : _driftWholeWidth);
+    }
+
+    private double _driftWholeWidth;
+    private double _driftFoldedWidth;
+    private const double DriftUnfoldSpare = 12;
+
+    private void OnDriftChosen(object? sender, RoutedEventArgs e) => DriftFoldedButton.Flyout?.Hide();
+
     // The natural width of a row of controls, leaving one out: its children as measured (a horizontal stack measures them
     // without a width limit), plus the gaps between them.
-    private static double RowWidth(StackPanel row, Control? except)
+    private static double RowWidth(StackPanel row, Control? except, params Control[] alsoExcept)
     {
         var width = 0.0;
         var shown = 0;
         foreach (var child in row.Children)
         {
-            if (!child.IsVisible || ReferenceEquals(child, except)) continue;
+            if (!child.IsVisible || ReferenceEquals(child, except) || alsoExcept.Contains(child)) continue;
             width += child.DesiredSize.Width;
             shown++;
         }
