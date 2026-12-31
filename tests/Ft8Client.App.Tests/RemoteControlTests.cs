@@ -189,7 +189,7 @@ public class RemoteControlTests
 
         var note = await Make().HandleAsync("phone", new RemoteCommand("autoCall", On: true));
 
-        note.Should().Be("Auto-call is for FT8 and FT4.");
+        note.Should().Be("Auto-call is for FT8, FT4 and FT2.");
         _target.Calls.Should().BeEmpty();
     }
 

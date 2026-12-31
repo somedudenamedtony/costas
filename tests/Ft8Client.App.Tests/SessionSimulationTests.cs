@@ -42,11 +42,11 @@ public class SessionSimulationTests
         {
             if (!_active) return null;
             _active = false;
-            var s = new short[ModeInfo.DecoderSamples(mode)];
+            var s = new short[ModeInfo.RecordSamples(mode)];
             var rng = new Random(slotStartUtc.Second);
             var mix = Mixer?.Invoke(slotStartUtc, mode);
             for (var i = 0; i < s.Length; i++)
-                s[i] = (short)Math.Clamp(((rng.NextDouble() - 0.5) * 0.01 + (mix is null ? 0 : mix[i])) * 32767, short.MinValue, short.MaxValue);
+                s[i] = (short)Math.Clamp(((rng.NextDouble() - 0.5) * 0.01 + (mix is null || i >= mix.Length ? 0 : mix[i])) * 32767, short.MinValue, short.MaxValue);
             return new SlotAudio(slotStartUtc, mode, s);
         }
     }
@@ -120,6 +120,46 @@ public class SessionSimulationTests
         txSlots.Intersect(decodedSlots).Should().BeEmpty("nothing is recorded or decoded in a slot we transmit in");
         // PTT was only ever asserted for our planned transmissions, each released.
         d.Rig.PttLog.Count(p => p.On).Should().Be(d.Rig.PttLog.Count(p => !p.On));
+    }
+
+    [Fact]
+    public async Task SimulatePartner_Ft2_ContactsLogAsMfskFt2InShortSlots()
+    {
+        Assert.SkipWhen(Jt9Locator.Find() is null, "jt9 is not installed.");
+        var partner = SimulatedPartner.FromFile(Path.Combine(TestPaths.Samples, "partners.txt"));
+        var source = new SilentSource { Mixer = partner.Mix };
+        var db = new SqliteDatabase(Path.Combine(Directory.CreateTempSubdirectory("ft2partner").FullName, "log.db"));
+        var qsos = new QsoRepository(db);
+        var log = new DatabaseSessionLog(qsos, new UploadQueueRepository(db), () => "home", () => true);
+        var config = Config() with { Mode = Mode.Ft2, Contact = new ContactSettings { WatchdogMinutes = 60 } };
+        var d = new SimDriver(source, config, log);
+        d.Session.Transmitting += partner.OnTransmitted;
+        var tx = new List<PreparedTx>();
+        var decodedSlots = new HashSet<DateTime>();
+        d.Session.Transmitting += (t, _) => tx.Add(t);
+        d.Session.SlotDecoded += (slot, _, _) => decodedSlots.Add(slot);
+
+        await d.RunModeSlotsAsync(4);
+        d.Rig.PttLog.Should().BeEmpty("no transmission before the operator's command");
+
+        d.Session.ToggleCq();
+        for (var i = 0; i < 80 && qsos.Count() < 3; i++) await d.RunModeSlotsAsync(1);
+
+        var logged = qsos.List().OrderBy(q => q.QsoDateOn).ToList();
+        logged.Should().HaveCountGreaterThanOrEqualTo(3);
+        logged.Select(q => q.Call).Take(3).Should().Equal("K1ABC", "VE7HLB", "JA1QRS");
+        logged.Should().OnlyContain(q => q.Mode == "MFSK" && q.Submode == "FT2" && q.Band == "20m" && q.RstSent != null && q.RstRcvd != null);
+        tx.Should().NotBeEmpty().And.OnlyContain(t => t.Mode == Mode.Ft2);
+        tx.Select(t => t.Plan.SlotStartUtc).Should().OnlyContain(s => (s - s.Date).Ticks % ModeInfo.SlotLength(Mode.Ft2).Ticks == 0, "every transmission starts on an FT2 slot");
+        tx.Select(t => t.Plan.SlotStartUtc).Intersect(decodedSlots).Should().BeEmpty("nothing is recorded or decoded in a slot we transmit in");
+        // The rendered audio is 105 FT2 symbols: 2.52 s at the output rate.
+        tx.Should().OnlyContain(t => Math.Abs(t.Duration.TotalMilliseconds - 2_520) < 1);
+
+        // Halt ends the run; every PTT on was released.
+        await d.Session.HaltAsync();
+        await d.RunModeSlotsAsync(2);
+        d.Rig.PttLog.Count(p => p.On).Should().Be(d.Rig.PttLog.Count(p => !p.On));
+        d.Rig.PttLog.Last().On.Should().BeFalse();
     }
 
     [Fact]

@@ -215,7 +215,7 @@
                   <ComboBoxItem Content="{l:Tr 'Rig'}" />
                   <ComboBoxItem Content="{l:Tr 'Fake It'}" />
                 </ComboBox>
-                <TextBlock Classes="help" TextWrapping="Wrap" Text="{l:Tr 'FT8 and FT4 only. Rig sends on the radio\'s second VFO, set to the same mode as the first; Fake It moves the dial for each transmission and puts it back. Either way the audio stays between 1500 and 2000 Hz and the signal goes out where you put it. Both need CAT. Leave split off on the radio: Costas turns it on itself.'}" />
+                <TextBlock Classes="help" TextWrapping="Wrap" Text="{l:Tr 'FT8, FT4 and FT2 only. Rig sends on the radio\'s second VFO, set to the same mode as the first; Fake It moves the dial for each transmission and puts it back. Either way the audio stays between 1500 and 2000 Hz and the signal goes out where you put it. Both need CAT. Leave split off on the radio: Costas turns it on itself.'}" />
               </StackPanel>
             </Grid>
             <Grid Classes="field" ColumnDefinitions="210,*">
@@ -316,14 +316,14 @@
                   <TextBox Text="{Binding CommandStartLimit}" Width="70" AutomationProperties.Name="{l:Tr 'Late start for a click, in seconds'}" />
                   <TextBlock Text="{l:Tr 'seconds into my slot, at most'}" VerticalAlignment="Center" />
                 </StackPanel>
-                <TextBlock Classes="help" Text="{l:Tr 'When you click Call or CQ after your slot has started, it still goes out in this slot up to this late, leaving out the part of the message already past. Later, it waits for your next slot. 0 to 5 seconds, default 5; FT4 never more than 3, as its message is only 5 seconds long. In FT8, a message up to 4.5 seconds short still decodes down to about -15 dB, and 5 seconds short down to about -5 dB; 6 seconds short never decodes, so 5 is the most.'}" TextWrapping="Wrap" />
+                <TextBlock Classes="help" Text="{l:Tr 'When you click Call or CQ after your slot has started, it still goes out in this slot up to this late, leaving out the part of the message already past. Later, it waits for your next slot. 0 to 5 seconds, default 5; FT4 never more than 3, as its message is only 5 seconds long, and FT2 never more than 0.55. In FT8, a message up to 4.5 seconds short still decodes down to about -15 dB, and 5 seconds short down to about -5 dB; 6 seconds short never decodes, so 5 is the most.'}" TextWrapping="Wrap" />
               </StackPanel>
             </Grid>
             <Grid Classes="field" ColumnDefinitions="210,*">
               <TextBlock Classes="label" Text="{l:Tr 'Double-click'}" />
               <StackPanel Grid.Column="1">
                 <CheckBox Content="{l:Tr 'Double-click a station during a contact to abandon it and call the new one'}" IsChecked="{Binding DoubleClickSwitches}" />
-                <TextBlock Classes="help" Text="{l:Tr 'FT8 and FT4, in Next in line and Repeats. The contact ends at once, as with Abandon (one already logged stays in the log), and the new station is called in this slot if there is still time, otherwise in your next slot. Off: during a contact a double-click does nothing; use Abandon first. Enter never switches.'}" TextWrapping="Wrap" />
+                <TextBlock Classes="help" Text="{l:Tr 'FT8, FT4 and FT2, in Next in line and Repeats. The contact ends at once, as with Abandon (one already logged stays in the log), and the new station is called in this slot if there is still time, otherwise in your next slot. Off: during a contact a double-click does nothing; use Abandon first. Enter never switches.'}" TextWrapping="Wrap" />
               </StackPanel>
             </Grid>
             <Grid Classes="field" ColumnDefinitions="210,*">

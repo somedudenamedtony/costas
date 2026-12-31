@@ -232,7 +232,7 @@ public class RemoteStateBuilderTests
     [Fact]
     public void Build_Modes_ListEveryModeWithFrequencies()
     {
-        RemoteStateBuilder.Build(Snap(), Now, Ctx, "you", null).Modes.Should().Equal("FT8", "FT4", "PSK31", "PSK63", "RTTY", "WSPR");
+        RemoteStateBuilder.Build(Snap(), Now, Ctx, "you", null).Modes.Should().Equal("FT8", "FT4", "FT2", "PSK31", "PSK63", "RTTY", "WSPR");
 
         // A mode with no frequencies in the table is left out, as it cannot be switched to; the mode in use always shows.
         var ctx = Ctx with { Bands = m => m is Mode.Ft8 or Mode.Rtty ? ["20m"] : [] };

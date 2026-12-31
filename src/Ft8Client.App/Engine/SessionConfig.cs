@@ -8,6 +8,7 @@
 
 using Ft8Client.Core;
 using Ft8Client.Core.Contacts;
+using Ft8Client.Core.Ft2;
 using Ft8Client.Core.Keyboard;
 using Ft8Client.Core.Ranking;
 using Ft8Client.Core.Time;
@@ -18,7 +19,7 @@ namespace Ft8Client.App.Engine;
 /// <summary>Operating configuration of a session, taken from settings.</summary>
 public sealed record SessionConfig
 {
-    /// <summary>How FT8 and FT4 go out split: <see cref="Ft8Client.Data.Settings.SplitOperations"/> None, Rig or Fake It.</summary>
+    /// <summary>How FT8, FT4 and FT2 go out split: <see cref="Ft8Client.Data.Settings.SplitOperations"/> None, Rig or Fake It.</summary>
     public string SplitOperation { get; init; } = Ft8Client.Data.Settings.SplitOperations.None;
 
     /// <summary>My call.</summary>
@@ -68,10 +69,45 @@ public sealed record SessionConfig
 
     /// <summary>
     /// <see cref="CommandStartLimit"/> for a mode. FT4 is held to <see cref="Ft4CommandStartCap"/>, the fixed limit it
-    /// had before the setting existed, since a 5 s late start would leave nothing of its message.
+    /// had before the setting existed, since a 5 s late start would leave nothing of its message; FT2 to
+    /// <see cref="Ft2Timing.CommandStartCap"/>.
     /// </summary>
-    public TimeSpan CommandStartLimitFor(Mode mode) =>
-        ModeInfo.Slotted(mode) == Mode.Ft4 && CommandStartLimit > Ft4CommandStartCap ? Ft4CommandStartCap : CommandStartLimit;
+    public TimeSpan CommandStartLimitFor(Mode mode) => ModeInfo.Slotted(mode) switch
+    {
+        Mode.Ft4 => Min(CommandStartLimit, Ft4CommandStartCap),
+        Mode.Ft2 => Min(CommandStartLimit, Ft2Timing.CommandStartCap),
+        _ => CommandStartLimit,
+    };
+
+    /// <summary>
+    /// <see cref="LateStartLimit"/> for a mode: FT2 never more than <see cref="Ft2Timing.LateStartCap"/>, so a whole
+    /// message sent late still ends inside its 3.75 s slot.
+    /// </summary>
+    public TimeSpan LateStartLimitFor(Mode mode) => mode == Mode.Ft2 ? Min(LateStartLimit, Ft2Timing.LateStartCap) : LateStartLimit;
+
+    /// <summary>
+    /// How late after its Tx start an automatic transmission (a reply, the next CQ) may still start in the current
+    /// slot. FT8 and FT4: <see cref="LateStartLimit"/>, the whole message shifted later. FT2's slot is too short to
+    /// shift a message far, and its decodes land close to the next Tx start, so a late FT2 reply keeps its place in the
+    /// slot with its start left out, up to <see cref="Ft2Timing.CommandStartCap"/>, rather than waiting a whole cycle.
+    /// </summary>
+    public TimeSpan AutoStartLimitFor(Mode mode) => mode == Mode.Ft2 ? Ft2Timing.CommandStartCap : LateStartLimit;
+
+    /// <summary>
+    /// True when a late start in <paramref name="mode"/> keeps the message's place in the slot and leaves out the part
+    /// already past, rather than shifting the whole message later: a command past the late-start limit in any mode,
+    /// and in FT2 an automatic transmission past it too.
+    /// </summary>
+    public static bool AlignsLateStart(Mode mode, bool command) => command || mode == Mode.Ft2;
+
+    /// <summary>
+    /// <see cref="ClockBlockSeconds"/> for a mode: FT2 never more than <see cref="Ft2Timing.ClockBlockSeconds"/>, since
+    /// its decoders search only about half a second either side of the usual start.
+    /// </summary>
+    public double ClockBlockSecondsFor(Mode mode) =>
+        mode == Mode.Ft2 ? Math.Min(ClockBlockSeconds, Ft2Timing.ClockBlockSeconds) : ClockBlockSeconds;
+
+    private static TimeSpan Min(TimeSpan a, TimeSpan b) => a < b ? a : b;
 
     /// <summary>PTT lead.</summary>
     public TimeSpan PttLead { get; init; } = TimeSpan.FromMilliseconds(200);

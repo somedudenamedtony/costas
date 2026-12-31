@@ -12,6 +12,7 @@ using Ft8Client.Core;
 using Ft8Client.Core.Bands;
 using Ft8Client.Core.Contacts;
 using Ft8Client.Core.Encoding;
+using Ft8Client.Core.Ft2;
 using Ft8Client.Core.Time;
 using Ft8Client.Core.Transmit;
 using Ft8Client.Core.Wspr;
@@ -128,8 +129,12 @@ public sealed class Transmitter
     /// <summary>Why the audio output stopped working, or null. Cleared when a new output is set.</summary>
     public string? OutputFault => _outputFault;
 
-    /// <summary>A start later than this after its mark is skipped.</summary>
+    /// <summary>A start later than this after its mark is skipped (FT2: never more than <see cref="Ft2Timing.LateStartCap"/>).</summary>
     public TimeSpan LateStartLimit { get; set; } = TimeSpan.FromSeconds(1);
+
+    /// <summary><see cref="LateStartLimit"/> for a mode: FT2's 3.75 s slot leaves room for no more than 0.4 s.</summary>
+    public TimeSpan LateStartLimitFor(Mode mode) =>
+        mode == Mode.Ft2 && LateStartLimit > Ft2Timing.LateStartCap ? Ft2Timing.LateStartCap : LateStartLimit;
 
     /// <summary>True while PTT is asserted or audio is playing.</summary>
     public bool Transmitting
@@ -297,7 +302,7 @@ public sealed class Transmitter
             return null;
         }
         var operation = SplitOperations.Normalize(guard.SplitOperation);
-        var split = (mode is Mode.Ft8 or Mode.Ft4) && operation != SplitOperations.None;
+        var split = ModeInfo.IsSlotted(mode) && operation != SplitOperations.None;
         if (split && _rig is VoxRig)
         {
             refusal = Refuse("split", Loc.T("Split operation requires CAT. Select None for VOX."));
@@ -440,7 +445,7 @@ public sealed class Transmitter
 
         switch (e.Mark)
         {
-            case SlotMark.PttOn when e.LateBy <= LateStartLimit:
+            case SlotMark.PttOn when e.LateBy <= LateStartLimitFor(tx.Mode):
                 lock (_gate)
                 {
                     // A Halt (or a new Prepare, a hold or a late start) since the capture above: leave PTT alone.
@@ -449,7 +454,7 @@ public sealed class Transmitter
                 }
                 KeyOn(epoch, tx);
                 break;
-            case SlotMark.TxStart when e.LateBy <= LateStartLimit:
+            case SlotMark.TxStart when e.LateBy <= LateStartLimitFor(tx.Mode):
                 lock (_gate)
                 {
                     if (!StillNext(tx, epoch)) return; // halted or replaced since the capture above
@@ -523,6 +528,7 @@ public sealed class Transmitter
                 _hold = null;
                 _ptt = true;
                 _lateAudioDueUtc = _clock.UtcNow + h.PttLead;
+                _lateAlignUtc = h.AlignToUtc;
                 keyHeld = _next;
             }
         }
@@ -549,7 +555,7 @@ public sealed class Transmitter
                 _next = null;
                 // An answer that took longer than the late-start limit: the message keeps its place in the slot and
                 // the part already past is left out, so it still ends before the next slot begins.
-                if (_lateAlignUtc is null && _answerWaitMarkUtc is { } mark && _clock.UtcNow - mark > LateStartLimit) _lateAlignUtc = mark;
+                if (_lateAlignUtc is null && _answerWaitMarkUtc is { } mark && _clock.UtcNow - mark > LateStartLimitFor(n.Mode)) _lateAlignUtc = mark;
                 _answerWaitMarkUtc = null;
                 if (_lateAlignUtc is { } align)
                 {
