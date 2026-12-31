@@ -20,8 +20,12 @@ public static class WsjtxMessages
     /// <summary>The highest schema advertised in the heartbeat.</summary>
     public const uint MaxSchema = 3;
 
-    /// <summary>WSJT-X's mode character for a mode name (<c>~</c> FT8, <c>+</c> FT4).</summary>
-    public static string ModeChar(string mode) => mode.Equals("FT4", StringComparison.OrdinalIgnoreCase) ? "+" : "~";
+    /// <summary>
+    /// WSJT-X's mode character for a mode name (<c>~</c> FT8, <c>+</c> FT4), and <c>*</c> for FT2, the character WS sends
+    /// (JTAlert reads FT2 decodes by it).
+    /// </summary>
+    public static string ModeChar(string mode) =>
+        mode.Equals("FT4", StringComparison.OrdinalIgnoreCase) ? "+" : mode.Equals("FT2", StringComparison.OrdinalIgnoreCase) ? "*" : "~";
 
     /// <summary>Heartbeat.</summary>
     public static byte[] Heartbeat(string id, string version, string revision) =>

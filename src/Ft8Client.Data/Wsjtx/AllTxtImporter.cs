@@ -17,7 +17,7 @@ using Ft8Client.Data.Settings;
 namespace Ft8Client.Data.Wsjtx;
 
 /// <summary>
-/// Copies FT8 and FT4 lines from WSJT-X's <c>ALL.TXT</c> files into the decode journal, where receive history (When to
+/// Copies FT8, FT4 and FT2 lines from WSJT-X's <c>ALL.TXT</c> files into the decode journal, where receive history (When to
 /// look, the Awards view) reads them. WSJT-X writes the same layout as the journal (docs/08-open-questions.md), so lines
 /// are copied as they are, into their own month files (<c>decodes-2025-06-wsjtx.txt</c>) beside Costas's own. Lines in
 /// any other layout are counted and left out, never guessed at. Files are streamed, so a file of a gigabyte or more
@@ -130,7 +130,7 @@ public sealed class AllTxtImporter
             if (line.Length > 0)
             {
                 if (!JournalLine.TryParse(line, out var j)) unknown++;
-                else if (j!.Mode is not ("FT8" or "FT4")) other++;
+                else if (j!.Mode is not ("FT8" or "FT4" or "FT2")) other++;
                 else
                 {
                     imported++;

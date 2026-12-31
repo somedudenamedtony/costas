@@ -80,6 +80,8 @@ public class WsjtxUdpTests
     [Theory]
     [InlineData("FT8", "~")]
     [InlineData("FT4", "+")]
+    [InlineData("FT2", "*")]
+    [InlineData("ft2", "*")]
     public void Decode_Read_AllFields(string mode, string modeChar)
     {
         var d = new WsjtxDecode(On.AddSeconds(15), -12, 0.3, 1234, mode, "CQ K1ABC FN42", true, false);
@@ -94,6 +96,16 @@ public class WsjtxUdpTests
         r.Bool().Should().BeTrue();
         r.Bool().Should().BeFalse();
         r.AtEnd.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Decode_Ft2SlotOffTheWholeSecond_TimeKeepsMilliseconds()
+    {
+        // FT2 slots start every 3.75 s: 03:12:48.750 goes out as such, as WS sends it.
+        var d = new WsjtxDecode(On.AddSeconds(18.75), -12, -0.2, 1500, "FT2", "CQ K1ABC FN42", false, false);
+        var r = Open(WsjtxMessages.Decode("Costas", d), WsjtxMessageType.Decode);
+        r.Bool();
+        r.Time().Should().Be(new TimeSpan(0, 3, 12, 48, 750));
     }
 
     [Fact]
