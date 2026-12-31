@@ -17,11 +17,11 @@ public enum SlotMark
     /// <summary>Assert PTT (Tx start minus the PTT lead).</summary>
     PttOn,
 
-    /// <summary>Start transmit audio (0.5 s into the slot).</summary>
+    /// <summary>Start transmit audio (0.5 s into an FT8 or FT4 slot, 0.3 s into an FT2 one).</summary>
     TxStart,
 
     /// <summary>
-    /// The early decode pass: 41 half-symbol steps (11.8 s) of an FT8 slot have arrived, as in WSJT-X. In FT4, which has
+    /// The early decode pass: 41 half-symbol steps (11.8 s) of an FT8 slot have arrived, as in WSJT-X. In FT4 and FT2, which have
     /// no early pass, it comes together with the cut-off.
     /// </summary>
     EarlyDecode,
