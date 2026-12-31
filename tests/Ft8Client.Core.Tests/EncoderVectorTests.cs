@@ -69,6 +69,36 @@ public class EncoderVectorTests
         }
     }
 
+    [Theory]
+    [MemberData(nameof(Ft4))]
+    public void Encode_Ft2_SameBitsAndTonesAsFt4code(string message, string decoded, string i3n3, string bits, string symbols)
+    {
+        // FT2 sends FT4's frame (WS 3.2 makes it with genft4), only twice as fast, so ft4code's tones are FT2's too.
+        var r = FtxEncoder.Encode(message, Mode.Ft2);
+        if (decoded == message)
+        {
+            r.Error.Should().BeNull($"ft4code sends '{message}' unchanged ({i3n3})");
+            r.Bits.Should().Be(bits);
+            string.Concat(r.Tones.Select(t => (char)('0' + t))).Should().Be(symbols);
+            r.SentText.Should().Be(message);
+        }
+        else
+        {
+            r.Ok.Should().BeFalse("FT2 refuses what it cannot send exactly, as FT4 does");
+        }
+    }
+
+    [Theory]
+    [InlineData("W7LIT K1ABC -31")]
+    [InlineData("THIS IS FAR TOO LONG")]
+    [InlineData("")]
+    public void Encode_Ft2Unsendable_Refuses(string message)
+    {
+        var r = FtxEncoder.Encode(message, Mode.Ft2);
+        r.Ok.Should().BeFalse();
+        r.Error.Should().NotBeNullOrEmpty();
+    }
+
     [Fact]
     public void Vectors_AtLeastFortyExactFt8Matches()
     {
@@ -124,5 +154,35 @@ public class GfskSynthTests
         var crossings = 0;
         for (var k = 100_000; k < 148_000; k++) if (w[k] <= 0 && w[k + 1] > 0) crossings++;
         crossings.Should().BeInRange(1018, 1019);
+    }
+
+    [Fact]
+    public void Render_Ft2_105SymbolsOf24MsAndTonesFortyOneHertzApart()
+    {
+        var tones = new byte[105];
+        Array.Fill(tones, (byte)3);
+        var w = GfskSynth.Render(tones, Mode.Ft2, 1000, 48_000, 0.5);
+        w.Length.Should().Be(105 * 1_152, "2.52 s at 48 kHz");
+        GfskSynth.Length(105, Mode.Ft2, 12_000).Should().Be(30_240);
+        GfskSynth.ToneSpacing(Mode.Ft2).Should().BeApproximately(41.6667, 1e-3);
+        GfskSynth.Bt(Mode.Ft2).Should().Be(1.0);
+        w[0].Should().Be(0f);
+        w.Max().Should().BeLessThanOrEqualTo(0.5f);
+        // Constant tone 3 at 1000 Hz base: 1125 Hz. Count zero crossings over one second in the middle.
+        var crossings = 0;
+        for (var k = 24_000; k < 72_000; k++) if (w[k] <= 0 && w[k + 1] > 0) crossings++;
+        crossings.Should().BeInRange(1124, 1126);
+    }
+
+    [Fact]
+    public void Render_Ft2AndFt4_SameShapeAtTwiceTheRate()
+    {
+        // FT2 at 96 kHz is FT4 at 48 kHz played twice as fast: the same samples, at twice FT4's tone frequency.
+        var tones = FtxEncoder.Encode("CQ W7LIT DN40", Mode.Ft4).Tones;
+        var ft4 = GfskSynth.Render(tones, Mode.Ft4, 750, 48_000, 0.5);
+        var ft2 = GfskSynth.Render(tones, Mode.Ft2, 1500, 96_000, 0.5);
+        ft2.Length.Should().Be(ft4.Length);
+        for (var i = 0; i < ft2.Length; i++)
+            if (Math.Abs(ft2[i] - ft4[i]) > 1e-4f) Assert.Fail($"sample {i}: {ft2[i]} vs {ft4[i]}");
     }
 }

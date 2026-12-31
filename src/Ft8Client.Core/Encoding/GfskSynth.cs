@@ -9,14 +9,20 @@
 namespace Ft8Client.Core.Encoding;
 
 /// <summary>
-/// Continuous-phase GFSK waveform for FT8 (8 tones, 6.25 Hz, BT 2.0) and FT4 (4 tones, 20.833 Hz, BT 1.0), with a
-/// raised-cosine amplitude ramp over the first and last eighth of a symbol. Follows ft8_lib demo/gen_ft8.c
-/// (MIT, Kārlis Goba) and WSJT-X gen_ft8wave.
+/// Continuous-phase GFSK waveform for FT8 (8 tones, 6.25 Hz, BT 2.0), FT4 (4 tones, 20.833 Hz, BT 1.0) and FT2 (FT4's
+/// waveform at twice the rate: 4 tones, 41.667 Hz, BT 1.0), with a raised-cosine amplitude ramp over the first and last
+/// eighth of a symbol. Follows ft8_lib demo/gen_ft8.c (MIT, Kārlis Goba) and WSJT-X gen_ft8wave; WS makes
+/// FT2 with WSJT-X's FT4 waveform code given 288 samples per symbol (docs/12-ft2.md).
 /// </summary>
 public static class GfskSynth
 {
     /// <summary>Symbol period in seconds.</summary>
-    public static double SymbolPeriod(Mode mode) => ModeInfo.Slotted(mode) == Mode.Ft8 ? 0.160 : 0.048;
+    public static double SymbolPeriod(Mode mode) => ModeInfo.Slotted(mode) switch
+    {
+        Mode.Ft8 => 0.160,
+        Mode.Ft2 => Ft2.Ft2Timing.SymbolSeconds,
+        _ => 0.048,
+    };
 
     /// <summary>Gaussian bandwidth-time product.</summary>
     public static double Bt(Mode mode) => ModeInfo.Slotted(mode) == Mode.Ft8 ? 2.0 : 1.0;
@@ -29,7 +35,7 @@ public static class GfskSynth
 
     /// <summary>Renders tones to mono float samples. The lowest tone sits at <paramref name="baseHz"/>.</summary>
     /// <param name="tones">Channel symbols.</param>
-    /// <param name="mode">FT8 or FT4.</param>
+    /// <param name="mode">FT8, FT4 or FT2.</param>
     /// <param name="baseHz">Audio offset of tone 0.</param>
     /// <param name="sampleRate">Output rate.</param>
     /// <param name="peak">Peak amplitude (1.0 = full scale).</param>

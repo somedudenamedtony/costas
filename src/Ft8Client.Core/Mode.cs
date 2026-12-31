@@ -9,7 +9,7 @@
 namespace Ft8Client.Core;
 
 /// <summary>
-/// The digital modes the app knows. FT8 and FT4 run in fixed time slots; the keyboard modes (PSK31, PSK63, RTTY) run
+/// The digital modes the app knows. FT8, FT4 and FT2 run in fixed time slots; the keyboard modes (PSK31, PSK63, RTTY) run
 /// continuously (docs/09-keyboard-modes.md); WSPR is a slotted beacon mode (docs/10-wspr.md). New values go at the
 /// end so existing ones keep their numbers.
 /// </summary>
@@ -35,4 +35,10 @@ public enum Mode
     /// Decoded by <c>wsprd</c>, not <c>jt9</c>; it has slots but does not run the FT8/FT4 pipeline. Not operable yet.
     /// </summary>
     Wspr,
+
+    /// <summary>
+    /// FT2: 3.75 s slots, 4-tone GFSK at 41.667 baud. FT4's frame, code and tones at twice the symbol rate
+    /// (docs/12-ft2.md); decoded by <c>jt9</c>'s FT4 decoder from audio stretched to twice its length.
+    /// </summary>
+    Ft2,
 }

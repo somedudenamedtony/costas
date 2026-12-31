@@ -402,7 +402,7 @@ public sealed class ContactEngine
     public void OnDecodes(DateTime slotStartUtc, Mode mode, IReadOnlyList<HeardMessage> heard, DateTime nowUtc)
     {
         var parity = SlotMath.Parity(slotStartUtc, mode);
-        BecomeHound(heard);
+        if (ModeInfo.HasFoxHound(mode)) BecomeHound(heard);
         var toMe = new List<(HeardMessage H, ParsedMessage M)>();
         foreach (var h in heard)
         {

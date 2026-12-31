@@ -11,9 +11,9 @@ namespace Ft8Client.Core.Cluster;
 
 /// <summary>
 /// Decides whether a DX cluster spot is for the mode being worked (docs/05-integrations.md 5b). Cluster spots carry no
-/// mode field, so the comment is read first: a spot whose comment names a mode (FT8, FT4, PSK31, PSK63, RTTY, or
-/// another such as CW or SSB) is that mode. A spot whose comment names none is judged by its frequency: FT8, FT4, PSK31
-/// and PSK63 spots must fall within 500 Hz below to 3.5 kHz above one of that mode's dial frequencies in the frequency
+/// mode field, so the comment is read first: a spot whose comment names a mode (FT8, FT4, FT2, PSK31, PSK63, RTTY, or
+/// another such as CW or SSB) is that mode. A spot whose comment names none is judged by its frequency: FT8, FT4, FT2,
+/// PSK31 and PSK63 spots must fall within 500 Hz below to 3.5 kHz above one of that mode's dial frequencies in the frequency
 /// table. RTTY shares its segments with too much else, so an RTTY spot must say RTTY.
 /// </summary>
 public static class ClusterModeFilter
@@ -29,7 +29,7 @@ public static class ClusterModeFilter
 
     private static readonly Dictionary<string, string> Words = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["FT8"] = "FT8", ["FT4"] = "FT4", ["RTTY"] = "RTTY",
+        ["FT8"] = "FT8", ["FT4"] = "FT4", ["FT2"] = "FT2", ["RTTY"] = "RTTY",
         ["PSK31"] = "PSK31", ["BPSK31"] = "PSK31", ["PSK63"] = "PSK63", ["BPSK63"] = "PSK63", ["PSK"] = Psk, ["BPSK"] = Psk,
         ["CW"] = Other, ["SSB"] = Other, ["USB"] = Other, ["LSB"] = Other, ["AM"] = Other, ["FM"] = Other, ["PHONE"] = Other,
         ["SSTV"] = Other, ["JT65"] = Other, ["JT9"] = Other, ["JS8"] = Other, ["MSK144"] = Other, ["Q65"] = Other,
@@ -37,7 +37,7 @@ public static class ClusterModeFilter
     };
 
     /// <summary>
-    /// The mode a comment names: <c>FT8</c>, <c>FT4</c>, <c>PSK31</c>, <c>PSK63</c>, <c>RTTY</c>, <c>PSK</c> (PSK without a
+    /// The mode a comment names: <c>FT8</c>, <c>FT4</c>, <c>FT2</c>, <c>PSK31</c>, <c>PSK63</c>, <c>RTTY</c>, <c>PSK</c> (PSK without a
     /// speed), <c>OTHER</c> for a mode Costas does not work, or null when it names none. The first mode word wins.
     /// </summary>
     public static string? ModeNamed(string? comment)
@@ -62,11 +62,12 @@ public static class ClusterModeFilter
         return false;
     }
 
-    /// <summary>The name a cluster comment uses for a mode: <c>FT8</c>, <c>FT4</c>, <c>PSK31</c>, <c>PSK63</c>, <c>RTTY</c>.</summary>
+    /// <summary>The name a cluster comment uses for a mode: <c>FT8</c>, <c>FT4</c>, <c>FT2</c>, <c>PSK31</c>, <c>PSK63</c>, <c>RTTY</c>.</summary>
     public static string ModeName(Mode mode) => mode switch
     {
         Mode.Ft8 => "FT8",
         Mode.Ft4 => "FT4",
+        Mode.Ft2 => "FT2",
         Mode.Psk31 => "PSK31",
         Mode.Psk63 => "PSK63",
         _ => "RTTY",

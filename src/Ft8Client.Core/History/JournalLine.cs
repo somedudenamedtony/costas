@@ -17,7 +17,7 @@ namespace Ft8Client.Core.History;
 /// <param name="Utc">Slot start, UTC.</param>
 /// <param name="DialHz">Dial frequency in hertz (the journal keeps kilohertz resolution).</param>
 /// <param name="Transmit">True for a line the operator sent.</param>
-/// <param name="Mode"><c>FT8</c> or <c>FT4</c>.</param>
+/// <param name="Mode"><c>FT8</c>, <c>FT4</c> or <c>FT2</c>.</param>
 /// <param name="Snr">SNR in dB (0 for transmitted lines).</param>
 /// <param name="OffsetHz">Audio offset in hertz.</param>
 /// <param name="Message">The message text.</param>
