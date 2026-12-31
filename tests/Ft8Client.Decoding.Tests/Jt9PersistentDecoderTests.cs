@@ -143,6 +143,27 @@ public class Jt9PersistentDecoderTests
     }
 
     [Fact]
+    public async Task DecodeAsync_Ft2Slot_SameDecodesAsFileModeMappedToFt2()
+    {
+        var jt9 = Jt9OrSkip(out var version);
+        var audio = Load("ft2/260301_170123.wav");
+        audio.Mode.Should().Be(Mode.Ft2);
+        var ctx = DecodeContext.Anonymous with { HighHz = 4000 };
+        using var decoder = new Jt9PersistentDecoder(Options(jt9), version);
+
+        var kept = await decoder.DecodeAsync(audio, ctx, TestContext.Current.CancellationToken);
+        var again = await decoder.DecodeAsync(audio, ctx, TestContext.Current.CancellationToken);
+        var once = await new Jt9Decoder(Options(jt9)).DecodeAsync(audio, ctx, TestContext.Current.CancellationToken);
+
+        kept.Status.Should().Be(DecodeStatus.Ok, kept.Message);
+        decoder.KeepsRunning.Should().BeTrue("FT2 runs through the FT4 decoder that stays running");
+        decoder.HasEarlyPass(Mode.Ft2).Should().BeFalse("FT2 has no early pass");
+        once.Decodes.Should().Contain(d => d.Text == "CQ IW0RLC JN63" && d.OffsetHz > 3000, "FT2 is decoded up to 4 kHz");
+        kept.Decodes.Select(d => (d.Text, d.OffsetHz, d.Dt)).Should().BeEquivalentTo(once.Decodes.Select(d => (d.Text, d.OffsetHz, d.Dt)));
+        again.Decodes.Select(d => d.Text).Should().BeEquivalentTo(kept.Decodes.Select(d => d.Text), "a second FT2 slot decodes the same way");
+    }
+
+    [Fact]
     public async Task DecodeAsync_SuperFoxContext_DecodesSuperFoxSignal()
     {
         var jt9 = Jt9OrSkip(out var version);

@@ -64,7 +64,7 @@ public sealed record SampleFile(string Path, SlotAudio Audio, DecodeContext? Gol
     public static bool IsWsprMode(string path) =>
         path.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries).Any(p => p.Equals("wspr", StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>True for an FT8 or FT4 slot recording, the only kind <c>jt9</c> decodes: not a keyboard-mode or WSPR recording.</summary>
+    /// <summary>True for an FT8, FT4 or FT2 slot recording, the only kind <c>jt9</c> decodes: not a keyboard-mode or WSPR recording.</summary>
     public static bool IsJt9Slot(string path) => !IsKeyboardMode(path) && !IsWsprMode(path);
 
     /// <summary>The slot start encoded in a <c>YYMMDD_HHMMSS</c> name; 2000-01-01 when the date part is zero.</summary>
@@ -91,7 +91,10 @@ public sealed record SampleFile(string Path, SlotAudio Audio, DecodeContext? Gol
         var dir = System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(path)) ?? string.Empty);
         if (string.Equals(dir, "wspr", StringComparison.OrdinalIgnoreCase) || sampleCount >= 100 * ModeInfo.DecoderSampleRate) return Mode.Wspr;
         if (string.Equals(dir, "ft4", StringComparison.OrdinalIgnoreCase)) return Mode.Ft4;
+        if (string.Equals(dir, "ft2", StringComparison.OrdinalIgnoreCase)) return Mode.Ft2;
         if (string.Equals(dir, "ft8", StringComparison.OrdinalIgnoreCase)) return Mode.Ft8;
+        // An FT2 slot is at most 3.75 s, an FT4 one 6.048 s and an FT8 one 15 s.
+        if (sampleCount <= Ft8Client.Core.Ft2.Ft2Timing.SlotMilliseconds * ModeInfo.DecoderSampleRate / 1000) return Mode.Ft2;
         return sampleCount < 8 * ModeInfo.DecoderSampleRate ? Mode.Ft4 : Mode.Ft8;
     }
 
@@ -100,7 +103,7 @@ public sealed record SampleFile(string Path, SlotAudio Audio, DecodeContext? Gol
         var t = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         string call = "", grid = "";
         string? dx = null, dxGrid = null;
-        var qso = 0;
+        int qso = 0, low = 200, high = 3000;
         for (var i = 0; i + 1 < t.Length; i++)
         {
             switch (t[i])
@@ -110,8 +113,10 @@ public sealed record SampleFile(string Path, SlotAudio Audio, DecodeContext? Gol
                 case "-x": dx = t[++i]; break;
                 case "-g": dxGrid = t[++i]; break;
                 case "-Q": qso = int.Parse(t[++i], CultureInfo.InvariantCulture); break;
+                case "-L": low = int.Parse(t[++i], CultureInfo.InvariantCulture); break;
+                case "-H": high = int.Parse(t[++i], CultureInfo.InvariantCulture); break;
             }
         }
-        return new DecodeContext(call, grid, dx, dxGrid, QsoProgress: qso);
+        return new DecodeContext(call, grid, dx, dxGrid, LowHz: low, HighHz: high, QsoProgress: qso);
     }
 }

@@ -19,7 +19,8 @@ internal static class Program
 {
     private const string Usage = """
         Usage: DecodeCli [options] <file.wav | folder> [...]
-          --ft8 | --ft4         Mode (default: FT4 when the file is in an 'ft4' folder or shorter than 8 s, else FT8)
+          --ft8 | --ft4 | --ft2 Mode (default: from the file's folder; else FT2 up to 3.75 s, FT4 under 8 s, FT8)
+          --low HZ | --high HZ  Audio range decoded (default 200 to 3000)
           --call CALL           My call (-c)          --grid GRID     My grid (-G)
           --dx-call CALL        DX call (-x)          --dx-grid GRID  DX grid (-g)
           --qso-progress N      QSO progress (-Q)     --depth N       Depth 1-3 (default 3)
@@ -39,7 +40,7 @@ internal static class Program
         Mode? mode = null;
         string myCall = "", myGrid = "";
         string? dxCall = null, dxGrid = null, jt9 = null;
-        int qso = 0, depth = 3;
+        int qso = 0, depth = 3, low = 200, high = 3000;
         double? timeout = null;
         bool useGolden = false, showTime = false, keepRunning = false, live = false, hound = false, superFox = false;
         var inputs = new List<string>();
@@ -51,6 +52,9 @@ internal static class Program
             {
                 case "--ft8": mode = Mode.Ft8; break;
                 case "--ft4": mode = Mode.Ft4; break;
+                case "--ft2": mode = Mode.Ft2; break;
+                case "--low": low = int.Parse(Next(), CultureInfo.InvariantCulture); break;
+                case "--high": high = int.Parse(Next(), CultureInfo.InvariantCulture); break;
                 case "--call": myCall = Next(); break;
                 case "--grid": myGrid = Next(); break;
                 case "--dx-call": dxCall = Next(); break;
@@ -90,7 +94,7 @@ internal static class Program
             var sample = SampleFile.Load(file, mode);
             var ctx = useGolden && sample.GoldenContext is not null
                 ? sample.GoldenContext with { Depth = depth }
-                : new DecodeContext(myCall, myGrid, dxCall, dxGrid, Depth: depth, QsoProgress: qso);
+                : new DecodeContext(myCall, myGrid, dxCall, dxGrid, LowHz: low, HighHz: high, Depth: depth, QsoProgress: qso);
             ctx = ctx with { Hound = hound, SuperFox = superFox };
             if (files.Count > 1) Console.WriteLine($"# {file}");
             var result = live && persistent is not null && persistent.HasEarlyPass(sample.Audio.Mode)
