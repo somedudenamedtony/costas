@@ -10,13 +10,13 @@ Pick a station in **Next in line** and click **Call** (or double-click it, or se
 You can also double-click a CQ in [Raw decodes](raw-decodes.md).
 
 If you click **Call** after your slot has started, the call still goes out in that slot, leaving out the part of the
-message already past, up to 5 seconds late (FT4: never more than 3 seconds), which is as late as the other station can still
+message already past, up to 5 seconds late (FT4: never more than 3 seconds; FT2: about half a second, see [FT2](ft2.md#timing)), which is as late as the other station can still
 decode it. Change this with **Late start for a click**
 in [Settings › Contacts](settings.md#contacts). Later than that, it waits for your next slot.
 
 ### Calling a station next
 
-During a contact (FT8 and FT4) the other rows of Next in line and Repeats get a **Queue** button beside **Call**.
+During a contact (FT8, FT4 and FT2) the other rows of Next in line and Repeats get a **Queue** button beside **Call**.
 Click **Queue** to queue that station: your contact carries on untouched, and the queued station is called (or, if
 it is calling you, answered) as soon as the contact is over, in your very next slot. The button then reads
 **Queued**; click it again to take the station off the queue. Hover the button to see what it will do. The Call
@@ -37,7 +37,7 @@ with it is logged. With eight stations pinned already, the station is still queu
 
 ### Switching to another station
 
-Clicking **Call** on another station during a contact (FT8 and FT4) ends the contact you are in first: it is abandoned
+Clicking **Call** on another station during a contact (FT8, FT4 and FT2) ends the contact you are in first: it is abandoned
 as with **Abandon** and nothing is logged, unless it was already logged. A message to the old station that is on the
 air is cut off, and the new station is called in this slot if there is still time, otherwise in your next slot. To
 keep the contact and call the other station afterwards, use **Queue** instead (above).

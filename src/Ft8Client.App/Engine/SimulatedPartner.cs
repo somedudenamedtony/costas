@@ -95,7 +95,7 @@ public sealed class SimulatedPartner
         {
             if (!_pending.Remove(slotStartUtc, out list)) return null;
         }
-        var buf = new float[ModeInfo.DecoderSamples(mode)];
+        var buf = new float[ModeInfo.RecordSamples(mode)];
         var start = ModeInfo.TxStartMilliseconds(mode) * ModeInfo.DecoderSampleRate / 1000;
         foreach (var (text, offset, _) in list)
         {

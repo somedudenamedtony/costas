@@ -7,6 +7,7 @@
 // see the GNU General Public License in LICENSE for details.
 
 using Ft8Client.Core;
+using Ft8Client.Core.Ft2;
 using Ft8Client.Core.Wspr;
 using Ft8Client.Core.Time;
 
@@ -98,10 +99,16 @@ public sealed class SlotClock
     public TimeSpan OffsetOf(SlotMark mark, Mode mode) => mode == Mode.Wspr ? WsprOffsetOf(mark) : mark switch
     {
         SlotMark.Start => TimeSpan.Zero,
-        SlotMark.PttOn => TimeSpan.FromMilliseconds(ModeInfo.TxStartMilliseconds(mode) - PttLeadMs),
+        // Never before the slot start: FT2's Tx start is only 0.3 s in, so a long PTT lead keys at the slot start.
+        SlotMark.PttOn => TimeSpan.FromMilliseconds(Math.Max(0, ModeInfo.TxStartMilliseconds(mode) - PttLeadMs)),
         SlotMark.TxStart => TimeSpan.FromMilliseconds(ModeInfo.TxStartMilliseconds(mode)),
         SlotMark.EarlyDecode when mode == Mode.Ft8 => TimeSpan.FromSeconds(11.85),
-        _ => ModeInfo.Slotted(mode) == Mode.Ft8 ? TimeSpan.FromSeconds(13.6) : TimeSpan.FromSeconds(6.1),
+        _ => ModeInfo.Slotted(mode) switch
+        {
+            Mode.Ft8 => TimeSpan.FromSeconds(13.6),
+            Mode.Ft2 => Ft2Timing.CaptureCutoff,
+            _ => TimeSpan.FromSeconds(6.1),
+        },
     };
 
     // WSPR has no early pass: both decode marks fall at the capture cut-off (V-WSPR1), and the session ignores the early one.

@@ -11,7 +11,7 @@ using Ft8Client.Core.Localization;
 namespace Ft8Client.Core.Encoding;
 
 /// <summary>
-/// Message text to channel tones for FT8 and FT4: pack 77 bits, add the CRC, LDPC-encode, map to tones with sync.
+/// Message text to channel tones for FT8, FT4 and FT2 (FT2 uses FT4's tones, docs/12-ft2.md): pack 77 bits, add the CRC, LDPC-encode, map to tones with sync.
 /// Before returning, the payload is unpacked again and compared with the text; any difference refuses the message
 /// (CLAUDE.md rule 4). Port of ft8_lib ft8/encode.c (MIT, Kārlis Goba).
 /// </summary>
@@ -30,6 +30,7 @@ public static class FtxEncoder
         if (!SameMessage(back, norm))
             return new TxEncodeResult([], back, Loc.F("It would be received as \"{0}\", not as shown.", back), packed.Bits);
 
+        // FT2 is FT4's frame at twice the symbol rate: the same tones (WS encodes FT2 with FT4's encoder).
         var tones = ModeInfo.Slotted(mode) == Mode.Ft8 ? Ft8Tones(packed.Payload) : Ft4Tones(packed.Payload);
         return new TxEncodeResult(tones, back, null, packed.Bits);
     }

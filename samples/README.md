@@ -9,6 +9,7 @@ captured by `scripts/capture-golden.sh`; its `# args:` line holds the decode con
 | `ft8/181201_180245.wav` | WSJT-X sample set (sourceforge.net/projects/wsjt/files/samples/FT8), GPLv3 | Busy 20 m slot, RTTY Roundup exchanges |
 | `ft8/210703_133430.wav` | WSJT-X sample set, GPLv3 | Busy slot, standard exchanges |
 | `ft4/000000_000002.wav` | WSJT-X sample set (samples/FT4), GPLv3 | FT4 slot |
+| `ft2/260301_085945.wav`, `ft2/260301_170123.wav` | WS sample set (sourceforge.net/projects/wsjt/files/samples/FT2), GPLv3 | FT2 slots, 5 and 7 decodes; golden output is DecodeCli's through the FT2 stretch (docs/12-ft2.md) |
 | `ft8/260101_000000.wav` | `ft8sim "CQ PJ4/K1ABC"` | Nonstandard call in a CQ |
 | `ft8/260101_000015.wav` | `ft8sim "<PJ4/K1ABC> W7LIT DN40"` | Hashed call, unresolved in a separate run (V3) |
 | `ft8/260101_000030.wav`, `260101_000045.wav` | `ft8sim "CQ K1ABC FN42" ... -22` | A-priori decodes (`a1`, `? a1`) |

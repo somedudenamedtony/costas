@@ -12,6 +12,7 @@ using Ft8Client.Core.Bands;
 using Ft8Client.Core.Contacts;
 using Ft8Client.Core.Contests;
 using Ft8Client.Core.Decoding;
+using Ft8Client.Core.Ft2;
 using Ft8Client.Core.Geo;
 using Ft8Client.Core.Keyboard;
 using Ft8Client.Core.Logbook;
@@ -473,9 +474,17 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
             return new DecodeContext(_config.MyCall, myGrid, _engine.DxCall, _engine.DxGrid, LowHz: Math.Max(100, dx - QuickSpanHz),
                 HighHz: dx + QuickSpanHz, Depth: 3, QsoProgress: _engine.QsoProgress, RxOffsetHz: dx);
         }
-        if (_engine.CallingCq) return new DecodeContext(_config.MyCall, myGrid, null, null, Depth: 1, RxOffsetHz: _txOffset);
+        if (_engine.CallingCq) return new DecodeContext(_config.MyCall, myGrid, null, null, HighHz: DecodeHighHz(_config.Mode), Depth: 1, RxOffsetHz: _txOffset);
         return null;
     }
+
+    // Where a late start's audio should be aligned to (the Tx start), or null to send the whole message shifted later:
+    // aligned when the audio would start past the late-start limit, for a command in any mode and for anything in FT2.
+    private DateTime? LateAlign(Mode mode, bool command, DateTime txStart, DateTime now) =>
+        SessionConfig.AlignsLateStart(mode, command) && now + _config.PttLead > txStart + _config.LateStartLimitFor(mode) ? txStart : null;
+
+    // FT2 stations spread up to 4 kHz (WS decodes that far); FT8 and FT4 keep 3 kHz.
+    private static int DecodeHighHz(Mode mode) => mode == Mode.Ft2 ? Ft2Timing.DecodeHighHz : 3000;
 
     // A Fox, SuperFox or not, transmits in the even slots: seconds 0 and 30.
     private static bool IsFoxSlot(DateTime slotStartUtc, Mode mode) => mode == Mode.Ft8 && SlotMath.Parity(slotStartUtc, mode) == SlotParity.Even;
@@ -656,7 +665,7 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
         lock (_gate)
         {
             return new DecodeContext(_config.MyCall, Grid.Grid4(_config.MyGrid) ?? string.Empty, _engine.DxCall, _engine.DxGrid,
-                QsoProgress: _engine.QsoProgress, RxOffsetHz: _engine.DxOffsetHz ?? _txOffset)
+                HighHz: DecodeHighHz(_config.Mode), QsoProgress: _engine.QsoProgress, RxOffsetHz: _engine.DxOffsetHz ?? _txOffset)
             {
                 Hound = _engine.InHoundContact, // jt9 decodes as a Hound (WSJT-X special operation 7) while I work a Fox
             };
@@ -846,8 +855,10 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
             haltEpoch = _tx.HaltEpoch;
             var now = _clock.UtcNow;
             // An operator command (calling a station, CQ) may still start in the current slot well after its Tx start,
-            // leaving out the part already past; anything automatic only within the late-start limit.
-            var startLimit = command ? _config.CommandStartLimitFor(mode) : _config.LateStartLimit;
+            // leaving out the part already past; anything automatic only within the late-start limit (FT2: see
+            // SessionConfig.AutoStartLimitFor).
+            var lateLimit = _config.LateStartLimitFor(mode);
+            var startLimit = command ? _config.CommandStartLimitFor(mode) : _config.AutoStartLimitFor(mode);
             if (late && now > txStart + startLimit)
             {
                 // Logged so a "why did my Call wait?" can be traced afterwards (owner report 2026-12-29).
@@ -872,16 +883,19 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
             if (pending is not null && pending.Plan.Message == plan.Message && pending.OffsetHz == (plan.TxOffsetHz ?? _txOffset))
             {
                 // The decodes did not change the message: send it now instead of waiting out the hold.
-                if (held && _tx.Release() && now > pttDue) _tx.BeginLate(pending, _config.PttLead);
+                if (held && _tx.Release() && now > pttDue) _tx.BeginLate(pending, _config.PttLead, LateAlign(mode, command: false, txStart, now));
                 return;
             }
             // The quick decode of the previous slot (the other station's) has not finished and may change this message:
             // hold the transmission until it is applied, up to the late-start limit (audio by Tx start + limit). The
             // full decode is not waited for: it takes longer than the limit on a busy band.
+            // FT2 waits longer, up to its automatic start limit, and then sends the message with its start left out.
             if (!late && _quickSlot == slot - ModeInfo.SlotLength(mode) && (_engine.InContact || _engine.CallingCq))
-                hold = new TxHold(txStart + _config.LateStartLimit - _config.PttLead, _config.PttLead);
+                hold = mode == Mode.Ft2
+                    ? new TxHold(txStart + _config.AutoStartLimitFor(mode), _config.PttLead, txStart)
+                    : new TxHold(txStart + lateLimit - _config.PttLead, _config.PttLead);
             offset = plan.TxOffsetHz ?? _txOffset;
-            guard = new TxGuardInput(_config.Band, _dialHz, ClockEstimate.Offset(_sntpOffset, _medianDt), _config.ClockBlockSeconds,
+            guard = new TxGuardInput(_config.Band, _dialHz, ClockEstimate.Offset(_sntpOffset, _medianDt), _config.ClockBlockSecondsFor(mode),
                 _services[ServiceNames.Radio].Health == ServiceHealth.Down ? _services[ServiceNames.Radio].Message : null, true)
                 { SplitOperation = _config.SplitOperation };
         }
@@ -914,10 +928,9 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
         // Its marks have passed: nothing was keyed for it yet (no earlier message, or the earlier one was held).
         if ((pending is null || held) && _clock.UtcNow > pttDue)
         {
-            // Up to the late-start limit the whole message goes out, shifted later; beyond it (a command only) it keeps
-            // its place in the slot and the part already past is left out.
-            var align = command && _clock.UtcNow + _config.PttLead > txStart + _config.LateStartLimit ? txStart : (DateTime?)null;
-            _tx.BeginLate(prepared, _config.PttLead, align);
+            // Up to the late-start limit the whole message goes out, shifted later; beyond it (a command, or anything in
+            // FT2) it keeps its place in the slot and the part already past is left out.
+            _tx.BeginLate(prepared, _config.PttLead, LateAlign(mode, command, txStart, _clock.UtcNow));
         }
     }
 
@@ -1988,7 +2001,7 @@ public sealed partial class Session : Ft8Client.App.Remote.IRemoteTarget
         PassbandHz = _rigMode is null ? null : _passbandHz,
         Decoder = _services.GetValueOrDefault(ServiceNames.Decoder),
         ClockOffsetSeconds = ClockEstimate.Offset(_sntpOffset, _medianDt),
-        ClockLimitSeconds = _config.ClockBlockSeconds,
+        ClockLimitSeconds = _config.ClockBlockSecondsFor(_config.Mode),
     };
 
     /// <summary>Recomputes and publishes the snapshot.</summary>

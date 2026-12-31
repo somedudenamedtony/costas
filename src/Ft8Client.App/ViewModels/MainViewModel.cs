@@ -158,7 +158,7 @@ public sealed partial class MainViewModel : ObservableObject, IOperateCommands, 
             case Integrations.Wsjtx.WsjtxReply r when !ModeInfo.IsSlotted(_host.Session.Snapshot.Mode):
                 // Keyboard text is never sent as decodes, so a Reply cannot name one; calling from it would key the radio
                 // on another program's guess.
-                StatusText = Loc.T("Another program asked to reply, which works only in FT8 and FT4. Call PSK and RTTY stations here.");
+                StatusText = Loc.T("Another program asked to reply, which works only in FT8, FT4 and FT2. Call PSK and RTTY stations here.");
                 break;
             case Integrations.Wsjtx.WsjtxReply r:
                 if (UdpReplyRule.Sender(r, _host.Session.Snapshot.RawDecodes) is { } call) Call(call);

@@ -14,12 +14,12 @@ namespace Ft8Client.Decoding;
 
 /// <summary>
 /// Parses <c>jt9</c> standard output. Format confirmed on WSJT-X 2.7.0 output (see docs/08-open-questions.md, V1):
-/// <c>HHMMSS SNR DT FREQ ~  MESSAGE [a1..a7|?]</c>, with <c>+</c> in place of <c>~</c> for FT4,
-/// and a final <c>&lt;DecodeFinished&gt; n1 n2 n3</c> line.
+/// <c>HHMMSS SNR DT FREQ ~  MESSAGE [a1..a7|?]</c>, with <c>+</c> in place of <c>~</c> for FT4 (and <c>*</c> for FT2 in
+/// Costas's own golden files and WS output), and a final <c>&lt;DecodeFinished&gt; n1 n2 n3</c> line.
 /// </summary>
 public static partial class Jt9OutputParser
 {
-    [GeneratedRegex(@"^\s*(?<time>\d{4,6})\s+(?<snr>[-+]?\d+)\s+(?<dt>[-+]?\d+(?:\.\d+)?)\s+(?<freq>\d+)\s+(?<sep>[~+])\s+(?<rest>.*?)\s*$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^\s*(?<time>\d{4,6})\s+(?<snr>[-+]?\d+)\s+(?<dt>[-+]?\d+(?:\.\d+)?)\s+(?<freq>\d+)\s+(?<sep>[~+*])\s+(?<rest>.*?)\s*$", RegexOptions.CultureInvariant)]
     private static partial Regex LineRegex();
 
     [GeneratedRegex(@"^<DecodeFinished>\s+(?<a>-?\d+)\s+(?<b>-?\d+)\s+(?<c>-?\d+)\s*$", RegexOptions.CultureInvariant)]
@@ -85,12 +85,17 @@ public static partial class Jt9OutputParser
         return list;
     }
 
-    /// <summary>Formats a decode the way <c>DecodeCli</c> prints it and the golden files store it.</summary>
+    /// <summary>
+    /// Formats a decode the way <c>DecodeCli</c> prints it and the golden files store it. DT has one decimal, or two
+    /// where it has them (an FT2 decode, whose DT is half the FT4 decoder's).
+    /// </summary>
     public static string Format(Decode d, char separator)
     {
+        // Two spaces before the flags, as jt9 pads them, so ParseLine reads them back as flags and not as text.
         var flags = (d.APriori > 0 ? $" a{d.APriori}" : string.Empty) + (d.LowConfidence ? " ?" : string.Empty);
+        if (flags.Length > 0) flags = " " + flags;
         return string.Create(CultureInfo.InvariantCulture,
-            $"{d.SlotStartUtc:HHmmss} {d.Snr,3} {d.Dt,4:0.0} {d.OffsetHz,4} {separator}  {d.Text}{flags}");
+            $"{d.SlotStartUtc:HHmmss} {d.Snr,3} {d.Dt,4:0.0#} {d.OffsetHz,4} {separator}  {d.Text}{flags}");
     }
 
     private static string CollapseSpaces(string s)

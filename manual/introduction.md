@@ -1,6 +1,6 @@
 # Introduction
 
-Costas is an FT8 and FT4 program for Windows and Linux, with [PSK31, PSK63 and RTTY](keyboard-modes.md) on the same
+Costas is an FT8 and FT4 program for Windows and Linux, with the fast [FT2](ft2.md) mode, [PSK31, PSK63 and RTTY](keyboard-modes.md) on the same
 screen and a [WSPR](wspr.md) beacon. For FT8 and FT4 it does the same job as WSJT-X: it decodes with WSJT-X's own
 decoder (jt9) and sends standard FT8/FT4. What it shows you is **stations instead of messages**: one row per station, ranked by what you need for your log, whether the station is free to call, and
 whether it can hear you.

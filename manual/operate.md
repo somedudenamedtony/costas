@@ -10,7 +10,7 @@ should not need Settings while operating.
 | Item | What it does |
 | --- | --- |
 | **Band** | The band you are on, filled in at start-up, and follows the radio when you change band on it ([below](#changing-band-on-the-radio)). Changes band: Costas sets the radio's dial frequency, clears the station list and loads your log totals for the new band. Locked while transmitting |
-| **Mode** | FT8, FT4, PSK31, PSK63 or RTTY. Changes the slot length and dial frequency. Locked while transmitting. For PSK31, PSK63 and RTTY see [PSK31, PSK63 and RTTY](keyboard-modes.md) |
+| **Mode** | FT8, FT4, FT2, PSK31, PSK63 or RTTY. Changes the slot length and dial frequency. Locked while transmitting. For FT2 see [FT2](ft2.md); for PSK31, PSK63 and RTTY see [PSK31, PSK63 and RTTY](keyboard-modes.md) |
 | Frequency | The dial frequency read from the radio, in MHz. Click it to type another frequency or use one you saved ([below](#typing-a-frequency)). Locked while transmitting |
 | **Operate**, **Raw decodes**, **Reach**, **Log**, **Awards** | The five views. ++ctrl+1++ to ++ctrl+5++, or ++ctrl+tab++ for the next one |
 | Callsign | Only when you have more than one [station profile](settings.md): the callsign and profile in use, such as **K1UTA · Ash**, so everyone at the desk can see whose callsign is on the air. It is also in the window title. It turns amber for a minute after someone [switched to their own profile from the phone](phone.md). Click it to switch profiles; that works only while the station is idle (not transmitting, no contact in progress, CQ and Auto-call off). **Edit profiles…** opens Settings |

@@ -14,7 +14,10 @@ using Ft8Client.Decoding;
 
 namespace Ft8Client.Audio.Tests;
 
-/// <summary>Rendered transmit audio, resampled to 12 kHz as a slot WAV, decodes through jt9 to the original text.</summary>
+/// <summary>
+/// Rendered transmit audio, resampled to 12 kHz as a slot WAV, decodes through jt9 to the original text. FT2 goes
+/// through <see cref="Jt9Decoder"/>'s stretch to FT4 and back, so this is its whole receive path against its encoder.
+/// </summary>
 public class WaveformRoundTripTests
 {
     public static TheoryData<string, Mode, int> Messages() => new()
@@ -29,6 +32,11 @@ public class WaveformRoundTripTests
         { "TNX BOB 73 GL", Mode.Ft8, 1900 },
         { "CQ W7LIT DN40", Mode.Ft4, 1650 },
         { "K1ABC W7LIT R-08", Mode.Ft4, 1200 },
+        { "CQ W7LIT DN40", Mode.Ft2, 1650 },
+        { "K1ABC W7LIT R-08", Mode.Ft2, 1200 },
+        { "W7LIT ZL2RPA -22", Mode.Ft2, 2400 },
+        { "W7LIT K1ABC RR73", Mode.Ft2, 600 },
+        { "TNX BOB 73 GL", Mode.Ft2, 1900 },
     };
 
     [Theory]
@@ -45,7 +53,7 @@ public class WaveformRoundTripTests
         var r = new Resampler(48_000, 12_000);
         var wave12 = new float[r.MaxOutput(wave48.Length)];
         var n = r.Process(wave48, wave12);
-        var slot = new float[ModeInfo.DecoderSamples(mode)];
+        var slot = new float[ModeInfo.RecordSamples(mode)];
         var start = ModeInfo.TxStartMilliseconds(mode) * 12;
         var rng = new Random(1);
         for (var i = 0; i < slot.Length; i++) slot[i] = (float)(rng.NextDouble() - 0.5) * 0.02f;
@@ -64,7 +72,9 @@ public class WaveformRoundTripTests
         // A fresh jt9 process has never seen the hashed call, so it shows <...> (V3).
         var expected = System.Text.RegularExpressions.Regex.Replace(text, "<[^>]+>", "<...>");
         d.Text.Should().Be(expected);
-        Math.Abs(d.Dt).Should().BeLessThanOrEqualTo(0.1);
-        d.OffsetHz.Should().BeCloseTo(offsetHz, 3);
+        // DT 0 is a signal 0.5 s into the slot: FT8 and FT4 start there, FT2 at 0.3 s, so it reads -0.2.
+        d.Dt.Should().BeApproximately((ModeInfo.TxStartMilliseconds(mode) - 500) / 1000.0, 0.1);
+        // FT2 is decoded at half its frequency, so its frequency comes back in steps of 2 Hz.
+        d.OffsetHz.Should().BeCloseTo(offsetHz, mode == Mode.Ft2 ? 6u : 3u);
     }
 }

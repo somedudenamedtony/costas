@@ -26,7 +26,7 @@ The row under the buttons narrows the list. The filters combine with each other 
 | --- | --- |
 | Station | Your callsign (the current station profile's log: the default), or All stations. Contacts made under another callsign, such as another operator's profile or a log imported from an old call, show only with All stations |
 | Band | All bands, or any band you have a contact on |
-| Mode | All digital (the default: everything but phone and CW), All modes, FT8, FT4, PSK (PSK31 and PSK63) or RTTY |
+| Mode | All digital (the default: everything but phone and CW), All modes, FT8, FT4, FT2, PSK (PSK31 and PSK63) or RTTY |
 | Date | All time, Today (UTC), Last 7 days, Last 30 days, This year, or Custom range (UTC). Days are UTC days, as the log shows them. Custom range shows a **From** and a **to** box: type a UTC date (`2026-11-20`) or a date and time (`2026-11-20 14:30`); `20261120 1430` and `20.11.2026` work too. A date alone in the to box includes that whole day, and a time includes that minute. Leave a box empty for "from the start" or "up to now". A date Costas cannot read is named in amber under the filters |
 | Confirmed | Confirmed or not, Confirmed (by QRZ, the ADIF you imported, or LoTW), Not confirmed |
 
@@ -81,7 +81,7 @@ To log each contact into DXKeeper as you make it, with no export at all, connect
 
 ## What Costas logs
 
-Call, date and time on and off, band, frequency, mode (FT8 or FT4), reports sent and received, their grid, your grid
+Call, date and time on and off, band, frequency, mode (FT8, FT4 or FT2), reports sent and received, their grid, your grid
 and callsign, your power, the name, state and country from callsign lookups when available, and a comment in the form
 other FT8 loggers use (`FT8 Sent: -01 Rcvd: -13`). Power comes from the radio when
 it can report its power setting; otherwise from **Settings › Station › Power (watts)**. With **Settings › Contacts › Logging › Add the radio's power and SWR to the comment** on, the comment also ends with

@@ -26,16 +26,16 @@ internal sealed class SilentSource : ISlotSource
 }
 
 /// <summary>
-/// Returns scripted decodes for a slot a set time after its capture cut-off (13.6 s into the slot): the full decode
+/// Returns scripted decodes for a slot a set time after its capture cut-off (13.6 s into the slot; 3.174 s in FT2): the full decode
 /// after one delay, the session's quick decode (narrow band or shallow) after another. Unscripted runs return
 /// nothing at the cut-off. Results are released from the test loop, which waits until the session has applied them.
 /// </summary>
 internal sealed class ScriptedDecoder : IDecoder
 {
-    private static readonly TimeSpan Cutoff = TimeSpan.FromSeconds(13.6);
+    private static readonly TimeSpan Ft8Cutoff = TimeSpan.FromSeconds(13.6);
     private readonly object _gate = new();
     private readonly Dictionary<(DateTime Slot, bool Quick), (TimeSpan Delay, string[] Lines)> _script = [];
-    private readonly List<(DateTime Due, DateTime Slot, string[] Lines, TaskCompletionSource<DecodeResult> Tcs)> _parked = [];
+    private readonly List<(DateTime Due, DateTime Slot, TimeSpan Cutoff, string[] Lines, TaskCompletionSource<DecodeResult> Tcs)> _parked = [];
     private int _calls;
     private int _released;
 
@@ -72,7 +72,8 @@ internal sealed class ScriptedDecoder : IDecoder
             if (quick) QuickCalls++;
             var (delay, lines) = _script.Remove((slot.SlotStartUtc, quick), out var s) ? s : (TimeSpan.Zero, []);
             var tcs = new TaskCompletionSource<DecodeResult>();
-            _parked.Add((slot.SlotStartUtc + Cutoff + delay, slot.SlotStartUtc, lines, tcs));
+            var cutoff = slot.Mode == Mode.Ft2 ? Ft8Client.Core.Ft2.Ft2Timing.CaptureCutoff : Ft8Cutoff;
+            _parked.Add((slot.SlotStartUtc + cutoff + delay, slot.SlotStartUtc, cutoff, lines, tcs));
             return tcs.Task;
         }
     }
@@ -80,7 +81,7 @@ internal sealed class ScriptedDecoder : IDecoder
     /// <summary>Completes the decodes that are due. The session applies them on the thread pool.</summary>
     public void ReleaseDue(DateTime now)
     {
-        List<(DateTime Due, DateTime Slot, string[] Lines, TaskCompletionSource<DecodeResult> Tcs)> due;
+        List<(DateTime Due, DateTime Slot, TimeSpan Cutoff, string[] Lines, TaskCompletionSource<DecodeResult> Tcs)> due;
         lock (_gate)
         {
             due = _parked.Where(p => p.Due <= now).ToList();
@@ -90,7 +91,7 @@ internal sealed class ScriptedDecoder : IDecoder
         foreach (var p in due)
         {
             var decodes = p.Lines.Select(t => new Decode(p.Slot, -9, 0.1, 1264, t, false)).ToList();
-            p.Tcs.SetResult(new DecodeResult(decodes, p.Due - p.Slot - Cutoff, DecodeStatus.Ok));
+            p.Tcs.SetResult(new DecodeResult(decodes, p.Due - p.Slot - p.Cutoff, DecodeStatus.Ok));
         }
     }
 }

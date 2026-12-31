@@ -10,13 +10,15 @@ using System.Diagnostics;
 using System.Globalization;
 using Ft8Client.Core;
 using Ft8Client.Core.Decoding;
+using Ft8Client.Core.Ft2;
 using Ft8Client.Core.Processes;
 
 namespace Ft8Client.Decoding;
 
 /// <summary>
 /// Runs <c>jt9</c> once per slot in file mode. Each run gets its own scratch folder as working directory.
-/// A run that exceeds its timeout is killed and reported, never awaited forever.
+/// A run that exceeds its timeout is killed and reported, never awaited forever. An FT2 slot is decoded as FT4 from its
+/// audio stretched to twice its length (<see cref="Ft2Stretch"/>, docs/12-ft2.md).
 /// </summary>
 /// <remarks>
 /// <c>jt9</c> plans its FFTs at start-up unless it finds <c>jt9_wisdom.dat</c> in its data folder, which costs about
@@ -55,9 +57,10 @@ public sealed class Jt9Decoder : IDecoder
         }
     }
 
-    /// <summary>Builds the argument list for a run.</summary>
+    /// <summary>Builds the argument list for an FT8 or FT4 run. FT2 is refused: it runs as FT4 on stretched audio.</summary>
     public static IReadOnlyList<string> BuildArguments(Mode mode, DecodeContext ctx, string exeDir, string workDir, string wavName, int threads = 0)
     {
+        if (mode == Mode.Ft2) throw new ArgumentException("FT2 is decoded as FT4 from stretched audio (Ft2Stretch).", nameof(mode));
         var args = new List<string> { ModeInfo.Slotted(mode) == Mode.Ft8 ? "-8" : "-5" };
         if (mode == Mode.Ft4) { args.Add("-p"); args.Add("7"); }
         args.AddRange(["-d", ctx.Depth.ToString(CultureInfo.InvariantCulture)]);
@@ -78,7 +81,29 @@ public sealed class Jt9Decoder : IDecoder
         slotStartUtc.ToString("yyMMdd_HHmmss", CultureInfo.InvariantCulture) + ".wav";
 
     /// <inheritdoc />
-    public async Task<DecodeResult> DecodeAsync(SlotAudio slot, DecodeContext ctx, CancellationToken ct)
+    public Task<DecodeResult> DecodeAsync(SlotAudio slot, DecodeContext ctx, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(slot);
+        var timeout = _options.Timeout ?? ModeInfo.SlotLength(slot.Mode);
+        return slot.Mode == Mode.Ft2
+            ? DecodeFt2Async(slot, ctx, timeout, ct)
+            : DecodeCoreAsync(slot, ctx, timeout, ct);
+    }
+
+    // FT2 through the FT4 decoder: stretched audio and halved frequencies in, decodes mapped back to FT2 out. It keeps
+    // FT2's own time limit (3.75 s), not FT4's.
+    private async Task<DecodeResult> DecodeFt2Async(SlotAudio slot, DecodeContext ctx, TimeSpan timeout, CancellationToken ct)
+    {
+        var result = await DecodeCoreAsync(Ft2Stretch.ToFt4(slot), Ft2Stretch.ToFt4(ctx), timeout, ct).ConfigureAwait(false);
+        return Ft2Result(result);
+    }
+
+    /// <summary>A result from the FT4 decoder of a stretched FT2 slot, with its decodes mapped back to FT2.</summary>
+    internal static DecodeResult Ft2Result(DecodeResult result) =>
+        result with { Decodes = [.. result.Decodes.Select(Ft2Stretch.FromFt4)] };
+
+    /// <summary>Decodes an FT8 or FT4 slot (an FT2 slot already stretched to FT4) within <paramref name="timeout"/>.</summary>
+    internal async Task<DecodeResult> DecodeCoreAsync(SlotAudio slot, DecodeContext ctx, TimeSpan timeout, CancellationToken ct)
     {
         var sw = Stopwatch.StartNew();
         var workDir = Path.Combine(_options.TempRoot, "jt9-" + Guid.NewGuid().ToString("N")[..12]);
@@ -118,7 +143,6 @@ public sealed class Jt9Decoder : IDecoder
                 _guard.Adopt(process);
                 var stdoutTask = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
                 var stderrTask = process.StandardError.ReadToEndAsync(CancellationToken.None);
-                var timeout = _options.Timeout ?? ModeInfo.SlotLength(slot.Mode);
                 using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 cts.CancelAfter(timeout);
                 try

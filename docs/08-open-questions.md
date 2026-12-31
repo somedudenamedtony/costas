@@ -39,6 +39,7 @@
 | D30 | Call a busy or quiet station | **Decided by the owner (2026-12-23)**, issue #342: in a pileup the call has to go in while the station is still finishing a contact. A setting, **on by default**, Settings › Contacts › Station is busy › *Let me call a station that is in a contact or has gone quiet*. On: Watching and Pinned rows show **Call** beside **Call when free** (desk and phone), and the operator's Call on a station in another contact goes out (tail-ending) instead of ending as *In another contact*. What the station sends to that same partner does not end the call; a report or grid to anyone else does (it picked another caller), unless *Keep calling* (D23) is on. The retry limit and the watchdog still end it. Auto-call and Call when free never call a busy station | Built |
 | D31 | Call next during a contact | **Asked for by the owner (2026-12-29)**: "if I'm talking with someone and see someone I want to queue, I want to be able to do so and not cancel the current contact." During a contact (FT8/FT4), Next in line and Repeats rows get a **Queue** button beside **Call** that queues the station (Call when free list; a caller is answered after this contact); **Queued** takes it off. Call still switches at once (owner, 2026-12-29: "I didn't want to get rid of the call button ... I want the queue button in addition"; a first version that turned Call into Queue was replaced the same day). The Call column widens while Queue shows. Queue also pins the station (owner, 2026-12-29: "queued should go to the pinned list"), and callable Pinned rows get Queue/Queued during a contact | Built |
 | D32 | Manual override on a busy stop | **Decided by the owner (2026-12-29)**: stopping when the station picks another caller stays the default, and the *Keep calling* setting (D23) is unchanged. The contact card that says *In another contact* (desk and phone) offers **Call anyway**, which calls the station again as a tail-ender whatever D30's setting says (its replies to the station it is working do not end the call; a report or grid to anyone else does), and **Call when free**, which pins the station and marks it to be called once its contact is over. That card stays up to 2 minutes (other ended contacts stay one slot), unless another contact or CQ takes the top slot. Both are operator clicks; nothing is called without one | Built |
+| D33 | FT2 mode | **Asked for by the owner (2026-12-30)**: FT2 as a full mode, receive and transmit, the only feature of its release (`12-ft2.md`). Decoded through `jt9`'s FT4 decoder on stretched audio (rule 3). Transmit timing chosen in the thread and listed for sign-off in `12-ft2.md` section 2: audio 0.3 s into the slot, whole messages up to 0.4 s late, late starts up to 0.55 s that keep the message's place and leave out at most 0.75 s of it, transmit refused when the clock is off by more than 0.5 s, no Fox or Hound | Each is a named constant in `Ft2Timing` |
 
 ## Facts to verify (marked VERIFY in the docs)
 
@@ -73,6 +74,7 @@
 | V-ADIF1 | Whether QRZ (FETCH and INSERT), LoTW (`lotwreport.adi`, TQSL), Club Log, Wavelog/Cloudlog and WSJT-X count ADIF field lengths in UTF-8 bytes or in characters for non-ASCII values (accented names, CJK, emoji). The ADIF 3.1.6 spec does not say: its data length is "an unsigned decimal integer", and ADI allows only ASCII (IntlString fields "cannot be used in ADI files"; adif.org/316/ADIF_316.htm, read 2026-11-18). Costas now writes UTF-8 byte counts and reads either (byte count first, character count when the byte count cannot be right) | ADIF writer and reader: every upload and every import, FETCH and LoTW report | Upload and fetch back a contact with `José` and an emoji in NAME on each service; read a WSJT-X `wsjtx_log.adi` with a non-ASCII name |
 | V27 | ~~Whether the band advice thresholds match what the operator sees on the air~~ Closed 2026-11-30: band advice was removed at the owner's request | Band advice line (removed; `04-domain-logic.md` section 14a) | Nothing to check |
 | V28 | Windows toasts from the WinRT declarations in `App/Services/Notifications/WinRt`: that a toast shows under the Velopack and the classic AppUserModelID, that a merged update replaces it without popping up, and that a click raises Activated and brings Costas to the front (Windows may only flash the taskbar if it refuses the foreground). Written from the Windows SDK headers and built for `win-x64`, never run on Windows | Desktop notifications on Windows | Owner, by hand on Windows 11 (manual test list in the PR) |
+| V-FT2-5 | Whether LoTW/TQSL accepts an FT2 contact as `MODE=MFSK` `SUBMODE=FT2`, and how `lotwreport.adi` reports it back | LoTW upload and confirmations of FT2 contacts | Upload one FT2 contact with TQSL; download it with `qso_qslsince` |
 
 Confirmed from primary sources while writing this package: the `jt9` option table and `<DecodeFinished>` format; the WSJT-X UDP message types and fields; the QRZ Logbook API actions, parameters, responses and User-Agent rule; the QRZ XML login and lookup flow; the PSK Reporter upload rules (host, port, timing); the MQTT broker, ports, topic structure and payload fields; and that the PSK Reporter query endpoint answers with `<receptionReports>` XML.
 
@@ -219,6 +221,22 @@ Other notes from M2:
   limits the fields returned. The exact error QRZ gives a non-subscriber's lookup is not documented; Costas treats
   `SubExp=non-subscriber` and any session error mentioning a subscription or "not authorized" as "needs a paid XML
   subscription". Not yet seen from a real non-subscriber account: VERIFY with one.
+
+
+### FT2 (read and measured 2026-12-30, `12-ft2.md`)
+
+- V-FT2-1: WS 3.2.0 source (GPLv3): the FT2 transmitter calls `genft4` and `gen_ft4wave` with 288 samples per symbol,
+  so FT2 is FT4's tone sequence at twice the rate (24 ms symbols, 41.667 Hz spacing). Costas's FT2 tones equal
+  `ft4code` output for the same messages.
+- V-FT2-2: WS decodes FT2 by repeating each sample and running WSJT-X's FT4 decoder. Costas does the same through
+  `jt9 -5 -p 7` (0.1 s skipped, 36,288 samples stretched to 72,576, search range halved, decode frequencies doubled, DT
+  `round((dt4 + 0.5) / 2 + 0.1 - 0.5, 2)`). `jt9` 3.0.1 and 2.7.0 give identical decodes on `samples/ft2/`; the two
+  recordings decode 5 and 7 messages, matching WS's own decodes of them closely.
+- V-FT2-3: simulated with Costas's encoder and noise, whole messages starting 0.1 to 0.8 s into the slot decode at -10
+  and -12 dB; at 0.9 s, none of 10.
+- V-FT2-4: messages with the start left out (20 trials each, nominal SNR): at -12 dB, 20/20 with 0.6 s left out, 19/20
+  with 0.75 and 0.85 s, 10/20 with 0.9 s, 1/10 with 1 s. Limit set at 0.75 s.
+- ADIF 3.1.7 lists `FT2` as a submode of `MFSK`.
 
 ## Risks
 

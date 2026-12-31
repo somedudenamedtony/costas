@@ -43,3 +43,17 @@ for wav in "$ROOT"/samples/ft8/*.wav "$ROOT"/samples/ft4/*.wav; do
   echo "$out: $(grep -c -v '^[#<]' "$out") decodes"
   rm -f "$work"/*
 done
+
+# FT2 has no jt9 mode of its own here: Costas decodes it as FT4 from audio stretched to twice its length
+# (docs/12-ft2.md), so its golden output is what DecodeCli prints through that path, decodes already mapped back to
+# FT2 ('*' lines, frequency doubled, DT in the FT2 slot). Whole-band FT2 decodes reach 4 kHz.
+for wav in "$ROOT"/samples/ft2/*.wav; do
+  [ -e "$wav" ] || continue
+  out="${wav%.wav}.golden${SERIES:+-$SERIES}.txt"
+  {
+    echo "# jt9 golden output through the FT2 stretch. $VERSION"
+    echo "# args: -H 4000"
+    dotnet run --project "$ROOT/tools/Ft8Client.DecodeCli" -- --ft2 --high 4000 --jt9 "$JT9" "$wav"
+  } > "$out"
+  echo "$out: $(grep -c -v '^[#<]' "$out") decodes"
+done

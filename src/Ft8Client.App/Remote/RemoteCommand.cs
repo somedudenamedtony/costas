@@ -17,7 +17,7 @@ namespace Ft8Client.App.Remote;
 /// <param name="Call">The station, for call, answer, pin, callWhenFree and show.</param>
 /// <param name="Step">The step index, for jump.</param>
 /// <param name="Band">The band, "20m", for band.</param>
-/// <param name="Mode">The mode, "FT8" or "FT4", for band.</param>
+/// <param name="Mode">The mode, "FT8", "FT4" or "FT2", for band.</param>
 /// <param name="Hz">The Tx offset in hertz, for offset.</param>
 /// <param name="Key">The function key, 1 for F1, for macro.</param>
 /// <param name="Watts">The radio's power setting in watts, for power.</param>

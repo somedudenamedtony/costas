@@ -338,7 +338,7 @@ public sealed class RemoteControl
     // The Auto-call button beside Call CQ, FT8 and FT4 only as on the desk. Turning it off always works.
     private string? AutoCall(bool on)
     {
-        if (on && !ModeInfo.IsSlotted(_target.Snapshot.Mode)) return "Auto-call is for FT8 and FT4.";
+        if (on && !ModeInfo.IsSlotted(_target.Snapshot.Mode)) return "Auto-call is for FT8, FT4 and FT2.";
         _target.SetAutoCall(on);
         return null;
     }

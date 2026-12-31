@@ -10,7 +10,7 @@ namespace Ft8Client.Core.Logbook;
 
 /// <summary>
 /// The mode key worked-before works on (<see cref="LogContact.ModeKey"/>): the same for a contact made now and the
-/// same contact read back from the log, whichever way the log spells it. <c>FT8</c>, <c>FT4</c>, <c>PSK31</c>,
+/// same contact read back from the log, whichever way the log spells it. <c>FT8</c>, <c>FT4</c>, <c>FT2</c>, <c>PSK31</c>,
 /// <c>PSK63</c> and <c>RTTY</c> for the modes Costas operates (equal to <see cref="ModeInfo.Name"/>), otherwise the
 /// ADIF mode upper case. PSK31 and PSK63 are kept apart: a PSK31 contact does not make a PSK63 station worked.
 /// </summary>
@@ -20,7 +20,7 @@ public static class LogModeKey
     public static string Of(Mode mode) => ModeInfo.Name(mode);
 
     /// <summary>
-    /// The key for a logged ADIF mode and submode. FT4 as <c>MFSK</c>/<c>FT4</c> or <c>FT4</c>; PSK31 as
+    /// The key for a logged ADIF mode and submode. FT4 as <c>MFSK</c>/<c>FT4</c> or <c>FT4</c>, FT2 likewise; PSK31 as
     /// <c>PSK</c>/<c>PSK31</c> (ADIF 3) or the older <c>PSK31</c> mode of ADIF 1 and 2; PSK63 likewise. A <c>PSK</c>
     /// row with no submode stays <c>PSK</c>.
     /// </summary>
@@ -28,7 +28,7 @@ public static class LogModeKey
     {
         var m = Upper(mode);
         var s = Upper(submode);
-        if (m == "MFSK" && s == "FT4") return "FT4";
+        if (m == "MFSK" && s is "FT4" or "FT2") return s;
         if (m == "PSK" && s is "PSK31" or "PSK63") return s;
         return m;
     }

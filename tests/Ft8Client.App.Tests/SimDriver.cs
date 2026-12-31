@@ -32,10 +32,13 @@ internal sealed class SimDriver
         var jt9 = Jt9Locator.Find() ?? throw new InvalidOperationException("jt9 missing");
         var decoder = new Jt9Decoder(new Jt9Options(jt9, Path.Combine(Path.GetTempPath(), "ft8sim", Guid.NewGuid().ToString("N")), TimeSpan.FromSeconds(60)));
         Session = new Session(config, decoder, source, Tx, Clock, ReferenceData.LoadCountries(), freqs, log);
+        Mode = config.Mode;
         SlotClock = new SlotClock(Clock, config.Mode);
         SlotClock.Event += Session.OnSlotEvent;
         SlotClock.Poll();
     }
+
+    public Mode Mode { get; }
 
     public ManualClock Clock { get; }
 
@@ -62,4 +65,7 @@ internal sealed class SimDriver
     }
 
     public Task RunSlotsAsync(int slots) => RunAsync(TimeSpan.FromSeconds(15 * slots));
+
+    /// <summary>Runs this many slots of the mode the driver started in (3.75 s each in FT2).</summary>
+    public Task RunModeSlotsAsync(int slots) => RunAsync(ModeInfo.SlotLength(Mode) * slots);
 }

@@ -6,6 +6,7 @@
 // License, or (at your option) any later version. This program is distributed WITHOUT ANY WARRANTY;
 // see the GNU General Public License in LICENSE for details.
 
+using Ft8Client.Core;
 using Ft8Client.Decoding;
 
 namespace Ft8Client.Decoding.Tests;
@@ -79,6 +80,30 @@ public class Jt9OutputParserTests
         var d = Jt9OutputParser.ParseLine("000002 -10 -0.2  296 +  N1TRK N4FKH 569 VA                      ", Slot)!;
         d.Text.Should().Be("N1TRK N4FKH 569 VA");
         d.Dt.Should().Be(-0.2);
+    }
+
+    [Fact]
+    public void ParseLine_Ft2Separator_ReturnsDecode()
+    {
+        // WS's jt9 --ft2 marks FT2 lines with '*'; Format writes them so for the raw decodes and ALL.TXT.
+        var d = Jt9OutputParser.ParseLine("000000   2  0.2 1373 *  YL2QV IZ1XZL R-01", Slot)!;
+        d.Text.Should().Be("YL2QV IZ1XZL R-01");
+        d.OffsetHz.Should().Be(1373);
+        Jt9OutputParser.Format(d, ModeInfo.Separator(Mode.Ft2)).Should().Contain(" *  YL2QV IZ1XZL R-01");
+    }
+
+    [Theory]
+    [InlineData(-0.15, 1, false)]
+    [InlineData(0.25, 0, true)]
+    [InlineData(0.1, 2, true)]
+    [InlineData(-1.0, 0, false)]
+    public void Format_ThenParseLine_RoundTripsDtAndFlags(double dt, int ap, bool low)
+    {
+        var d = new Ft8Client.Core.Decoding.Decode(Slot, -11, dt, 1710, "CQ 4U1A JN88", low, ap);
+
+        var back = Jt9OutputParser.ParseLine(Jt9OutputParser.Format(d, '*'), Slot);
+
+        back.Should().Be(d);
     }
 
     [Fact]

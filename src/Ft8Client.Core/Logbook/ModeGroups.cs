@@ -21,10 +21,13 @@ public static class ModeGroups
     public const string AllModes = "All modes";
 
     /// <summary>The choices, in menu order. PSK covers PSK31 and PSK63, which share a mode in ADIF.</summary>
-    public static IReadOnlyList<string> Choices { get; } = [AllDigital, AllModes, "FT8", "FT4", "PSK", "RTTY"];
+    public static IReadOnlyList<string> Choices { get; } = [AllDigital, AllModes, "FT8", "FT4", "FT2", "PSK", "RTTY"];
 
     /// <summary>ADIF modes that are phone or CW, upper case; everything else is digital.</summary>
     public static IReadOnlyList<string> NotDigital { get; } = ["SSB", "USB", "LSB", "AM", "FM", "CW", "DIGITALVOICE", "PHONE"];
+
+    /// <summary>The submodes of ADIF's <c>MFSK</c> that are counted as modes of their own: FT4 and FT2.</summary>
+    public static IReadOnlyList<string> MfskSubmodes { get; } = ["FT4", "FT2"];
 
     /// <summary>ADIF 1 and 2 logged PSK31 and PSK63 as modes of their own; ADIF 3 makes them submodes of PSK.</summary>
     public static IReadOnlyList<string> OldPskModes { get; } = ["PSK31", "PSK63"];

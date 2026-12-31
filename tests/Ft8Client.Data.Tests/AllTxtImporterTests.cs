@@ -81,16 +81,17 @@ public sealed class AllTxtImporterTests : IDisposable
             Line(t, 2, "FT4"),
             Line(t, 3, "JT65"),
             Line(t, 4, "FT8_SH"),
+            Line(t, 5, "FT2"),
             "250601_120000    14.074 Tx FT8      0  0.0 1500 K1AB W7XYZ DN40",
             "",
             "   ") + "\n";
         var r = Run(Source("ALL.TXT", text));
 
-        r.Imported.Should().Be(3);
+        r.Imported.Should().Be(4);
         r.OtherModes.Should().Be(2);
         r.NotUnderstood.Should().Be(2);
         r.Files.Single().Unsupported.Should().BeFalse();
-        JournalLines().Should().HaveCount(3).And.Contain(l => l.Contains(" Tx FT8 "));
+        JournalLines().Should().HaveCount(4).And.Contain(l => l.Contains(" Tx FT8 ")).And.Contain(l => l.Contains(" Rx FT2 "));
     }
 
     [Fact]

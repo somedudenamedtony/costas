@@ -83,7 +83,7 @@ public static class LinuxMenuEntry
         "[Desktop Entry]\n" +
         "Type=Application\n" +
         "Name=Costas\n" +
-        "Comment=FT8 and FT4 for amateur radio\n" +
+        "Comment=FT8, FT4 and FT2 for amateur radio\n" +
         $"Exec={ExecQuote(appImage)}\n" +
         // The menu hides the entry once the AppImage is gone, rather than offer one that does nothing.
         $"TryExec={EscapeString(appImage)}\n" +

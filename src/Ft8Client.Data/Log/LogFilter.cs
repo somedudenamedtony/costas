@@ -15,7 +15,7 @@ namespace Ft8Client.Data.Log;
 /// <param name="Search">Part of a call, grid, country or name.</param>
 /// <param name="Band">ADIF band, e.g. <c>20m</c>.</param>
 /// <param name="ModeKey">
-/// <c>FT8</c>, <c>FT4</c>, <c>PSK</c> (PSK31 and PSK63), another ADIF mode upper case (see <see cref="DuplicateRule.ModeKey"/>),
+/// <c>FT8</c>, <c>FT4</c>, <c>FT2</c>, <c>PSK</c> (PSK31 and PSK63), another ADIF mode upper case (see <see cref="DuplicateRule.ModeKey"/>),
 /// or <see cref="ModeGroups.AllDigital"/> for every mode but phone and CW.
 /// </param>
 /// <param name="FromUtc">Only contacts on or after this time.</param>
@@ -41,11 +41,13 @@ public sealed record LogFilter(string? Search = null, string? Band = null, strin
         var like = string.IsNullOrWhiteSpace(Search) ? null : "%" + Search.Trim() + "%";
         if (like is not null) parts.Add("(call LIKE @like OR gridsquare LIKE @like OR country LIKE @like OR name LIKE @like)");
         if (Band is not null) parts.Add("band = @band COLLATE NOCASE");
-        // FT4 is logged as MFSK with submode FT4 (ADIF 3) or, by older loggers, as FT4.
-        if (ModeKey == "FT4") parts.Add("(UPPER(mode) = 'FT4' OR (UPPER(mode) = 'MFSK' AND UPPER(submode) = 'FT4'))");
+        // FT4 and FT2 are logged as MFSK with submode FT4 or FT2 (ADIF 3) or, by some loggers, as FT4 or FT2. MFSK means
+        // the other MFSK modes only.
+        if (ModeKey is not null && ModeGroups.MfskSubmodes.Contains(ModeKey, StringComparer.Ordinal))
+            parts.Add("(UPPER(mode) = @mode OR (UPPER(mode) = 'MFSK' AND UPPER(submode) = @mode))");
         else if (ModeKey == ModeGroups.AllDigital) parts.Add($"UPPER(COALESCE(mode, '')) NOT IN ({Quoted(ModeGroups.NotDigital)})");
         else if (ModeKey == "PSK") parts.Add($"UPPER(mode) IN ('PSK', {Quoted(ModeGroups.OldPskModes)})");
-        else if (ModeKey is not null) parts.Add("UPPER(mode) = @mode AND NOT (UPPER(mode) = 'MFSK' AND UPPER(COALESCE(submode, '')) = 'FT4')");
+        else if (ModeKey is not null) parts.Add($"UPPER(mode) = @mode AND NOT (UPPER(mode) = 'MFSK' AND UPPER(COALESCE(submode, '')) IN ({Quoted(ModeGroups.MfskSubmodes)}))");
         if (FromUtc is not null) parts.Add("qso_date_on >= @from");
         if (ToUtc is not null) parts.Add("qso_date_on < @to");
         if (Confirmed is not null) parts.Add($"{ConfirmedSql} = @confirmed");

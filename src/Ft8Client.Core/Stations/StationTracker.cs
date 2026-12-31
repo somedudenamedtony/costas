@@ -312,7 +312,7 @@ public sealed class StationTracker
             MissedSlots = 0,
             LastMessage = m,
             JustFinished = false,
-            RunsFox = s.RunsFox || fox,
+            RunsFox = s.RunsFox || (fox && ModeInfo.HasFoxHound(_mode)),
         };
         s = s with { Trend = TrendOf(s.SnrHistory) };
 

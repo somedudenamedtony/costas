@@ -138,7 +138,7 @@ Call CQ.
 | **Stop transmitting when the SWR stays at 3.0 or above** | on | While Costas sends, it reads the radio's SWR meter twice a second. Two readings in a row at 3.0 or more stop the transmission (as Halt Tx does) and the bottom bar says why. Tune is never stopped, so the radio's tuner can work. Needs a radio that reports SWR over CAT |
 | **Watchdog** | 6 minutes | Transmitting stops if you have not touched the app for this long. A contact the other station is answering is finished first |
 | **Where to transmit** | | Set by the **US licence class** on the Station page: Costas keeps to that class's data segments, or only to the band limits for *Not US*. This replaces the *US data segments only* switch of earlier versions |
-| **Split operation** | None | How FT8 and FT4 reach a transmit offset far from the middle of the passband: *None*, *Rig* or *Fake It*, as in WSJT-X. See [Split operation](#split-operation) |
+| **Split operation** | None | How FT8, FT4 and FT2 reach a transmit offset far from the middle of the passband: *None*, *Rig* or *Fake It*, as in WSJT-X. See [Split operation](#split-operation) |
 | **Clock limit** | 2.0 seconds | Transmitting is blocked when the PC clock is off by more than this |
 | **Clock correction** | on | When the PC clock is off, Costas times its slots, transmissions and log entries from internet time instead, checked every 15 minutes. The PC clock itself is not changed. Offsets over a minute are not corrected: set the Windows clock and time zone instead |
 
@@ -147,7 +147,7 @@ Call CQ.
 Many radios' transmit filters roll off below about 300 Hz and above about 2500 Hz, so a signal sent at a low or high
 transmit offset can come out weak or distorted. Split operation moves the radio's transmit dial in 500 Hz steps so
 the audio Costas sends always lies between 1500 and 2000 Hz. Your signal still goes out at exactly the frequency the
-transmit offset shows (dial plus offset), so the band-edge and licence checks are unchanged. It applies to FT8 and FT4
+transmit offset shows (dial plus offset), so the band-edge and licence checks are unchanged. It applies to FT8, FT4 and FT2
 only; PSK, RTTY, WSPR and Tune are never sent split.
 
 | Choice | What happens |
@@ -194,8 +194,8 @@ exchange and the reports are fixed by FT8, so only the parts above can change.
 | --- | --- | --- |
 | **Call CQ in** | even | Even slots start at :00 and :30, odd slots at :15 and :45 |
 | **Give up after** | 4 | Tries without an answer before a contact ends as *No reply* |
-| **Late start for a click** | 5 seconds | When you click Call or Call CQ after your slot has started, it still goes out in that slot up to this late, leaving out the part of the message already past. Later, it waits for your next slot. 0 to 5 seconds; FT4 is held to at most 3 seconds, as its message is only 5 seconds long. In FT8 a message up to 4.5 seconds short still decodes down to about -15 dB, and 5 seconds short down to about -5 dB (with a fair chance at -10 to -15 dB); 6 seconds short never decodes. Settings saved at the old default of 3 seconds move to 5. Automatic replies keep a 1 second limit |
-| **Double-click** | off | On: in FT8 and FT4, double-clicking another station in Next in line or Repeats during a contact ends the contact (as Abandon does; one already logged stays logged) and calls the new one. Off: during a contact a double-click does nothing. See [Switching to another station](contacts.md#switching-to-another-station) |
+| **Late start for a click** | 5 seconds | When you click Call or Call CQ after your slot has started, it still goes out in that slot up to this late, leaving out the part of the message already past. Later, it waits for your next slot. 0 to 5 seconds; FT4 is held to at most 3 seconds, as its message is only 5 seconds long, and FT2 to at most 0.55 seconds (see [FT2](ft2.md#timing)). In FT8 a message up to 4.5 seconds short still decodes down to about -15 dB, and 5 seconds short down to about -5 dB (with a fair chance at -10 to -15 dB); 6 seconds short never decodes. Settings saved at the old default of 3 seconds move to 5. Automatic replies keep a 1 second limit |
+| **Double-click** | off | On: in FT8, FT4 and FT2, double-clicking another station in Next in line or Repeats during a contact ends the contact (as Abandon does; one already logged stays logged) and calls the new one. Off: during a contact a double-click does nothing. See [Switching to another station](contacts.md#switching-to-another-station) |
 | **Logging** | on | Log each contact automatically when it completes |
 | **Logging › Add the radio's power and SWR to the comment** | on | Adds what the radio reported during your last transmission of the contact to the end of the log comment, such as `FT8 Sent: -10 Rcvd: -12 Pwr: 50W SWR: 1.2`, so QRZ, Club Log, Wavelog and your logger all show it. A meter your radio does not report over CAT is left out, and nothing is added when the radio reported neither. A tune tone does not count |
 | **Station is busy › Let me call a station that is in a contact or has gone quiet** | on | Watching and Pinned rows get a **Call** button beside **Call when free**, and a Call on a station that is in a contact with someone else goes out straight away (tail-ending), so your call is in before it moves on. What it sends to the station it is working does not stop you; if it then picks someone else, Costas stops and says so. Auto-call and Call when free never call a busy station. Off: busy and quiet stations only offer **Call when free**, and a Call on a station in a contact sends nothing and the contact card says *In another contact* |

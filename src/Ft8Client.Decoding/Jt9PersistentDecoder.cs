@@ -9,6 +9,7 @@
 using System.Diagnostics;
 using Ft8Client.Core;
 using Ft8Client.Core.Decoding;
+using Ft8Client.Core.Ft2;
 using Ft8Client.Core.Processes;
 using Ft8Client.Decoding.Shared;
 
@@ -19,7 +20,8 @@ namespace Ft8Client.Decoding;
 /// Nonstandard calls heard once resolve in later slots, an early pass at 11.8 s finds most FT8 signals before the
 /// slot ends, and SuperFox signals can be decoded. The quick decode (<see cref="DecodeContext.Quick"/>) has a process
 /// of its own, so it never waits for the full decode. Where shared memory cannot be used (an unknown <c>jt9</c>
-/// version, an unsupported system, or a <c>jt9</c> that will not start that way), it decodes in file mode instead.
+/// version, an unsupported system, or a <c>jt9</c> that will not start that way), it decodes in file mode instead. An
+/// FT2 slot goes to the same process as FT4, stretched to twice its length (<see cref="Ft2Stretch"/>, docs/12-ft2.md).
 /// </summary>
 public sealed class Jt9PersistentDecoder : IDecoder, IEarlyDecoder, IDisposable
 {
@@ -103,13 +105,22 @@ public sealed class Jt9PersistentDecoder : IDecoder, IEarlyDecoder, IDisposable
     /// <inheritdoc />
     public async Task<DecodeResult> DecodeAsync(SlotAudio slot, DecodeContext ctx, CancellationToken ct)
     {
-        if (!KeepsRunning) return await _fileMode.DecodeAsync(slot, ctx, ct).ConfigureAwait(false);
+        ArgumentNullException.ThrowIfNull(slot);
+        if (slot.Mode != Mode.Ft2) return await DecodeSlotAsync(slot, ctx, Timeout(slot.Mode), ct).ConfigureAwait(false);
+        // FT2 keeps its own 3.75 s limit through the FT4 decoder.
+        var result = await DecodeSlotAsync(Ft2Stretch.ToFt4(slot), Ft2Stretch.ToFt4(ctx), Timeout(Mode.Ft2), ct).ConfigureAwait(false);
+        return Jt9Decoder.Ft2Result(result);
+    }
+
+    private async Task<DecodeResult> DecodeSlotAsync(SlotAudio slot, DecodeContext ctx, TimeSpan timeout, CancellationToken ct)
+    {
+        if (!KeepsRunning) return await _fileMode.DecodeCoreAsync(slot, ctx, timeout, ct).ConfigureAwait(false);
         var sw = Stopwatch.StartNew();
         DecodeResult? result;
         List<Decode>? early = null;
         if (ctx.Quick)
         {
-            result = await _quick.RunAsync(slot, ctx, FullStep(slot.Mode), fromDisk: true, slot.Samples12k.Length, Timeout(slot.Mode), ct)
+            result = await _quick.RunAsync(slot, ctx, FullStep(slot.Mode), fromDisk: true, slot.Samples12k.Length, timeout, ct)
                 .ConfigureAwait(false);
         }
         else
@@ -120,7 +131,7 @@ public sealed class Jt9PersistentDecoder : IDecoder, IEarlyDecoder, IDisposable
                 _early = null;
             }
             result = early is null
-                ? await _main.RunAsync(slot, ctx, FullStep(slot.Mode), fromDisk: true, slot.Samples12k.Length, Timeout(slot.Mode), ct)
+                ? await _main.RunAsync(slot, ctx, FullStep(slot.Mode), fromDisk: true, slot.Samples12k.Length, timeout, ct)
                     .ConfigureAwait(false)
                 : await LaterPassesAsync(slot, ctx, early, ct).ConfigureAwait(false);
         }
@@ -129,7 +140,7 @@ public sealed class Jt9PersistentDecoder : IDecoder, IEarlyDecoder, IDisposable
         if (result!.Succeeded || result.Status == DecodeStatus.Cancelled) return result with { Elapsed = sw.Elapsed };
 
         // The slot is not lost: decode it in file mode while the shared process restarts.
-        var fallback = await _fileMode.DecodeAsync(slot, ctx, ct).ConfigureAwait(false);
+        var fallback = await _fileMode.DecodeCoreAsync(slot, ctx, timeout, ct).ConfigureAwait(false);
         return fallback with { Elapsed = sw.Elapsed };
     }
 

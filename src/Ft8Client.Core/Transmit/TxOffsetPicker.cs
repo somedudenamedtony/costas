@@ -13,7 +13,8 @@ namespace Ft8Client.Core.Transmit;
 /// <summary>
 /// Picks a clear transmit offset from the last 4 received slots of my transmit parity (docs/04-domain-logic.md,
 /// section 9). Each decode marks its bandwidth occupied, weighted by recency. The centre of the widest gap of at
-/// least 100 Hz is chosen, preferring 1000 to 2000 Hz; the current offset is kept while it is still clear. Pure.
+/// least 100 Hz (or the signal's width, when wider: FT2's 175 Hz) is chosen, preferring 1000 to 2000 Hz; the current
+/// offset is kept while it is still clear. Pure.
 /// </summary>
 public static class TxOffsetPicker
 {
@@ -29,7 +30,7 @@ public static class TxOffsetPicker
     /// </summary>
     public const int HoundLowHz = 1000;
 
-    /// <summary>Minimum gap width.</summary>
+    /// <summary>Minimum gap width; a mode wider than this needs a gap as wide as its signal.</summary>
     public const int MinGapHz = 100;
 
     private const int Bin = 5;
@@ -74,13 +75,14 @@ public static class TxOffsetPicker
                 start = -1;
             }
         }
-        gaps = gaps.Select(g => (Lo: Math.Max(g.Lo, minHz), g.Hi)).Where(g => g.Hi - g.Lo >= MinGapHz).ToList();
+        var minGap = Math.Max(MinGapHz, bw);
+        gaps = gaps.Select(g => (Lo: Math.Max(g.Lo, minHz), g.Hi)).Where(g => g.Hi - g.Lo >= minGap).ToList();
         if (gaps.Count == 0) return new TxOffsetChoice(Math.Max(currentOffsetHz, minHz), false);
 
         // Prefer the widest part of a gap inside 1000-2000 Hz.
         var preferred = gaps
             .Select(g => (Lo: Math.Max(g.Lo, 1000), Hi: Math.Min(g.Hi, 2000)))
-            .Where(g => g.Hi - g.Lo >= MinGapHz)
+            .Where(g => g.Hi - g.Lo >= minGap)
             .OrderByDescending(g => g.Hi - g.Lo)
             .ToList();
         var best = preferred.Count > 0 ? preferred[0] : gaps.OrderByDescending(g => g.Hi - g.Lo).First();
