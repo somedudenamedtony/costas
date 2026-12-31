@@ -269,7 +269,8 @@ The list never reshuffles under your mouse. If it needs to re-rank while you are
 pill appears; it applies when you click it or move the pointer away.
 
 The station you are in a contact with leaves Next in line (and Repeats) while the contact runs, since the contact card
-already shows it. If the contact ends without being logged, it comes back in its place.
+already shows it. Once the contact is logged it stays out and turns up in Repeats when the next slot decodes. If the
+contact ends without being logged, it comes back in its place.
 
 Selecting a row (click, or ++up++ / ++down++) outlines it. To see the station's details, click its **call** in the
 row or press ++i++: a details strip opens under the row (in Repeats too). It shows the station's name (from callsign lookups),
