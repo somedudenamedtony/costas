@@ -110,6 +110,10 @@ public class SplitOperationRigctldTests
         await radio.Idle();
 
         // Simulated time a millisecond at a time; every radio command finishes (for real, over TCP) before time moves on.
+        // Between one command's answer and the next command Costas sends there is a moment with none outstanding, and on
+        // a busy machine that moment can outlast Idle's quiet check. So once keying has begun, time also stands still
+        // until the radio has answered PTT-on: otherwise simulated seconds pass in that gap and Costas rightly gives up
+        // on a radio that "did not answer the transmit command within 2 s".
         var end = clock.UtcNow + TimeSpan.FromSeconds(16);
         Seen? onAir = null;
         while (clock.UtcNow < end)
@@ -118,6 +122,7 @@ public class SplitOperationRigctldTests
             slots.Poll();
             tx.Poll();
             await radio.Idle();
+            await KeyingAnswered(tx, radio, ct);
             if (clock.UtcNow == Slot.AddSeconds(5)) onAir = Ask(port);
         }
 
@@ -128,9 +133,21 @@ public class SplitOperationRigctldTests
             if (DateTime.UtcNow > deadline) break;
             await Task.Delay(10, ct);
         }
-        lock (edges) edges.Select(e => e.On).Should().Equal(true, false);
         lock (rigFaults) faults.AddRange(rigFaults);
+        lock (edges) edges.Select(e => e.On).Should().Equal([true, false], "PTT goes on once and off once (faults: {0})", string.Join(" | ", faults));
         return (edges, onAir!, Ask(port), output.Played.Count, faults);
+    }
+
+    // Waits, in real time, until the radio has answered PTT-on, or the transmission has ended without it (a fault Costas
+    // reports, which the test then shows). Returns at once before keying has begun.
+    private static async Task KeyingAnswered(Transmitter tx, InFlightRig radio, CancellationToken ct)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(15);
+        while (tx.Transmitting && !radio.PttOnAnswered.IsCompleted)
+        {
+            if (DateTime.UtcNow > deadline) throw new TimeoutException("The radio did not answer PTT-on.");
+            await Task.Delay(1, ct);
+        }
     }
 
     private static int EdgeCount(List<(bool On, Seen State)> edges)
@@ -140,8 +157,28 @@ public class SplitOperationRigctldTests
 
     // Asks rigctld directly on a connection of its own: split and transmit VFO, transmit frequency and mode, receive
     // frequency and mode, PTT. Blocking on purpose: it runs inside the PTT edge, before Costas sends anything more.
+    // Hamlib's rigctld (4.5.5 at least) drops a few in a hundred connections it has just accepted before reading from
+    // them, as RigctldClient also allows for: every question here is a read, so it is simply asked again on a new one.
     private static Seen Ask(int port)
     {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return AskOnce(port);
+            }
+            catch (DroppedException) when (attempt < 3)
+            {
+            }
+        }
+    }
+
+    /// <summary>rigctld closed a fresh connection before answering anything on it.</summary>
+    private sealed class DroppedException(string message) : IOException(message);
+
+    private static Seen AskOnce(int port)
+    {
+        var answered = false;
         using var client = new TcpClient();
         client.ReceiveTimeout = client.SendTimeout = 10_000;
         client.Connect("127.0.0.1", port);
@@ -154,7 +191,21 @@ public class SplitOperationRigctldTests
             var lines = new string[count];
             for (var i = 0; i < count; i++)
             {
-                var line = reader.ReadLine() ?? throw new IOException($"rigctld closed the connection after '{command}'.");
+                string? line;
+                try
+                {
+                    line = reader.ReadLine();
+                }
+                catch (IOException ex) when (!answered)
+                {
+                    throw new DroppedException($"rigctld reset the connection after '{command}': {ex.Message}");
+                }
+                if (line is null)
+                {
+                    if (!answered) throw new DroppedException($"rigctld closed the connection after '{command}'.");
+                    throw new IOException($"rigctld closed the connection after '{command}'.");
+                }
+                answered = true;
                 if (line.StartsWith("RPRT ", StringComparison.Ordinal)) throw new IOException($"rigctld refused '{command}': {line}");
                 lines[i] = line;
             }
@@ -174,6 +225,10 @@ public class SplitOperationRigctldTests
     private sealed class InFlightRig(RigctldRig inner) : IRig
     {
         private int _inFlight;
+        private readonly TaskCompletionSource _pttOnAnswered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        /// <summary>Completes once rigctld has answered a PTT-on command (or it failed, so Costas has its answer).</summary>
+        public Task PttOnAnswered => _pttOnAnswered.Task;
 
         // Waits until no command is outstanding, and stays so across several yields so a continuation that is about to
         // send the next command gets to start it first.
@@ -230,7 +285,17 @@ public class SplitOperationRigctldTests
         public Task<long> GetFrequencyAsync(CancellationToken ct) => Call(() => inner.GetFrequencyAsync(ct));
         public Task SetFrequencyAsync(long hz, CancellationToken ct) => Call(() => inner.SetFrequencyAsync(hz, ct));
         public Task SetModeAsync(RigMode mode, CancellationToken ct) => Call(() => inner.SetModeAsync(mode, ct));
-        public Task SetPttAsync(bool on, CancellationToken ct) => Call(() => inner.SetPttAsync(on, ct));
+        public async Task SetPttAsync(bool on, CancellationToken ct)
+        {
+            try
+            {
+                await Call(() => inner.SetPttAsync(on, ct)).ConfigureAwait(false);
+            }
+            finally
+            {
+                if (on) _pttOnAnswered.TrySetResult();
+            }
+        }
         public Task ReleasePttForExitAsync(CancellationToken ct) => Call(() => inner.ReleasePttForExitAsync(ct));
         public Task<TxMeterReading> ReadTxMetersAsync(CancellationToken ct) => Call(() => inner.ReadTxMetersAsync(ct));
         public Task<bool?> ReadPttAsync(CancellationToken ct) => Call(() => inner.ReadPttAsync(ct));
