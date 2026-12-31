@@ -589,8 +589,8 @@ public sealed partial class OperateViewModel : ObservableObject
     /// <summary>Applies a snapshot. UI thread.</summary>
     public void Apply(SessionSnapshot s, IReadOnlyList<TonightRowViewModel> tonight, int tonightTotal)
     {
+        var hiddenBefore = HiddenKey(_snap);
         _snap = s;
-        var wasInContact = _inContact;
         _inContact = s.Contact is { Outcome: ContactOutcome.InProgress } c ? c.DxCall : null;
         _contactHeld = s.Contact is { Held: true };
         _queued = [.. s.CallWhenFree.Select(Callsign.Normalize), .. s.Waiting.Where(w => w.AnswerAfter).Select(w => Callsign.Normalize(w.Call))];
@@ -639,8 +639,9 @@ public sealed partial class OperateViewModel : ObservableObject
         }
         ApplyFollowChange(s);
         // The station in contact leaves Next in line and Repeats the moment the contact starts, even with the pointer over
-        // the list (the operator just clicked it), and comes back where it was if the contact ends without a log.
-        if (!string.Equals(wasInContact, _inContact, StringComparison.Ordinal))
+        // the list (the operator just clicked it), and comes back where it was if the contact ends without a log. A
+        // logged one stays out of rows ranked before the log (see WithoutContact).
+        if (hiddenBefore != HiddenKey(s))
         {
             if (_line.Applied is { } shown) ApplyLine(shown);
             if (_repeats.Applied is { } shownRepeats) ApplyRepeats(shownRepeats);
@@ -1215,7 +1216,7 @@ public sealed partial class OperateViewModel : ObservableObject
 
     private void ApplyLine(IReadOnlyList<RankedStation> ranked)
     {
-        var list = WithoutContact(ranked, _inContact);
+        var list = WithoutContact(ranked, _snap);
         var keep = Selected?.Call;
         var now = _now();
         var log = Log?.Invoke();
@@ -1249,10 +1250,34 @@ public sealed partial class OperateViewModel : ObservableObject
 
     /// <summary>
     /// The list without the station in contact (owner request 2026-12-29): the contact card already shows it, and a row
-    /// offering to call the station being worked was confusing. Pinned keeps it, since a pinned station stays put.
+    /// offering to call the station being worked was confusing. Pinned keeps it, since a pinned station stays put. Also
+    /// without a just-logged station's rows ranked before its log
+    /// (owner report 2026-12-31). A list ranked before the log, held still under the pointer or waiting for the next
+    /// decode, still has that station as a new call calling me, with an Answer button; a list ranked after it puts it
+    /// in Repeats. A row heard after the log is listed as usual.
     /// </summary>
-    public static IReadOnlyList<RankedStation> WithoutContact(IReadOnlyList<RankedStation> list, string? inContact) =>
-        inContact is null ? list : [.. list.Where(r => !Callsign.EqualsCall(r.Station.Call, inContact))];
+    public static IReadOnlyList<RankedStation> WithoutContact(IReadOnlyList<RankedStation> list, SessionSnapshot? s)
+    {
+        var logged = LoggedHere(s);
+        // A contact just marked logged hides its station until its log entry arrives, a moment later.
+        var current = s?.Contact switch
+        {
+            { Outcome: ContactOutcome.InProgress } c => c.DxCall,
+            { Outcome: ContactOutcome.Logged } c when !Callsign.EqualsCall(logged?.Call, c.DxCall) => c.DxCall,
+            _ => null,
+        };
+        if (current is null && logged is null) return list;
+        return [.. list.Where(r => !Callsign.EqualsCall(r.Station.Call, current)
+            && !(logged is not null && Callsign.EqualsCall(r.Station.Call, logged.Call) && r.Station.LastHeardUtc <= logged.LoggedUtc))];
+    }
+
+    // The last logged contact when it was made on the band and mode in use.
+    private static LoggedContact? LoggedHere(SessionSnapshot? s) =>
+        s?.LastLogged is { } l && string.Equals(l.Band, s.Band, StringComparison.OrdinalIgnoreCase) && l.Mode == s.Mode ? l : null;
+
+    // What WithoutContact hides by: a change re-applies the lists shown.
+    private static (string? Call, ContactOutcome? Outcome, long? Logged) HiddenKey(SessionSnapshot? s) =>
+        (s?.Contact?.DxCall, s?.Contact?.Outcome, LoggedHere(s)?.Id);
 
     /// <summary>
     /// Next in line and Repeats rows show a Queue button beside Call: I am in a contact (FT8 or FT4, not kept after the
@@ -1276,7 +1301,7 @@ public sealed partial class OperateViewModel : ObservableObject
 
     private void ApplyRepeats(IReadOnlyList<RankedStation> ranked)
     {
-        var list = WithoutContact(ranked, _inContact);
+        var list = WithoutContact(ranked, _snap);
         var now = _now();
         var log = Log?.Invoke();
         Repeats.Clear();

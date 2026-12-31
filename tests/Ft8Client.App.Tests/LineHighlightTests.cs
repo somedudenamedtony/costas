@@ -70,9 +70,9 @@ public class LineHighlightTests
     }
 
     [Theory]
-    [InlineData(ContactOutcome.Logged)]
     [InlineData(ContactOutcome.Abandoned)]
-    public void Apply_ContactOver_StationListed(ContactOutcome outcome)
+    [InlineData(ContactOutcome.NoReply)]
+    public void Apply_ContactOverUnlogged_StationListed(ContactOutcome outcome)
     {
         var s = new SessionSnapshot
         {
@@ -85,6 +85,88 @@ public class LineHighlightTests
 
         operate.Line.Select(r => r.Call).Should().Equal("W9TJP");
         operate.Repeats.Select(r => r.Call).Should().Equal("K5UZI");
+    }
+
+    private static RankedStation CallingMe(string call, int secondsAgo = 15) =>
+        new(new Station { Call = call, LastHeardUtc = Slot.AddSeconds(-secondsAgo), State = StationState.CallingMe, LastSnr = -10 },
+            new NeedResult(NeedTag.NewCall, 1), new HearsYou(HearsYouKind.None), Chance.Good, true, null);
+
+    private static LoggedContact Logged(string call, DateTime utc, Mode mode = Mode.Ft8, string band = "20m", long id = 1) =>
+        new(id, call, NeedTag.NewCall, string.Empty, band, mode, -10, -12, utc);
+
+    [Fact]
+    public void Apply_ContactLoggedWhileListHeld_StationStaysOut()
+    {
+        // Owner report 2026-12-31: the list ranked before the log, held under the pointer, put the station just worked
+        // back at the top as a new call calling me, with an Answer button.
+        var rank = new RankResult([CallingMe("W9TJP"), Ranked("WD8DFW", NeedTag.NewCall)], [], [], []);
+        var idle = new SessionSnapshot { Mode = Mode.Ft8, Band = "20m", Rank = rank };
+        var operate = Build(idle);
+        operate.PointerEnteredLine();
+
+        operate.Apply(idle with { Contact = Calling("W9TJP") }, [], 0);
+        operate.Line.Select(r => r.Call).Should().Equal("WD8DFW");
+
+        operate.Apply(idle with { Contact = Calling("W9TJP", ContactOutcome.Logged) }, [], 0);
+        operate.Line.Select(r => r.Call).Should().Equal(["WD8DFW"], "the log entry has not arrived yet");
+
+        operate.Apply(idle with { Contact = Calling("W9TJP", ContactOutcome.Logged), LastLogged = Logged("W9TJP", Slot.AddSeconds(5)) }, [], 0);
+        operate.Line.Select(r => r.Call).Should().Equal("WD8DFW");
+
+        operate.Apply(idle with { LastLogged = Logged("W9TJP", Slot.AddSeconds(5)) }, [], 0);
+        operate.Line.Select(r => r.Call).Should().Equal(["WD8DFW"], "the contact card has gone idle, but the list is still the one ranked before the log");
+    }
+
+    [Fact]
+    public void Apply_LoggedBeforeNextDecode_StationStaysOut()
+    {
+        // Not held: the snapshot's ranking is still the one from before the log until the next slot decodes.
+        var rank = new RankResult([CallingMe("W9TJP"), Ranked("WD8DFW", NeedTag.NewCall)], [], [], []);
+        var s = new SessionSnapshot { Mode = Mode.Ft8, Band = "20m", Rank = rank, LastLogged = Logged("W9TJP", Slot.AddSeconds(5)) };
+
+        Build(s).Line.Select(r => r.Call).Should().Equal("WD8DFW");
+    }
+
+    [Fact]
+    public void Apply_LoggedThenHeardAgain_Listed()
+    {
+        var rank = new RankResult([CallingMe("W9TJP", secondsAgo: 15)], [], [], []);
+        var s = new SessionSnapshot { Mode = Mode.Ft8, Band = "20m", Rank = rank, LastLogged = Logged("W9TJP", Slot.AddSeconds(-40)) };
+
+        Build(s).Line.Select(r => r.Call).Should().Equal(["W9TJP"], "a row heard after the log is ranked with the log in it");
+    }
+
+    [Theory]
+    [InlineData(Mode.Ft4, "20m")]
+    [InlineData(Mode.Ft8, "40m")]
+    public void Apply_LoggedOnAnotherBandOrMode_Listed(Mode mode, string band)
+    {
+        var rank = new RankResult([CallingMe("W9TJP")], [], [], []);
+        var s = new SessionSnapshot { Mode = Mode.Ft8, Band = "20m", Rank = rank, LastLogged = Logged("W9TJP", Slot.AddSeconds(5), mode, band) };
+
+        Build(s).Line.Select(r => r.Call).Should().Equal("W9TJP");
+    }
+
+    [Fact]
+    public void Apply_LoggedStationInStaleRepeats_StaysOut()
+    {
+        var rank = new RankResult([], [], [Ranked("W9TJP", NeedTag.Worked), Ranked("K5UZI", NeedTag.Worked)], []);
+        var s = new SessionSnapshot { Mode = Mode.Ft8, Band = "20m", Rank = rank, LastLogged = Logged("W9TJP", Slot.AddSeconds(5)) };
+
+        Build(s).Repeats.Select(r => r.Call).Should().Equal("K5UZI");
+    }
+
+    [Fact]
+    public void Apply_FreshListAfterLog_ShowsOthersAtOnce()
+    {
+        var before = new RankResult([CallingMe("W9TJP"), Ranked("WD8DFW", NeedTag.NewCall)], [], [], []);
+        var idle = new SessionSnapshot { Mode = Mode.Ft8, Band = "20m", Rank = before, LastDecodedSlot = Slot.AddSeconds(-15) };
+        var operate = Build(idle);
+
+        var after = new RankResult([Ranked("WD8DFW", NeedTag.NewCall), Ranked("N0CALL", NeedTag.NewCall)], [], [Ranked("W9TJP", NeedTag.Worked)], []);
+        operate.Apply(idle with { Rank = after, LastDecodedSlot = Slot, LastLogged = Logged("W9TJP", Slot.AddSeconds(-5)) }, [], 0);
+
+        operate.Line.Select(r => r.Call).Should().Equal("WD8DFW", "N0CALL");
     }
 
     [Fact]
@@ -157,7 +239,7 @@ public class LineHighlightTests
     {
         IReadOnlyList<RankedStation> list = [Ranked("W9TJP", NeedTag.NewCall)];
 
-        OperateViewModel.WithoutContact(list, null).Should().BeSameAs(list);
+        OperateViewModel.WithoutContact(list, new SessionSnapshot { Mode = Mode.Ft8 }).Should().BeSameAs(list);
     }
 
     [Fact]

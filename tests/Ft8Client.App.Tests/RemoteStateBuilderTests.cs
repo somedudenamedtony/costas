@@ -78,11 +78,21 @@ public class RemoteStateBuilderTests
     }
 
     [Fact]
-    public void Build_ContactLogged_StationStillListed()
+    public void Build_ContactAbandoned_StationStillListed()
     {
-        var s = RemoteStateBuilder.Build(Snap() with { Contact = InContactWith("VE7XYZ", Ft8Client.Core.Contacts.ContactOutcome.Logged) }, Now, Ctx, "you", null);
+        var s = RemoteStateBuilder.Build(Snap() with { Contact = InContactWith("VE7XYZ", Ft8Client.Core.Contacts.ContactOutcome.Abandoned) }, Now, Ctx, "you", null);
 
         s.Line.Select(r => r.Call).Should().Equal("VE7XYZ");
+    }
+
+    [Fact]
+    public void Build_JustLoggedBeforeNextDecode_StationLeftOut()
+    {
+        var logged = new LoggedContact(1, "VE7XYZ", NeedTag.NewGrid, string.Empty, "20m", Mode.Ft8, -8, -10, Now.AddSeconds(-2));
+
+        RemoteStateBuilder.Build(Snap() with { LastLogged = logged }, Now, Ctx, "you", null).Line.Should().BeEmpty();
+        RemoteStateBuilder.Build(Snap() with { LastLogged = logged with { LoggedUtc = Now.AddSeconds(-60) } }, Now, Ctx, "you", null)
+            .Line.Select(r => r.Call).Should().Equal(["VE7XYZ"], "heard after that log");
     }
 
     [Fact]
