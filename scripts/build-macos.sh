@@ -92,6 +92,18 @@ mkdir -p "$img"
 ditto "$app" "$img/Costas.app"
 ln -s /Applications "$img/Applications"
 cp packaging/macos/README.txt "$img/Read me first.txt"
-hdiutil create -volname Costas -srcfolder "$img" -fs HFS+ -format UDZO -ov "$art/$name.dmg" > /dev/null
+# hdiutil sometimes fails with "Resource busy" on a fresh runner while macOS still holds the image's files or a
+# just-detached volume; trying again a few seconds later works.
+for attempt in 1 2 3; do
+    if hdiutil create -volname Costas -srcfolder "$img" -fs HFS+ -format UDZO -ov "$art/$name.dmg" > /dev/null; then
+        break
+    fi
+    if [ "$attempt" -eq 3 ]; then
+        echo "hdiutil could not create the disk image after 3 tries" >&2
+        exit 1
+    fi
+    echo "hdiutil failed (try $attempt of 3); trying again in 10 s" >&2
+    sleep 10
+done
 (cd "$art" && shasum -a 256 "$name.dmg" | cut -d' ' -f1 > "$name.dmg.sha256")
 echo "$art/$name.dmg"

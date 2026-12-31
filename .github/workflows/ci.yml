@@ -114,6 +114,9 @@ jobs:
     # the Mac disk image. Releases do not wait for this job: GitHub's Mac runners are sometimes short, and Windows and
     # Linux releases must not stall on them. The disk image stays a CI artifact and is not added to any release until
     # it has been checked on a real Mac with a radio (#302).
+    # GitHub often has no Mac free and cancels the job after 15 minutes of waiting. A push to a branch with a pull request
+    # would start this job twice (once for the push, once for the pull request), so a push runs it only on main.
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4

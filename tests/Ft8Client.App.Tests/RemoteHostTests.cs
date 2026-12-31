@@ -143,6 +143,10 @@ public class RemoteHostTests
             host.Remote.Running.Should().BeTrue(host.Remote.Problem ?? "the remote page should start within 15 s");
             host.Remote.Control.Users!.SetPassword("u1", "correct horse battery");
             using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{port}/") };
+            // On macOS the app can open its port on every interface even though another socket already holds it on
+            // this computer's own address, so it reports no problem while 127.0.0.1 refuses the test's connections.
+            // Only a request that this app answers shows the port is really its own; otherwise start again on another.
+            if (!await AnswersAsync(http) && mayRetryPort) return false;
             await test(host, http, port);
             return true;
         }
@@ -154,6 +158,35 @@ public class RemoteHostTests
                 SqliteConnection.ClearPool(connection);
             }
             AppearanceTests.DeleteWhenSettled(dir);
+        }
+    }
+
+    // True once this app's remote page answers on 127.0.0.1 (its config says sign-in is on, as the test set it up);
+    // false when nothing that is this app answers within 10 s.
+    private static async Task<bool> AnswersAsync(HttpClient http)
+    {
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+        while (true)
+        {
+            try
+            {
+                using var probe = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                using var linked = CancellationTokenSource.CreateLinkedTokenSource(probe.Token, TestContext.Current.CancellationToken);
+                using var r = await http.GetAsync("/api/config", linked.Token);
+                if (r.IsSuccessStatusCode)
+                {
+                    var config = await r.Content.ReadFromJsonAsync<JsonElement>(linked.Token);
+                    if (config.ValueKind == JsonValueKind.Object && config.TryGetProperty("signIn", out var signIn)
+                        && signIn.ValueKind == JsonValueKind.True)
+                        return true;
+                }
+            }
+            catch (Exception ex) when (ex is HttpRequestException or JsonException
+                                       || (ex is OperationCanceledException && !TestContext.Current.CancellationToken.IsCancellationRequested))
+            {
+            }
+            if (DateTime.UtcNow >= deadline) return false;
+            await Task.Delay(100, TestContext.Current.CancellationToken);
         }
     }
 
