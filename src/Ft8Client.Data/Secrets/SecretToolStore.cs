@@ -12,9 +12,10 @@ namespace Ft8Client.Data.Secrets;
 
 /// <summary>
 /// The freedesktop Secret Service through <c>secret-tool</c> (libsecret). The secret is passed on standard input,
-/// never on the command line.
+/// never on the command line. Each call starts a <c>secret-tool</c> process and a keyring round trip, so the app reads
+/// it through <see cref="CachingSecretStore"/> rather than directly.
 /// </summary>
-public sealed class SecretToolStore(string program = "secret-tool") : ISecretStore
+public sealed class SecretToolStore(string program = "secret-tool") : ICheckedSecretStore
 {
     private const string Attribute = "ft8client";
 
@@ -27,10 +28,30 @@ public sealed class SecretToolStore(string program = "secret-tool") : ISecretSto
     public bool IsPersistent => true;
 
     /// <inheritdoc />
-    public string? Get(string name)
+    public string? Get(string name) => TryGet(name, out var value) ? value : null;
+
+    /// <inheritdoc />
+    public bool TryGet(string name, out string? value)
     {
-        var (code, output, _) = Run(null, "lookup", Attribute, name);
-        return code == 0 ? output.TrimEnd('\n') : null;
+        value = null;
+        int code;
+        string output, error;
+        try
+        {
+            (code, output, error) = Run(null, "lookup", Attribute, name);
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            return false; // secret-tool was removed while Costas runs
+        }
+        if (code == 0)
+        {
+            value = output.TrimEnd('\n');
+            return true;
+        }
+        // secret-tool exits 1 with nothing on stderr when no item matches, and prints "secret-tool: <reason>" when the
+        // keyring could not be asked (libsecret tool/secret-tool.c, secret_tool_action_lookup).
+        return code == 1 && error.Trim().Length == 0;
     }
 
     /// <inheritdoc />

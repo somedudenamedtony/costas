@@ -78,4 +78,16 @@ public static class SecretNames
 
     /// <summary>The hashes of the devices a remote-page user is signed in on (<c>UserSessions</c>), by the user's id.</summary>
     public static string RemoteSessions(string userId) => $"{Prefix}remote-sessions:{userId}";
+
+    /// <summary>
+    /// The logins read on the UI thread (the station list asks for the QRZ login, Settings shows them all), so the app
+    /// can read them once in the background at start and the window does not wait on a slow keyring.
+    /// </summary>
+    public static IReadOnlyList<string> ReadOnScreen(IEnumerable<string> profileIds)
+    {
+        var names = new List<string> { QrzUsername, QrzPassword, HamQthUsername, HamQthPassword, MqttPassword };
+        foreach (var id in profileIds)
+            names.AddRange([QrzLogbookKey(id), EqslUsername(id), EqslPassword(id), CloudlogKey(id), ClubLogToken(id), HrdLogCode(id), LotwPassword(id)]);
+        return names;
+    }
 }
