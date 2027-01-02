@@ -60,4 +60,52 @@ public sealed class SecretToolStoreTests : IDisposable
 
         File.ReadAllText(got).Should().Be("AAAA-BBBBstore --label Costas:test ft8client Costas:test\n");
     }
+
+    [Fact]
+    public void TryGet_NothingStored_ReturnsTrueWithNull()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var store = new SecretToolStore(Script("exit 1"));
+
+        store.TryGet("Costas:test", out var value).Should().BeTrue();
+        value.Should().BeNull();
+        store.Get("Costas:test").Should().BeNull();
+    }
+
+    [Fact]
+    public void TryGet_KeyringNotRunning_ReturnsFalse()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var store = new SecretToolStore(Script("echo 'secret-tool: The name org.freedesktop.secrets was not provided by any .service files' >&2; exit 1"));
+
+        store.TryGet("Costas:test", out var value).Should().BeFalse();
+        value.Should().BeNull();
+        store.Get("Costas:test").Should().BeNull();
+    }
+
+    [Fact]
+    public void TryGet_SecretToolRemoved_ReturnsFalseInsteadOfThrowing()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var store = new SecretToolStore(Path.Combine(_dir, "no-such-secret-tool"));
+
+        store.TryGet("Costas:test", out _).Should().BeFalse();
+        store.Get("Costas:test").Should().BeNull();
+    }
+
+    [Fact]
+    public void Get_ThroughTheCache_StartsSecretToolOncePerName()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var count = Path.Combine(_dir, "count.txt");
+        var store = new CachingSecretStore(new SecretToolStore(Script($"echo x >> '{count}'; [ \"$3\" = Costas:qrz-username ] && echo TESTER || exit 1")));
+
+        for (var i = 0; i < 25; i++)
+        {
+            store.Get("Costas:qrz-username").Should().Be("TESTER");
+            store.Get("Costas:qrz-password").Should().BeNull();
+        }
+
+        File.ReadAllLines(count).Should().HaveCount(2);
+    }
 }

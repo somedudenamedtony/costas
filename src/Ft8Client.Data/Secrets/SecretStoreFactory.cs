@@ -13,13 +13,15 @@ public static class SecretStoreFactory
 {
     /// <summary>
     /// Windows Credential Manager on Windows, the login keychain on macOS, Secret Service on Linux when available, else
-    /// memory only.
+    /// memory only. Secret Service is read through <see cref="CachingSecretStore"/>: each read starts a process.
     /// </summary>
     public static ISecretStore Create()
     {
         if (OperatingSystem.IsWindows()) return new WindowsCredentialStore();
         if (OperatingSystem.IsMacOS()) return new MacKeychainStore();
-        if (OperatingSystem.IsLinux() && SecretToolStore.IsAvailable()) return new SecretToolStore();
-        return new InMemorySecretStore();
+        return ForLinux(OperatingSystem.IsLinux() && SecretToolStore.IsAvailable());
     }
+
+    internal static ISecretStore ForLinux(bool secretToolInstalled) =>
+        secretToolInstalled ? new CachingSecretStore(new SecretToolStore()) : new InMemorySecretStore();
 }

@@ -467,6 +467,28 @@ public sealed class AppHost : IAsyncDisposable
         return host;
     }
 
+    // On Linux the first read of each login starts a secret-tool process; read the ones the window asks for now, off the
+    // UI thread, so the station list and Settings find them already in memory (CachingSecretStore).
+    private void WarmSecrets(IReadOnlyList<string> names)
+    {
+        if (PlatformSecrets is not CachingSecretStore) return;
+        _ = Task.Run(() =>
+        {
+            foreach (var name in names)
+            {
+                try
+                {
+                    Secrets.Get(name);
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or IOException)
+                {
+                    Log.Debug(ex, "Could not read a saved login ahead of time");
+                    return;
+                }
+            }
+        });
+    }
+
     private async Task InitializeAsync()
     {
         var s = Settings.Current;
@@ -487,6 +509,7 @@ public sealed class AppHost : IAsyncDisposable
         {
             Log.Warning(ex, "Could not move saved credentials to their new names");
         }
+        WarmSecrets(SecretNames.ReadOnScreen(s.Profiles.Select(p => p.Id)));
         Jt9Decoder.CleanTempRoot(Paths.Temp);
         WsprdDecoder.CleanTempRoot(Paths.Temp);
 
